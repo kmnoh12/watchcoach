@@ -2641,8 +2641,8 @@
    "srcHash": "e6803b19"
   },
   "backup_replace_title": {
-   "text": "用此文件替换当前记录？",
-   "srcHash": "24fb534a"
+   "text": "用此文件替换当前的记录、计划和设置？",
+   "srcHash": "f2d214f7"
   },
   "backup_replace": {
    "text": "替换",

@@ -2660,8 +2660,8 @@
    "srcHash": "e6803b19"
   },
   "backup_replace_title": {
-   "text": "Aktuelle Daten durch diese Datei ersetzen?",
-   "srcHash": "24fb534a"
+   "text": "Aktuelle Daten, Pläne und Einstellungen durch diese Datei ersetzen?",
+   "srcHash": "f2d214f7"
   },
   "backup_replace": {
    "text": "Ersetzen",

@@ -2641,8 +2641,8 @@
    "srcHash": "e6803b19"
   },
   "backup_replace_title": {
-   "text": "現在の記録をこのファイルに置き換えますか？",
-   "srcHash": "24fb534a"
+   "text": "現在の記録・ルーティン・設定をこのファイルに置き換えますか？",
+   "srcHash": "f2d214f7"
   },
   "backup_replace": {
    "text": "置き換える",

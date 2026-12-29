@@ -2660,8 +2660,8 @@
    "srcHash": "e6803b19"
   },
   "backup_replace_title": {
-   "text": "¿Reemplazar tus registros con este archivo?",
-   "srcHash": "24fb534a"
+   "text": "¿Reemplazar tus registros, rutinas y ajustes con este archivo?",
+   "srcHash": "f2d214f7"
   },
   "backup_replace": {
    "text": "Reemplazar",

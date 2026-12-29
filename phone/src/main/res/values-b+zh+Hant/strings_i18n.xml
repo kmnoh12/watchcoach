@@ -38,7 +38,7 @@
     <string name="backup_import_failed">匯入失敗，原有紀錄未變動。</string>
     <string name="backup_imported">紀錄已匯入。</string>
     <string name="backup_replace">取代</string>
-    <string name="backup_replace_title">用此檔案取代目前的紀錄？</string>
+    <string name="backup_replace_title">用此檔案取代目前的紀錄、課表和設定？</string>
     <string name="body_arms">手臂</string>
     <string name="body_back">背</string>
     <string name="body_biceps">二頭</string>

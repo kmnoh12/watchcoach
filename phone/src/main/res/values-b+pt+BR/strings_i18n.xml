@@ -38,7 +38,7 @@
     <string name="backup_import_failed">Não importou. Seus registros não mudaram.</string>
     <string name="backup_imported">Registros importados.</string>
     <string name="backup_replace">Substituir</string>
-    <string name="backup_replace_title">Substituir os registros atuais por este arquivo?</string>
+    <string name="backup_replace_title">Substituir os registros, as rotinas e os ajustes atuais por este arquivo?</string>
     <string name="body_arms">Braços</string>
     <string name="body_back">Costas</string>
     <string name="body_biceps">Bíceps</string>

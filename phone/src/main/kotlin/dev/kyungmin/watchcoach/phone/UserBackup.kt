@@ -2,16 +2,20 @@ package dev.kyungmin.watchcoach.phone
 
 import android.content.Context
 import android.util.AtomicFile
+import android.util.JsonReader
+import android.util.JsonToken
+import android.util.JsonWriter
 import android.util.Log
 import dev.kyungmin.watchcoach.core.ExerciseHistoryCodec
 import dev.kyungmin.watchcoach.core.WorkoutLogCodec
-import org.json.JSONArray
 import org.json.JSONObject
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.FilterInputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.security.DigestInputStream
+import java.security.DigestOutputStream
 import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -19,7 +23,8 @@ import java.util.zip.ZipOutputStream
 
 /**
  * The user's own data in one file, to move to an install that cannot update over this one (another signing key).
- * Sensor captures, calibration videos and everything that only describes this device or a running workout stay out.
+ * Sensor captures, calibration videos and everything that only describes this device or a running workout stay out;
+ * what the results show from those stores (rep times, the body profile a workout started with) goes along.
  *
  * The file is a zip: `prefs.json`, `files/...` and, written last, `manifest.json` with a checksum of every entry,
  * so a cut-off or damaged file is refused before anything is touched. A restore replaces the data. What was there
@@ -32,14 +37,18 @@ internal class UserBackup(private val context: Context, private val beforeStep: 
     class Busy : IllegalStateException("A workout or recording is running")
 
     fun export(output: OutputStream) {
-        val bytes = synchronized(WorkoutRuntimeLock.monitor) {
-            UserProfileStore(context).migrate()
-            encode(current())
-        }
-        // Never hand out a file that could not be restored.
-        read(bytes.inputStream())
-        output.write(bytes)
-        output.flush()
+        val file = File.createTempFile("backup-export", ".zip", context.cacheDir)
+        try {
+            synchronized(WorkoutRuntimeLock.monitor) {
+                UserProfileStore(context).migrate()
+                keepTracedHeartRate()
+                file.outputStream().use { encode(current(), it) }
+            }
+            // Never hand out a file that could not be restored.
+            file.inputStream().use(::read)
+            file.inputStream().use { it.copyTo(output) }
+            output.flush()
+        } finally { file.delete() }
     }
 
     /** Reads and checks the whole file; nothing on the phone changes. */
@@ -51,7 +60,7 @@ internal class UserBackup(private val context: Context, private val beforeStep: 
         validate(contents)
         UserProfileStore(context).migrate()
         val previous = current()
-        writeSynced(journal(), encode(previous))
+        writeSynced(journal()) { encode(previous, it) }
         try {
             apply(contents)
         } catch (error: Throwable) {
@@ -77,6 +86,15 @@ internal class UserBackup(private val context: Context, private val beforeStep: 
         }
     }
 
+    /** Cardio heart rate is taken out of its sensor trace the first time its result is opened; the trace itself stays here. */
+    private fun keepTracedHeartRate() {
+        val traces = File(context.filesDir, "cardio-traces").list().orEmpty().mapTo(HashSet()) { it.removeSuffix(".csv.gz") }
+        if (traces.isEmpty()) return
+        FinishedWorkoutStore(context).evidenceForSessions(traces).forEach {
+            WorkoutVitalsStore(context).summary(it.snapshot.sessionId, it.snapshot.startedAtMs, it.finishedAtMs)
+        }
+    }
+
     private fun journal() = File(context.noBackupFilesDir, "backup-restore.journal")
 
     private fun current(): Contents {
@@ -88,6 +106,10 @@ internal class UserBackup(private val context: Context, private val beforeStep: 
         }.toMutableMap()
         // Android 13+ keeps the app language itself; the saved tag may be older.
         prefs[LANGUAGE] = mapOf("tag" to AppLanguage.choice(context).tag)
+        val sessions = prefs.getValue("finished-workouts").keys.filter { it.startsWith("session:") }
+            .mapTo(HashSet()) { it.removePrefix("session:") }
+        prefs["wear-sync"] = prefs.getValue("wear-sync") + SetAnalysisStore(context).forBackup(sessions)
+        prefs["workout-wearing"] = prefs.getValue("workout-wearing") + WorkoutWearingStore(context).forBackup(sessions)
         val files = sortedMapOf<String, ByteArray>()
         for (path in DOCUMENTS) {
             val file = File(context.filesDir, path)
@@ -106,7 +128,10 @@ internal class UserBackup(private val context: Context, private val beforeStep: 
             val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE)
             val edit = prefs.edit()
             PARTIAL[name]?.forEach(edit::remove) ?: edit.clear()
-            contents.prefs[name].orEmpty().forEach { (key, value) ->
+            // This phone's own row belongs to its sensor file or running workout; only missing rows are added.
+            val rows = contents.prefs[name].orEmpty().filterKeys { EVIDENCE[name]?.matches(it) != true || !prefs.contains(it) }
+            if (name == "wear-sync") edit.remove(SetAnalysisStore.INDEX_READY)
+            rows.forEach { (key, value) ->
                 when (value) {
                     is String -> edit.putString(key, value)
                     is Int -> edit.putInt(key, value)
@@ -130,7 +155,7 @@ internal class UserBackup(private val context: Context, private val beforeStep: 
                 check(file.parentFile?.let { it.isDirectory || it.mkdirs() } == true)
                 // A leftover recovery copy would win over the restored file.
                 AtomicFile(file).delete()
-                writeSynced(file, bytes)
+                writeSynced(file) { it.write(bytes) }
             }
         }
         heartFiles().filterNot { "$HEART/${it.name}" in contents.files }
@@ -138,99 +163,132 @@ internal class UserBackup(private val context: Context, private val beforeStep: 
         contents.files.filterKeys(heartPattern::matches).forEach { (path, bytes) ->
             val file = File(context.filesDir, path)
             check(file.parentFile?.let { it.isDirectory || it.mkdirs() } == true)
-            writeSynced(file, bytes)
+            writeSynced(file) { it.write(bytes) }
         }
         // Held in memory since the app started; the restored unit decides how suggested weights are rounded.
         ExerciseDefaults.poundSteps = WorkoutUnitStore(context).defaultUnitIsPounds()
     }
 
-    private fun writeSynced(file: File, bytes: ByteArray) {
+    private fun writeSynced(file: File, write: (OutputStream) -> Unit) {
         val part = File(file.path + ".restoring")
-        FileOutputStream(part).use { it.write(bytes); it.fd.sync() }
-        check(part.renameTo(file)) { "Failed to write ${file.name}" }
+        try {
+            FileOutputStream(part).use { write(it); it.fd.sync() }
+            check(part.renameTo(file)) { "Failed to write ${file.name}" }
+        } finally { part.delete() }
     }
 
-    private fun encode(contents: Contents): ByteArray {
-        val prefs = JSONObject()
-        contents.prefs.forEach { (name, values) ->
-            val rows = JSONObject()
-            values.forEach { (key, value) ->
-                val (type, encoded) = when (value) {
-                    is String -> "s" to value
-                    is Int -> "i" to value
-                    is Long -> "l" to value
-                    is Float -> "f" to value.toDouble()
-                    is Boolean -> "b" to value
-                    is Set<*> -> "set" to JSONArray(value.toList())
-                    else -> error("Unsupported value in $name")
+    /** Row by row: years of records as one text would not fit in the app's memory. Leaves [output] open. */
+    private fun encode(contents: Contents, output: OutputStream) {
+        val zip = ZipOutputStream(output)
+        val checksums = JSONObject()
+        fun entry(name: String, write: (OutputStream) -> Unit) {
+            val digest = MessageDigest.getInstance("SHA-256")
+            zip.putNextEntry(ZipEntry(name))
+            DigestOutputStream(zip, digest).let { write(it); it.flush() }
+            zip.closeEntry()
+            checksums.put(name, digest.hex())
+        }
+        entry(PREFS_ENTRY) { stream ->
+            val json = JsonWriter(stream.bufferedWriter())
+            json.beginObject()
+            contents.prefs.forEach { (name, values) ->
+                json.name(name).beginObject()
+                values.forEach { (key, value) ->
+                    json.name(key).beginArray()
+                    when (value) {
+                        is String -> json.value("s").value(value)
+                        is Int -> json.value("i").value(value)
+                        is Long -> json.value("l").value(value)
+                        is Float -> json.value("f").value(value.toDouble())
+                        is Boolean -> json.value("b").value(value)
+                        is Set<*> -> { json.value("set").beginArray(); value.forEach { json.value(it as String) }; json.endArray() }
+                        else -> error("Unsupported value in $name")
+                    }
+                    json.endArray()
                 }
-                rows.put(key, JSONArray().put(type).put(encoded))
+                json.endObject()
             }
-            prefs.put(name, rows)
+            json.endObject()
+            json.flush()
         }
-        val entries = linkedMapOf(PREFS_ENTRY to prefs.toString().toByteArray(Charsets.UTF_8))
-        contents.files.forEach { (path, bytes) -> entries["files/$path"] = bytes }
-        val checksums = JSONObject().apply { entries.forEach { (name, bytes) -> put(name, sha256(bytes)) } }
-        entries[MANIFEST_ENTRY] = JSONObject().put("format", FORMAT).put("version", VERSION).put("entries", checksums)
-            .toString().toByteArray(Charsets.UTF_8)
-        val output = ByteArrayOutputStream()
-        ZipOutputStream(output).use { zip ->
-            entries.forEach { (name, bytes) -> zip.putNextEntry(ZipEntry(name)); zip.write(bytes); zip.closeEntry() }
-        }
-        return output.toByteArray()
+        contents.files.forEach { (path, bytes) -> entry("files/$path") { it.write(bytes) } }
+        val manifest = JSONObject().put("format", FORMAT).put("version", VERSION).put("entries", checksums)
+        zip.putNextEntry(ZipEntry(MANIFEST_ENTRY))
+        zip.write(manifest.toString().toByteArray(Charsets.UTF_8))
+        zip.closeEntry()
+        zip.finish()
     }
 
     private fun decode(input: InputStream): Contents {
-        val entries = linkedMapOf<String, ByteArray>()
-        var total = 0L
+        val checksums = hashMapOf<String, String>()
+        val files = linkedMapOf<String, ByteArray>()
+        var prefs: Map<String, Map<String, Any>>? = null
+        var manifest: JSONObject? = null
         ZipInputStream(input).use { zip ->
-            val buffer = ByteArray(64 * 1024)
+            var total = 0L
+            // Another app's file can be of any size: nothing is read before its name is known.
             while (true) {
-                val entry = zip.nextEntry ?: break
-                require(entry.name !in entries) { "Repeated entry" }
-                val bytes = ByteArrayOutputStream()
-                while (true) {
-                    val count = zip.read(buffer)
-                    if (count < 0) break
-                    total += count
-                    require(total <= MAX_BYTES) { "Backup is too large" }
-                    bytes.write(buffer, 0, count)
+                val name = zip.nextEntry?.name ?: break
+                require(name !in checksums) { "Repeated entry" }
+                val digest = MessageDigest.getInstance("SHA-256")
+                val content = object : FilterInputStream(DigestInputStream(zip, digest)) {
+                    override fun read() = super.read().also { if (it >= 0) count(1) }
+                    override fun read(buffer: ByteArray, offset: Int, length: Int) = super.read(buffer, offset, length).also(::count)
+                    private fun count(bytes: Int) {
+                        if (bytes > 0) total += bytes
+                        require(total <= MAX_BYTES) { "Backup is too large" }
+                    }
                 }
-                entries[entry.name] = bytes.toByteArray()
+                val path = name.removePrefix("files/")
+                when {
+                    name == MANIFEST_ENTRY -> manifest = JSONObject(String(content.readBytes(), Charsets.UTF_8))
+                    name == PREFS_ENTRY -> prefs = readPrefs(content)
+                    name.startsWith("files/") && (path in DOCUMENTS || heartPattern.matches(path)) -> files[path] = content.readBytes()
+                    else -> throw IllegalArgumentException("Unknown file: $name")
+                }
+                checksums[name] = digest.hex()
             }
         }
-        val manifest = JSONObject(String(requireNotNull(entries.remove(MANIFEST_ENTRY)) { "Not a backup file" }, Charsets.UTF_8))
-        require(manifest.getString("format") == FORMAT) { "Not a backup file" }
-        require(manifest.getInt("version") == VERSION) { "Unsupported backup version" }
-        val checksums = manifest.getJSONObject("entries")
-        require(checksums.keys().asSequence().toSet() == entries.keys) { "Backup is incomplete" }
-        entries.forEach { (name, bytes) -> require(checksums.getString(name) == sha256(bytes)) { "Backup is damaged" } }
+        val saved = requireNotNull(manifest) { "Not a backup file" }
+        checksums.remove(MANIFEST_ENTRY)
+        require(saved.getString("format") == FORMAT) { "Not a backup file" }
+        require(saved.getInt("version") == VERSION) { "Unsupported backup version" }
+        val expected = saved.getJSONObject("entries")
+        require(expected.keys().asSequence().toSet() == checksums.keys) { "Backup is incomplete" }
+        checksums.forEach { (name, sum) -> require(expected.getString(name) == sum) { "Backup is damaged" } }
+        return Contents(requireNotNull(prefs), files)
+    }
 
-        val root = JSONObject(String(requireNotNull(entries.remove(PREFS_ENTRY)), Charsets.UTF_8))
-        val prefs = root.keys().asSequence().associateWith { name ->
+    private fun readPrefs(input: InputStream): Map<String, Map<String, Any>> {
+        val json = JsonReader(input.bufferedReader())
+        val prefs = linkedMapOf<String, Map<String, Any>>()
+        json.beginObject()
+        while (json.hasNext()) {
+            val name = json.nextName()
             require(name in WHOLE || name in PARTIAL) { "Unknown data: $name" }
-            val rows = root.getJSONObject(name)
-            rows.keys().asSequence().associateWith { key ->
-                require(PARTIAL[name]?.contains(key) != false) { "Unknown setting: $key" }
-                val row = rows.getJSONArray(key)
-                val value: Any = when (row.getString(0)) {
-                    "s" -> row.get(1) as String
-                    "i" -> row.getInt(1)
-                    "l" -> row.getLong(1)
-                    "f" -> row.getDouble(1).toFloat()
-                    "b" -> row.getBoolean(1)
-                    "set" -> row.getJSONArray(1).let { list -> (0 until list.length()).map { list.get(it) as String }.toSet() }
+            val rows = linkedMapOf<String, Any>()
+            json.beginObject()
+            while (json.hasNext()) {
+                val key = json.nextName()
+                require(PARTIAL[name]?.contains(key) != false || EVIDENCE[name]?.matches(key) == true) { "Unknown setting: $key" }
+                json.beginArray()
+                rows[key] = when (json.nextString()) {
+                    "s" -> json.nextString()
+                    "i" -> json.nextInt()
+                    "l" -> json.nextLong()
+                    "f" -> json.nextDouble().toFloat()
+                    "b" -> json.nextBoolean()
+                    "set" -> buildSet { json.beginArray(); while (json.hasNext()) add(json.nextString()); json.endArray() }
                     else -> throw IllegalArgumentException("Unknown value type")
                 }
-                value
+                json.endArray()
             }
+            json.endObject()
+            prefs[name] = rows
         }
-        val files = entries.mapKeys { (name, _) ->
-            name.removePrefix("files/").also {
-                require(name.startsWith("files/") && (it in DOCUMENTS || heartPattern.matches(it))) { "Unknown file: $name" }
-            }
-        }
-        return Contents(prefs, files)
+        json.endObject()
+        require(json.peek() == JsonToken.END_DOCUMENT)
+        return prefs
     }
 
     /** The stores the app reads as a whole: one bad value there would hide or crash all of it. */
@@ -257,7 +315,7 @@ internal class UserBackup(private val context: Context, private val beforeStep: 
         }
     }
 
-    private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    private fun MessageDigest.hex() = digest().joinToString("") { "%02x".format(it) }
 
     companion object {
         private const val TAG = "WatchCoachBackup"
@@ -284,6 +342,12 @@ internal class UserBackup(private val context: Context, private val beforeStep: 
             "workout-wearing" to setOf("last-side", "last-placement", "last-top", "last-start-variants", "preparation-answers"),
             "workout-units" to setOf("default_pounds"),
             LANGUAGE to setOf("tag"),
+        )
+
+        /** Rows of those files that belong to finished workouts. Files from before 0.2.64 have none. */
+        private val EVIDENCE = mapOf(
+            "wear-sync" to Regex("analysis:[A-Za-z0-9._-]{1,160}|capture:[A-Za-z0-9._-]{1,160}:(manifest|receivedAt)"),
+            "workout-wearing" to Regex("session:[A-Za-z0-9._-]{1,160}"),
         )
     }
 }

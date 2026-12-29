@@ -99,6 +99,14 @@ class WorkoutWearingStore(private val context: Context) {
         }
     }
 
+    /** The body profile and wearing these workouts started with; the bindings only served the running workout. */
+    internal fun forBackup(sessions: Set<String>): Map<String, String> = synchronized(lock) {
+        prefs.all.mapNotNull { (key, value) ->
+            if (!key.startsWith("session:") || key.removePrefix("session:") !in sessions) return@mapNotNull null
+            runCatching { key to JSONObject(value as String).put("bindings", JSONObject()).toString() }.getOrNull()
+        }.toMap()
+    }
+
     /** [freeze] false only tells what the attempt would get; its binding is still open to a change of settings. */
     fun bind(payload: String, freeze: Boolean = true): Result<String> {
         val pre = runCatching { WearSync.parse(payload) }.getOrElse { return Result.failure(it) }

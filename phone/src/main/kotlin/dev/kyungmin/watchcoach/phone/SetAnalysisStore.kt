@@ -64,7 +64,7 @@ internal class SetAnalysisStore(private val context: Context) {
     }
 
     private fun ensureIndex() {
-        if (!prefs.getBoolean("analysis-index-ready", false)) refreshIndex()
+        if (!prefs.getBoolean(INDEX_READY, false)) refreshIndex()
     }
 
     /** One legacy scan, rather than a complete manifest scan and sort for each finished session. */
@@ -94,7 +94,7 @@ internal class SetAnalysisStore(private val context: Context) {
             if (prefs.getStringSet(indexKey(session), null) != ids) edit.putStringSet(indexKey(session), ids)
             if (session in changed) edit.putLong(revisionKey(session), Math.addExact(prefs.getLong(revisionKey(session), 0L), 1L))
         }
-        check(edit.putBoolean("analysis-index-ready", true).commit()) { "Failed to persist session analysis index" }
+        check(edit.putBoolean(INDEX_READY, true).commit()) { "Failed to persist session analysis index" }
     }
 
     /** Result, session index and recovery revision are committed together before any reconciliation. */
@@ -217,7 +217,31 @@ internal class SetAnalysisStore(private val context: Context) {
         SessionRead(results, prefs.getLong(revisionKey(sessionId), 0L))
     }
 
-    companion object { private val lock = Any() }
+    /**
+     * The results of these workouts with only what [readForSession] needs of the capture's manifest. Heart rate stays out:
+     * no screen reads it here, and deleting the workout on the other phone would not find it.
+     */
+    fun forBackup(sessions: Set<String>): Map<String, Any> = synchronized(lock) {
+        val saved = prefs.all
+        buildMap {
+            saved.forEach { (key, value) ->
+                if (!key.startsWith("analysis:") || value !is String) return@forEach
+                val id = key.removePrefix("analysis:")
+                val manifest = runCatching { WireCodec.decode(saved[CaptureInbox.manifestKey(id)] as String) }.getOrNull()
+                    ?.takeIf { it.sessionId in sessions } ?: return@forEach
+                put(key, withoutHeartRate(value))
+                put(CaptureInbox.manifestKey(id), WireCodec.encode(manifest.copy(payload = manifest.payload.filterKeys { it in RESULT_KEYS })))
+                (saved[CaptureInbox.receivedAtKey(id)] as? Long)?.let { put(CaptureInbox.receivedAtKey(id), it) }
+            }
+        }
+    }
+
+    companion object {
+        private val lock = Any()
+        internal const val INDEX_READY = "analysis-index-ready"
+        private val RESULT_KEYS = setOf(WirePayloadKeys.CAPTURE_ID, WirePayloadKeys.EXERCISE_ID, WirePayloadKeys.EXERCISE_NAME,
+            WirePayloadKeys.SET_INDEX, WirePayloadKeys.ATTEMPT_ID)
+    }
 }
 
 internal fun measuredRepsText(value: Int?, missing: String): String = value?.let { "${it}회" } ?: missing

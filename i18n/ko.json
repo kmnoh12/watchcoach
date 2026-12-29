@@ -3934,7 +3934,7 @@
       "context": "Settings, menu and sheets"
     },
     "backup_replace_title": {
-      "text": "지금 기록을 파일 내용으로 바꿀까요?",
+      "text": "기록·루틴·설정을 파일 내용으로 교체",
       "scope": "phone",
       "context": "Settings, menu and sheets"
     },

@@ -38,7 +38,7 @@
     <string name="backup_import_failed">导入失败，原有记录未改动。</string>
     <string name="backup_imported">记录已导入。</string>
     <string name="backup_replace">替换</string>
-    <string name="backup_replace_title">用此文件替换当前记录？</string>
+    <string name="backup_replace_title">用此文件替换当前的记录、计划和设置？</string>
     <string name="body_arms">手臂</string>
     <string name="body_back">背</string>
     <string name="body_biceps">二头</string>

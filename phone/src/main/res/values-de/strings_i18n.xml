@@ -38,7 +38,7 @@
     <string name="backup_import_failed">Import fehlgeschlagen. Daten unverändert.</string>
     <string name="backup_imported">Daten importiert.</string>
     <string name="backup_replace">Ersetzen</string>
-    <string name="backup_replace_title">Aktuelle Daten durch diese Datei ersetzen?</string>
+    <string name="backup_replace_title">Aktuelle Daten, Pläne und Einstellungen durch diese Datei ersetzen?</string>
     <string name="body_arms">Arme</string>
     <string name="body_back">Rücken</string>
     <string name="body_biceps">Bizeps</string>

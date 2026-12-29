@@ -38,7 +38,7 @@
     <string name="backup_import_failed">불러오지 못했어요. 기존 기록은 그대로예요.</string>
     <string name="backup_imported">기록을 불러왔어요.</string>
     <string name="backup_replace">바꾸기</string>
-    <string name="backup_replace_title">지금 기록을 파일 내용으로 바꿀까요?</string>
+    <string name="backup_replace_title">기록·루틴·설정을 파일 내용으로 교체</string>
     <string name="body_arms">팔</string>
     <string name="body_back">등</string>
     <string name="body_biceps">이두</string>
