@@ -138,6 +138,18 @@ internal class ProgressionPlanStore(private val context: Context) {
 
     internal fun sessionMetadata(sessionId: String): String? = prefs.getString("session:$sessionId", null)
 
+    /** Session IDs are fresh. The registered position points back to the saved routine set. */
+    fun routineSetIds(sessionId: String): Map<String, String> = runCatching {
+        val rows = JSONArray(sessionMetadata(sessionId) ?: return emptyMap())
+        buildMap {
+            for (i in 0 until rows.length()) {
+                val row = rows.getJSONObject(i)
+                val id = row.optString("position").substringBefore(':')
+                if (id.isNotEmpty()) putIfAbsent(row.optString("sessionSetId"), id)
+            }
+        }
+    }.getOrDefault(emptyMap())
+
     fun logs(snapshot: WorkoutSnapshot, day: Long, analyses: Map<String, SetAnalysisUi> = emptyMap()): List<ExerciseLog> = synchronized(lock) {
         projectLogs(snapshot, day, sessionMetadata(snapshot.sessionId), analyses)
     }

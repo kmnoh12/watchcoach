@@ -9,12 +9,14 @@ import dev.kyungmin.watchcoach.core.Supersets
  */
 internal object RoutineDayStructure {
     /** The exercise list the saved routine should become, or null when the day changed nothing structural. */
-    fun carried(saved: List<RoutineExercise>, day: List<RoutineExercise>): List<RoutineExercise>? {
+    fun carried(
+        saved: List<RoutineExercise>, day: List<RoutineExercise>, routineSetIds: Map<String, String> = emptyMap(),
+    ): List<RoutineExercise>? {
         val pool = saved.toMutableList()
         val result = day.map { item ->
             val match = pool.firstOrNull { it.exercise.id == item.exercise.id && it.exercise.equipment == item.exercise.equipment }
                 ?.also { pool.remove(it) }
-            if (match == null) fresh(item) else resized(match, item)
+            if (match == null) fresh(item) else resized(match, item, routineSetIds)
         }
         // Compare the chains, not the group ids. The saved exercises are shared with the library, so links go on copies.
         val groups = Supersets.wholeExercises(day.supersetSets())
@@ -29,11 +31,15 @@ internal object RoutineDayStructure {
 
     private fun fresh(item: RoutineExercise) = RoutineExercise(item.exercise, item.sets.map(::cleared).toMutableList(), item.restSeconds)
 
-    /** Keeps the saved sets (and their ids, so progression state still lines up) and only grows or shrinks the tail. */
-    private fun resized(saved: RoutineExercise, day: RoutineExercise): RoutineExercise {
+    /** Keep each surviving set's saved settings and ID, even when an earlier set was removed or inserted. */
+    private fun resized(saved: RoutineExercise, day: RoutineExercise, routineSetIds: Map<String, String>): RoutineExercise {
         if (saved.sets.map { it.setType } == day.sets.map { it.setType }) return saved
+        val byId = saved.sets.associateBy { it.setId }
+        // Old sessions and "load last" may have no surviving IDs. Keep their positional fallback.
+        val useIds = saved.sets.size != day.sets.size && day.sets.any { routineSetIds[it.setId] in byId }
         val sets = day.sets.mapIndexed { i, set ->
-            saved.sets.getOrNull(i)?.takeIf { it.setType == set.setType } ?: cleared(set)
+            val original = if (useIds) byId[routineSetIds[set.setId]] else saved.sets.getOrNull(i)
+            original?.takeIf { it.setType == set.setType } ?: cleared(set)
         }
         return RoutineExercise(saved.exercise, sets.toMutableList(), saved.restSeconds)
     }

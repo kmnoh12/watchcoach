@@ -1844,7 +1844,8 @@ class MainActivity : ComponentActivity() {
     private fun carryDayStructure(workout: ActiveWorkout) {
         val saved = routines.firstOrNull { it.id == workout.routine.id } ?: return
         val day = workout.routine.exercises.toList()
-        val carried = RoutineDayStructure.carried(saved.exercises, day) ?: return
+        val ids = ProgressionPlanStore(this).routineSetIds(workout.sessionId)
+        val carried = RoutineDayStructure.carried(saved.exercises, day, ids) ?: return
         val original = saved.exercises.toList()
         if (setRoutineExercises(saved, carried)) carryDay = CarryDay(workout.sessionId, saved.id, original, day)
     }
@@ -1853,7 +1854,10 @@ class MainActivity : ComponentActivity() {
     private fun applyCarryChoice(sessionId: String, carry: Boolean) {
         val state = carryDay?.takeIf { it.sessionId == sessionId } ?: return
         val saved = routines.firstOrNull { it.id == state.routineId } ?: return
-        val target = if (carry) RoutineDayStructure.carried(saved.exercises, state.day) else state.original
+        val target = if (carry) {
+            val ids = ProgressionPlanStore(this).routineSetIds(sessionId)
+            RoutineDayStructure.carried(saved.exercises, state.day, ids)
+        } else state.original
         if (target != null && setRoutineExercises(saved, target)) WatchOverviewPublisher.publish(this)
     }
 
