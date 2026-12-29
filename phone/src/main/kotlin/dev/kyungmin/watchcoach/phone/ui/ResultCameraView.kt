@@ -1429,7 +1429,7 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
 
         private fun photoLines(data: ResultPresentation): List<String> =
             data.exercises.flatMap {
-                if (it.cardio != null) listOf("${it.name} · ${it.delta}", it.best)
+                if (it.cardio != null) listOf(it.name, it.best)
                 else listOf(context.countText(R.plurals.result_photo_exercise_sets, it.sets.size, it.name, it.sets.size))
             }
 
