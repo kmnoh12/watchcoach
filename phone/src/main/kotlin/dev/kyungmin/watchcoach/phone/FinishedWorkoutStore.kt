@@ -17,7 +17,13 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
 
     internal data class Evidence(val snapshot: WorkoutSnapshot, val title: String, val minutes: Int, val analysisRevision: Long, val finishedAtMs: Long = snapshot.startedAtMs + minutes * 60_000L + snapshot.totalPausedMs,
         /** The day the finish filed it under (log row and history), kept through later time-zone changes. */
-        val epochDay: Long? = null)
+        val epochDay: Long? = null) {
+        // Only the filing day was saved. Keep the local time of the instant for display and use the recorded day.
+        fun displayStart(): java.time.ZonedDateTime {
+            val local = Instant.ofEpochMilli(snapshot.startedAtMs).atZone(ZoneId.systemDefault())
+            return epochDay?.let { local.with(EPOCH_DAY, it) } ?: local
+        }
+    }
 
     /** Read current snapshots, rather than stale projected totals, for a bounded AI context. */
     fun recentEvidence(limit: Int = 30, sessionIds: Set<String>? = null): List<Evidence> = synchronized(lock) {
@@ -132,7 +138,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         val snapshot = row.asSnapshot()
         val record = JSONObject().put("snapshot", WorkoutSnapshotCodec.encode(snapshot))
             .put("title", row.title(context)).put("minutes", (row.elapsedMs / 60000).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
-            .put("epochDay", row.day.toEpochDay()).put("finishedAtMs", row.startedMs + row.elapsedMs)
+            .put("epochDay", existing?.let(::filedDay) ?: row.day.toEpochDay()).put("finishedAtMs", row.startedMs + row.elapsedMs)
             .put("weightsUnified", true).put("cardioProvisional", provisional)
         check(prefs.edit().putString(key, record.toString()).commit())
         project(key, record)

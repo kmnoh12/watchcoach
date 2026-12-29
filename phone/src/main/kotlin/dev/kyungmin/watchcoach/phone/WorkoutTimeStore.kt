@@ -9,19 +9,33 @@ import org.json.JSONObject
 internal class WorkoutTimeStore(context: Context) {
     private val prefs = context.getSharedPreferences("workout-phase-times", Context.MODE_PRIVATE)
     fun record(snapshot: WorkoutSnapshot, nowMs: Long) = synchronized(lock) {
-        if (snapshot.startedAtMs <= 0 || nowMs < snapshot.startedAtMs) return@synchronized
+        if (snapshot.startedAtMs <= 0) return@synchronized
         val row = prefs.getString(snapshot.sessionId, null)?.let(::JSONObject)
-            ?: JSONObject().put("start", snapshot.startedAtMs).put("partial", nowMs - snapshot.startedAtMs > 2_000).put("boundaries", JSONArray())
+            ?: run {
+                if (nowMs < snapshot.startedAtMs) return@synchronized
+                JSONObject().put("start", snapshot.startedAtMs).put("partial", nowMs - snapshot.startedAtMs > 2_000)
+                    .put("boundaries", JSONArray())
+            }
         if (row.has("end")) return@synchronized
         val rows = row.getJSONArray("boundaries")
+        // SessionStore moves the start with the phone clock. Keep the phase boundaries on that same timeline.
+        val shift = snapshot.startedAtMs - row.getLong("start")
+        if (shift != 0L) {
+            row.put("start", snapshot.startedAtMs)
+            for (index in 0 until rows.length()) {
+                val boundary = rows.getJSONObject(index)
+                boundary.put("at", boundary.getLong("at") + shift)
+            }
+        }
         val phase = if (snapshot.paused) "PAUSED" else snapshot.phase.name
         // A paused rest counts into the workout time, but is kept apart so that intensity analysis can leave it out.
         val restPause = snapshot.paused && snapshot.pausedRestRemainingMs > 0
-        if (rows.length() > 0 && rows.getJSONObject(rows.length() - 1).let {
-                it.getString("phase") == phase && it.optBoolean("rest") == restPause }) return@synchronized
-        val at = if (rows.length() == 0 && !row.getBoolean("partial")) snapshot.startedAtMs else nowMs
-        if (rows.length() > 0 && at <= rows.getJSONObject(rows.length() - 1).getLong("at")) return@synchronized
-        rows.put(JSONObject().put("at", at).put("phase", phase).put("rest", restPause))
+        val last = rows.optJSONObject(rows.length() - 1)
+        val at = if (last == null && !row.getBoolean("partial")) snapshot.startedAtMs else nowMs
+        val changed = last == null || last.getString("phase") != phase || last.optBoolean("rest") != restPause
+        if (changed && nowMs >= snapshot.startedAtMs && (last == null || at > last.getLong("at"))) {
+            rows.put(JSONObject().put("at", at).put("phase", phase).put("rest", restPause))
+        } else if (shift == 0L) return@synchronized
         check(prefs.edit().putString(snapshot.sessionId, row.toString()).commit())
     }
     fun discard(sessionId: String) = discard(setOf(sessionId))

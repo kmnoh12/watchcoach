@@ -4,8 +4,6 @@ import android.content.Context
 import dev.kyungmin.watchcoach.core.*
 import dev.kyungmin.watchcoach.phone.*
 import dev.kyungmin.watchcoach.phone.R
-import java.time.Instant
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -496,7 +494,7 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
         }, tempo, growth, first.exerciseId,
             baselines.any { it.third.otherRoutine }, plain || percent))
     }
-    val date = Instant.ofEpochMilli(single?.startedMs ?: current.startedAtMs).atZone(ZoneId.systemDefault())
+    val date = evidence.displayStart()
     val kcal = runCatching {
         val fallback = UserProfileStore(context).profileForSession(sessionId)
         val profile = WorkoutWearingStore(context).frozenBodyProfile(sessionId, fallback).getOrThrow()

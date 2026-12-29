@@ -10,9 +10,7 @@ import dev.kyungmin.watchcoach.phone.ui.RecordEditRow
 import dev.kyungmin.watchcoach.phone.ui.RecordUi
 import dev.kyungmin.watchcoach.phone.ui.ResultSectionUi
 import dev.kyungmin.watchcoach.phone.ui.recordEditWeightText
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 
 /**
  * Coordinates finished workout result persistence, record evidence resolution,
@@ -213,7 +211,7 @@ internal object WorkoutRecordCoordinator {
     fun recordEvidenceFrom(record: WorkoutRecord, all: List<FinishedWorkoutStore.Evidence>): FinishedWorkoutStore.Evidence? {
         val day = runCatching { LocalDate.parse(record.date).toEpochDay() }.getOrNull() ?: return null
         val candidates = all.filter {
-            Instant.ofEpochMilli(it.snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay() == day
+            it.displayStart().toLocalDate().toEpochDay() == day
         }
         return candidates.firstOrNull { it.title == record.title }
             ?: candidates.firstOrNull { it.minutes == record.minutes }
@@ -319,7 +317,7 @@ internal object WorkoutRecordCoordinator {
             ) failed += legacy.size - invalidRows
         }
         evidence.filter { it.snapshot.sessionId in removed }.forEach {
-            val day = it.epochDay ?: Instant.ofEpochMilli(it.snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
+            val day = it.displayStart().toLocalDate().toEpochDay()
             days.getOrPut(it.snapshot.routineId) { mutableSetOf() } += day
         }
         return MainActivity.RecordDeletion(removed, days, failed)
@@ -341,7 +339,7 @@ internal object WorkoutRecordCoordinator {
             val current = routine.lastPerformedEpochDay ?: return@forEachIndexed
             if (current !in removedDays[routine.id].orEmpty()) return@forEachIndexed
             val latest = remaining.filter { it.snapshot.routineId == routine.id }.maxOfOrNull {
-                it.epochDay ?: Instant.ofEpochMilli(it.snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
+                it.displayStart().toLocalDate().toEpochDay()
             }
             if (latest == current) return@forEachIndexed
             candidate[index] = routine.copy(lastPerformedEpochDay = latest)

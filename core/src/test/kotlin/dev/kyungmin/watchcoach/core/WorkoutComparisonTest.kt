@@ -12,6 +12,21 @@ class WorkoutComparisonTest {
             startedAtMs = time, pausedSinceMs = 0, totalPausedMs = 0, lastSequence = 0,
             lastCompletedSetKey = null, captureStates = emptyMap())
 
+    @Test fun midnightAndDaylightSavingDoNotSplitAWorkout() {
+        val zone = java.time.ZoneId.of("America/New_York")
+        for (start in listOf("2026-12-31T23:50", "2026-03-08T01:50", "2026-11-01T01:50")) {
+            val local = java.time.LocalDateTime.parse(start).atZone(zone)
+            val time = local.toInstant().toEpochMilli()
+            val current = record("current", time, listOf(set(9)))
+            val previous = record("previous", time - 86_400_000, listOf(set(8)))
+            val next = record("next", time + 1_200_000, listOf(set(10)))
+            assertEquals(1_200_000L, WorkoutElapsed.activeMsAt(current, next.startedAtMs))
+            assertEquals(previous, WorkoutComparison.previous(current, listOf(next, previous, current)))
+            val log = WorkoutLog(local.toLocalDate().toEpochDay(), "r", 20, 1, 100.0)
+            assertEquals(100.0, StatsAnalytics.weekVolumes(listOf(log), log.epochDay).last())
+        }
+    }
+
     @Test fun sameDayAndRoutineRenamesStillUseThePreviousSessionIdentity() {
         val old = record("a", 1_000, listOf(set(8))).copy(routineName = "이전 이름")
         val latest = record("b", 2_000, listOf(set(9))).copy(routineName = "바꾼 이름")

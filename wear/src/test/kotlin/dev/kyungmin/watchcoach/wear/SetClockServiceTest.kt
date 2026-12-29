@@ -18,6 +18,70 @@ class SetClockServiceTest {
         .putExtra("targetReps", 8).putExtra("commandRevision", rev)
     private fun state() = shadowOf(RuntimeEnvironment.getApplication()).broadcastIntents.last { it.action == WearWorkoutService.ACTION_STATE }
     private fun field(service: WearWorkoutService, name: String) = WearWorkoutService::class.java.getDeclaredField(name).apply { isAccessible = true }.get(service)
+    @Test fun rebootKeepsTheRestDeadlineAndDoesNotReuseTheOldUptime() {
+        val app = RuntimeEnvironment.getApplication()
+        val boot = android.provider.Settings.Global.BOOT_COUNT
+        android.provider.Settings.Global.putInt(app.contentResolver, boot, 7)
+        var owner = Robolectric.buildService(WearWorkoutService::class.java).create()
+        val end = System.currentTimeMillis() + 60_000
+        owner.get().onStartCommand(command("START", 1), 0, 1)
+        owner.get().onStartCommand(command("REST", 2).putExtra("restEndAtMs", end), 0, 2)
+        assertEquals(end, field(owner.get(), "restEndAtMs"))
+        val offset = WearWorkoutService::class.java.getDeclaredField("restOffset").apply { isAccessible = true }
+        offset.setLong(owner.get(), offset.getLong(owner.get()) - 300_000L)
+        val shifted = WearWorkoutService::class.java.getDeclaredMethod("getRestEndAtMs").apply { isAccessible = true }
+        assertEquals((end + 300_000).toDouble(), (shifted.invoke(owner.get()) as Long).toDouble(), 1000.0)
+        offset.setLong(owner.get(), offset.getLong(owner.get()) + 300_000L)
+        shifted.invoke(owner.get())
+        owner.destroy()
+        android.provider.Settings.Global.putInt(app.contentResolver, boot, 8)
+        owner = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            assertEquals(end.toDouble(), (field(owner.get(), "restEndAtMs") as Long).toDouble(), 1000.0)
+        } finally {
+            owner.destroy()
+        }
+    }
+
+    @Test fun cardioClockRestoresFromTheWallStartAfterReboot() {
+        val app = RuntimeEnvironment.getApplication()
+        val boot = android.provider.Settings.Global.BOOT_COUNT
+        android.provider.Settings.Global.putInt(app.contentResolver, boot, 7)
+        var owner = Robolectric.buildService(WearWorkoutService::class.java).create()
+        val settings = dev.kyungmin.watchcoach.core.CardioSettings(dev.kyungmin.watchcoach.core.CardioMachine.TREADMILL)
+        val start = System.currentTimeMillis() - 20_000
+        owner.get().onStartCommand(command("START", 1).putExtra("exerciseId", settings.machine.exerciseId)
+            .putExtra("cardioSettings", settings.encode()).putExtra("holdExercise", true)
+            .putExtra("holdClockValue", start), 0, 1)
+        owner.destroy()
+        android.provider.Settings.Global.putInt(app.contentResolver, boot, 8)
+        owner = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            val clock = field(owner.get(), "setClock") as WearSetClockController
+            assertEquals((System.currentTimeMillis() - start).toDouble(), clock.holdElapsed().toDouble(), 1000.0)
+        } finally {
+            owner.destroy()
+        }
+    }
+
+    @Test fun wallClockJumpDoesNotEndARunningSet() {
+        val owner = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            val service = owner.get()
+            service.onStartCommand(command("START", 1).putExtra("setClockValue", System.currentTimeMillis() + 70_000), 0, 1)
+            val clock = field(service, "setClock") as WearSetClockController
+            val before = clock.remaining()
+            for (jump in listOf(300_000L, -300_000L)) {
+                assertEquals(before.toDouble(), clock.remaining(System.currentTimeMillis() + jump).toDouble(), 1000.0)
+            }
+            service.onStartCommand(command("SYNC", 2).putExtra("syncPhase", "WORKING")
+                .putExtra("holdExercise", true).putExtra("holdClockValue", System.currentTimeMillis() - 20_000), 0, 2)
+            assertEquals(20_000.0, clock.holdElapsed(System.currentTimeMillis() - 300_000).toDouble(), 1000.0)
+        } finally {
+            owner.destroy()
+        }
+    }
+
     @Test fun manualClockBroadcastsRemainingAndPersistsAcrossServiceRecreation() {
         var owner = Robolectric.buildService(WearWorkoutService::class.java).create()
         try {

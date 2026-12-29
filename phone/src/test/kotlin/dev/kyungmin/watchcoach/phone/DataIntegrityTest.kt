@@ -151,6 +151,43 @@ class DataIntegrityTest {
         assertEquals(other.plannedSets, store.allEvidence().single().snapshot.plannedSets)
     }
 
+    @Test fun midnightWorkoutStaysOnDecember31InBothCalendarMonths() {
+        val zone = java.util.TimeZone.getDefault()
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Seoul"))
+            val start = java.time.OffsetDateTime.parse("2026-12-31T23:50:00+09:00").toInstant().toEpochMilli()
+            val store = FinishedWorkoutStore(app) { start + 1_200_000 }
+            store.finish(snapshot("midnight", listOf(done(0, "dumbbell_curl", 0, 10.0, 8)), start), "r", 20)
+            val log = WorkoutLogStore(app).load().single()
+            val date = java.time.LocalDate.ofEpochDay(log.epochDay).toString()
+            assertEquals("2026-12-31", date)
+            val rows = listOf(WorkoutRecord(date, "r", 20, 1, 80.0, "midnight"))
+            assertEquals(setOf(31), dev.kyungmin.watchcoach.phone.ui.calendarMonthRingProgress(java.time.YearMonth.of(2026, 12), rows).keys)
+            assertTrue(dev.kyungmin.watchcoach.phone.ui.calendarMonthRingProgress(java.time.YearMonth.of(2027, 1), rows).isEmpty())
+            assertEquals(80.0, StatsAnalytics.weekVolumes(listOf(log), log.epochDay + 1).last(), 0.0)
+        } finally {
+            java.util.TimeZone.setDefault(zone)
+        }
+    }
+
+    @Test fun replacingProvisionalCardioAfterTravelKeepsItsDay() {
+        val zone = java.util.TimeZone.getDefault()
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Seoul"))
+            val start = java.time.OffsetDateTime.parse("2026-11-30T00:30:00+09:00").toInstant().toEpochMilli()
+            val row = CardioRecord(java.util.UUID.randomUUID().toString(), start, 60_000, CardioSettings(CardioMachine.TREADMILL), null, 0, null)
+            val store = FinishedWorkoutStore(app)
+            store.importCardio(row, provisional = true)
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC"))
+            store.importCardio(row.copy(elapsedMs = 120_000), provisional = false)
+            val day = java.time.LocalDate.of(2026, 11, 30)
+            assertEquals(day.toEpochDay(), WorkoutLogStore(app).load().single().epochDay)
+            assertEquals(day, CardioHistory(app).loadWithDays().single().first)
+        } finally {
+            java.util.TimeZone.setDefault(zone)
+        }
+    }
+
     @Test fun aTimeZoneChangeDoesNotMoveAFinishedSessionToAnotherDay() {
         val zone = java.util.TimeZone.getDefault()
         try {
@@ -161,6 +198,14 @@ class DataIntegrityTest {
             val logDay = WorkoutLogStore(app).load().single().epochDay
             assertEquals(java.time.LocalDate.parse("2026-11-30").toEpochDay(), logDay)
             assertEquals(logDay, FinishedWorkoutStore(app).historyForRecords().all.single().epochDay)
+            val evidence = FinishedWorkoutStore(app).allEvidence().single()
+            val row = WorkoutRecord("2026-11-30", "r", 30, 1, 80.0, null)
+            val matched = WorkoutRecordCoordinator.recordEvidenceFrom(row, listOf(evidence))
+            val result = dev.kyungmin.watchcoach.phone.ui.loadResultPresentation(app, "tz")
+            assertTrue(result.photoDate.startsWith("11.30"))
+            val text = ResultTextExport.format(app, evidence, false)
+            assertTrue(text.contains("2026.11.30"))
+            assertEquals(evidence, matched)
         } finally {
             java.util.TimeZone.setDefault(zone)
         }

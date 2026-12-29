@@ -4,8 +4,6 @@ import android.content.ContentValues
 import android.content.Context
 import android.os.Environment
 import android.provider.MediaStore
-import java.time.Instant
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 internal object ResultTextExport {
@@ -41,7 +39,7 @@ internal object ResultTextExport {
             return if (value % 1.0 == 0.0) value.toLong().toString() else String.format(locale, "%.1f", value)
         }
         appendLine(DisplayLabels.title(context, record.title))
-        val date = Instant.ofEpochMilli(record.snapshot.startedAtMs).atZone(ZoneId.systemDefault())
+        val date = record.displayStart()
         appendLine(if (locale.language in setOf("ko", "en")) date.format(DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm"))
             else LocaleFormat.formatFullDateTime(date, locale))
         val count = done.count { it.cardioSettings == null }

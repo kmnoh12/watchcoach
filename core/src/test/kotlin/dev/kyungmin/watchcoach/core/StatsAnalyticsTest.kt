@@ -8,6 +8,16 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 class StatsAnalyticsTest {
+    @Test fun newYearWeekUsesMondayAndComparesThroughTheSameDay() {
+        val monday = LocalDate.of(2026, 12, 28).toEpochDay()
+        val logs = (-7..7).map { WorkoutLog(monday + it, "r", 1, 1, if (it < 0) 2.0 else 1.0) }
+        val friday = LocalDate.of(2027, 1, 1).toEpochDay()
+        assertEquals(listOf(1.0, 2.0, 3.0, 4.0, 5.0), StatsAnalytics.weekVolumes(logs, friday))
+        assertEquals(10.0, StatsAnalytics.weekVolumes(logs, friday, true)[4])
+        assertEquals(7.0, StatsAnalytics.weekVolumes(logs, LocalDate.of(2027, 1, 3).toEpochDay()).last())
+        assertEquals(listOf(1.0), StatsAnalytics.weekVolumes(logs, monday + 7))
+    }
+
     @Test fun periodsHaveNoOverlapOrFutureRecords() {
         assertTrue(StatsAnalytics.inPeriod(94, 100, 7))
         assertFalse(StatsAnalytics.inPeriod(93, 100, 7))

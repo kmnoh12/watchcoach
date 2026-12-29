@@ -59,10 +59,15 @@ internal class CardioHistory(private val context: Context) {
         FinishedWorkoutStore(context).importCardio(record, false)
     }
 
-    fun load(): List<CardioRecord> {
+    fun load(): List<CardioRecord> = loadWithDays().map { it.second }
+
+    fun loadWithDays(): List<Pair<java.time.LocalDate, CardioRecord>> {
         migrate()
         return FinishedWorkoutStore(context).allEvidence().flatMap { evidence ->
-            evidence.snapshot.plannedSets.mapNotNull { it.cardioRecord }
+            val records = evidence.snapshot.plannedSets.mapNotNull { it.cardioRecord }
+            if (records.isEmpty()) return@flatMap emptyList()
+            val day = evidence.displayStart().toLocalDate()
+            records.map { day to it }
         }
     }
 

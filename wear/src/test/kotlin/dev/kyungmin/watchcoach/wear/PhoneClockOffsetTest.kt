@@ -40,6 +40,16 @@ class PhoneClockOffsetTest {
     /** The test's own clock runs on while it works: far less than the difference being corrected. */
     private fun assertNear(expected: Long, actual: Long) = assertTrue("expected about $expected, was $actual", kotlin.math.abs(expected - actual) < 200)
 
+    @Test fun clocksFiveMinutesApartStillAgreeOnTheRestAndCardioTimes() {
+        for (difference in listOf(300_000L, -300_000L)) {
+            val phone = watchNow() - difference
+            deliver("/watchcoach/time-reply", "1|${SystemClock.elapsedRealtime()}|$phone")
+            assertNear(phone + difference + 30_000, rest(phone + 30_000))
+            val intent = sync(false, phone + 60_000, phone - 20_000)
+            assertNear(phone + difference - 20_000, intent.getLongExtra("holdClockValue", -1))
+        }
+    }
+
     @Test fun bothSidesShowTheSameRestSecondAtEveryMoment() {
         measure()
         val phone = phoneNow()

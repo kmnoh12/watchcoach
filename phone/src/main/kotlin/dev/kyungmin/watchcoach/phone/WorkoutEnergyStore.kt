@@ -2,16 +2,14 @@ package dev.kyungmin.watchcoach.phone
 
 import android.content.Context
 import org.json.JSONObject
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 /** User-selected session-average basis; no HR regression, volume multiplier, or inferred body mass. */
 internal class WorkoutEnergyStore(context: Context) {
     private val prefs = context.getSharedPreferences("workout-energy", Context.MODE_PRIVATE)
     fun estimate(evidence: FinishedWorkoutStore.Evidence, profile: WorkoutProfile?): JSONObject {
-        val date = Instant.ofEpochMilli(evidence.snapshot.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate()
+        val date = evidence.displayStart().toLocalDate()
         val days = profile?.weightMeasuredOn?.takeIf { it.isNotBlank() }?.let { ChronoUnit.DAYS.between(LocalDate.parse(it), date) }
         val cardio = evidence.snapshot.plannedSets.mapNotNull { it.cardioRecord }
         val strengthMinutes = (evidence.minutes - cardio.sumOf { it.elapsedMs } / 60_000.0).coerceAtLeast(0.0)

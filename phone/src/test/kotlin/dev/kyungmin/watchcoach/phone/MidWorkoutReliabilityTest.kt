@@ -325,6 +325,45 @@ class MidWorkoutReliabilityTest {
 
     @org.junit.Before fun phoneCountsItsBoots() { android.provider.Settings.Global.putInt(app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 7) }
 
+    @Test fun phaseTimesFollowTheSameClockAsTheActiveWorkout() {
+        val times = WorkoutTimeStore(app)
+        for (jump in listOf(300_000L, -300_000L)) {
+            val id = "phase-$jump"
+            val start = System.currentTimeMillis()
+            begin(plan().copy(sessionId = id, startedAtMs = start))
+            val moved = jumped(jump).loadActive().getOrThrow()!!
+            times.close(id, moved.startedAtMs + 60_000)
+            assertEquals(60_000L, times.read(id)!!.getLong("working_ms"))
+            assertTrue(store.clearActive(id))
+        }
+    }
+
+    @Test fun aPartialPhaseLogStillStartsAtItsFirstObservationAfterAClockJump() {
+        val start = 1_000_000L
+        val times = WorkoutTimeStore(app)
+        val workout = plan().copy(startedAtMs = start)
+        times.record(workout, start + 10_000)
+        val moved = workout.copy(startedAtMs = start + 300_000)
+        times.record(moved, moved.startedAtMs + 40_000)
+        times.close(session, moved.startedAtMs + 60_000)
+        assertEquals(50_000L, times.read(session)!!.getLong("working_ms"))
+        assertTrue(times.read(session)!!.getBoolean("partial"))
+    }
+
+    @Test fun rebootKeepsRestAndCardioOnTheWallClock() {
+        val now = System.currentTimeMillis()
+        val base = plan().copy(startedAtMs = now - 60_000)
+        begin(base.copy(phase = WorkoutPhase.RESTING, restEndAtMs = now + 40_000))
+        android.provider.Settings.Global.putInt(app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 8)
+        val after = SessionStore(app) { 0L }
+        assertEquals(now + 40_000, after.loadActive().getOrThrow()!!.restEndAtMs)
+        assertTrue(after.clearActive(session))
+        val cardio = CardioRecord(java.util.UUID.randomUUID().toString(), now - 60_000, 60_000, CardioSettings(CardioMachine.TREADMILL), null, 0, null).asSnapshot()
+        begin(cardio.copy(plannedSets = listOf(cardio.plannedSets.single().copy(completed = false, cardioRecord = null))))
+        android.provider.Settings.Global.putInt(app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 9)
+        assertEquals(65_000L, SetClock.holdElapsedMs(SessionStore(app) { 0L }.loadActive().getOrThrow()!!, now + 5_000))
+    }
+
     @Test fun aRestartOfThePhoneIsNotAClockChange() {
         begin(plan().copy(startedAtMs = System.currentTimeMillis() - 600_000))
         val before = saved()

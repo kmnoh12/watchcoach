@@ -2,6 +2,7 @@ package dev.kyungmin.watchcoach.wear
 
 import android.content.Intent
 import android.os.Handler
+import android.os.SystemClock
 import dev.kyungmin.watchcoach.core.SetClock
 
 internal interface WearSetClockHost {
@@ -31,13 +32,30 @@ internal class WearSetClockController(
     var setClockPaused = false
     var setClockKey = ""
 
-    fun holdElapsed(nowMs: Long = System.currentTimeMillis()): Long =
-        if (host.holdClockValue < 0) -1L
-        else (if (setClockPaused) host.holdClockValue else nowMs - host.holdClockValue).coerceAtLeast(0)
+    // Re-anchor at each command or restore. Only wall times go into the checkpoint, never the previous boot's uptime.
+    private var wallOffset = System.currentTimeMillis() - SystemClock.elapsedRealtime()
 
-    fun remaining(nowMs: Long = System.currentTimeMillis()): Long =
-        if (host.setClockValue < 0) -1L
-        else (if (setClockPaused) host.setClockValue else host.setClockValue - nowMs).coerceAtLeast(0)
+    fun followClock(nowMs: Long = System.currentTimeMillis()) {
+        val offset = nowMs - SystemClock.elapsedRealtime()
+        val shift = offset - wallOffset
+        if (kotlin.math.abs(shift) < 2_000L) return
+        wallOffset = offset
+        if (setClockPaused) return
+        if (host.holdClockValue >= 0) host.holdClockValue += shift
+        if (host.setClockValue >= 0) host.setClockValue += shift
+    }
+
+    fun holdElapsed(nowMs: Long = System.currentTimeMillis()): Long {
+        followClock(nowMs)
+        if (host.holdClockValue < 0) return -1L
+        return (if (setClockPaused) host.holdClockValue else nowMs - host.holdClockValue).coerceAtLeast(0)
+    }
+
+    fun remaining(nowMs: Long = System.currentTimeMillis()): Long {
+        followClock(nowMs)
+        if (host.setClockValue < 0) return -1L
+        return (if (setClockPaused) host.setClockValue else host.setClockValue - nowMs).coerceAtLeast(0)
+    }
 
     fun isActive(): Boolean = host.isSetClockActive() && !setClockPaused
 
@@ -84,6 +102,7 @@ internal class WearSetClockController(
 
     fun applyCommand(intent: Intent, type: String, mutatingCommands: Set<String>) {
         if (type !in mutatingCommands) return
+        followClock()
         if (!holdExercise && type == "REST" && host.setClockValue >= 0 && !host.setClockFinished && !setClockPaused && remaining() == 0L) {
             host.setClockFinished = true
             host.onSetClockCue()
@@ -122,6 +141,7 @@ internal class WearSetClockController(
         host.setClockValue = intent.getLongExtra("setClockValue", -1L)
         setClockTotal = intent.getLongExtra("setClockTotal", 1L).coerceAtLeast(1)
         setClockPaused = intent.getBooleanExtra("setClockPaused", false)
+        wallOffset = System.currentTimeMillis() - SystemClock.elapsedRealtime()
     }
 
     fun adjust(deltaSeconds: Int) {
@@ -152,6 +172,7 @@ internal class WearSetClockController(
         host.setClockValue = decoded.setClockValue
         setClockTotal = decoded.setClockTotal
         setClockPaused = decoded.setClockPaused
+        wallOffset = System.currentTimeMillis() - SystemClock.elapsedRealtime()
         setClockKey = decoded.setClockKey
         host.setClockWarned = decoded.setClockWarned
         host.setClockFinished = decoded.setClockFinished

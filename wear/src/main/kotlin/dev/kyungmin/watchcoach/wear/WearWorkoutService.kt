@@ -172,7 +172,22 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var phoneRev = 0L
     private var mySeq = 0L
     private var heldRest: Intent? = null   // the phone's state that an unanswered rest change on the wrist kept out
+    private var restOffset = 0L
     private var restEndAtMs = 0L
+        get() {
+            if (field <= 0L) return field
+            val offset = System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()
+            val shift = offset - restOffset
+            if (kotlin.math.abs(shift) >= 2_000L) {
+                field += shift
+                restOffset = offset
+            }
+            return field
+        }
+        set(value) {
+            field = value
+            restOffset = System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()
+        }
     private var reps = 0
     /** When the latest rep of [lastRepSet] was counted: its completion happened then, not when the quiet ran out. */
     private var lastRepAtMs = 0L
@@ -298,7 +313,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         captureRecords = captureRecords,
         captureChunkFiles = captureChunkFiles,
         isServiceDestroyed = { serviceDestroyed },
-        buildStateJson = { runtimeState().toString() },
+        buildStateJson = {
+            setClock.followClock()
+            runtimeState().toString()
+        },
         commandRevisionProvider = { lastCommandRevision },
         appliedCommandProvider = { lastAppliedCommand },
         nextChunkFileProvider = { WearCaptureStorage.chunkFile(filesDir, sessionId, setId, attemptId, captureSegmentId, captureChunkIndex) },
