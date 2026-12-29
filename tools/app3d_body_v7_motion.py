@@ -3626,7 +3626,68 @@ def single_arm_landmine_grip(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def assisted_dip_motion(rig, c, acts, P, S, info):
+    """Match chest_dip's controlled ~26 deg forward lean at the bottom while keeping knees flush on the moving knee pad and hands locked on the dip grips."""
+    F = len(S)
+    # Use the knee pad's exact vertical travel so knees stay locked to the pad across all frames without moving any machine parts.
+    kp = c.pick("knee_pad")[0]
+    kp_z_c = c.recs[kp]["pos"][:, 2]
+    dz_c = kp_z_c - kp_z_c[0]
+    dz = np.interp(acts, c.acts, dz_c)
+    e = dz / min(dz.min(), -1e-6)  # 0 at top lockout -> 1 at bottom dip, locked to pad motion
+
+    # Start from the clean upright frame 0 so the spine stays straight instead of collapsing to 45-52 deg.
+    P = np.repeat(P[:1], F, 0)
+    S, info = rig.skeleton(P)
+    pel0 = joint(rig, S, "pelvis")[0].copy()
+    wr0 = {s: joint(rig, S, "hand_" + s)[0].copy() for s in "lr"}
+    hand_bones = {s: [j for j in rig.hand if rig.names[j].endswith("_" + s)] for s in "lr"}
+    H0 = {s: S[:, hand_bones[s]].copy() for s in "lr"}
+
+    # Assisted dip faces -Y, so forward lean is a positive rotation around +X (+20 deg added to f=0's ~6 deg -> ~26 deg athletic dip lean).
+    lean_add = np.radians(20.0) * e
+    R_upper = rodrigues(np.outer(lean_add, [1.0, 0.0, 0.0]))
+    pel_shift = np.stack([np.zeros(F), np.zeros(F), dz], 1)
+    pel_new = pel0 + pel_shift
+    D_upper = np.tile(np.eye(4), (F, 1, 1))
+    D_upper[:, :3, :3] = R_upper
+    D_upper[:, :3, 3] = pel_new - np.einsum("fij,j->fi", R_upper, pel0)
+
+    leg_bones = {rig.ni[n + s] for s in "lr" for n in ("thigh_", "calf_", "foot_", "ball_")}
+    hand_set = set(rig.hand)
+    for j in range(len(rig.names)):
+        if j in hand_set:
+            continue
+        elif j in leg_bones:
+            # Translate kneeling legs strictly vertically with the knee pad so knee-pad contact never drifts or slides.
+            S[:, j, :3, 3] += pel_shift
+        else:
+            S[:, j] = D_upper @ S[:, j]
+
+    # Keep both hands locked on the dip grips and aim elbows cleanly back (+Y) and slightly outward (±X) clear of the torso.
+    u, l, h = (rig.ni[n + "l"] for n in ("upperarm_", "lowerarm_", "hand_"))
+    Lu = np.linalg.norm(rig.P[l] - rig.P[u])
+    Lf = np.linalg.norm(rig.P[h] - rig.P[l])
+    for s, sg in (("l", 1.0), ("r", -1.0)):   # facing -Y -> left is +X, right is -X
+        for i, j in enumerate(hand_bones[s]):
+            S[:, j] = H0[s][:, i]
+        sh = joint(rig, S, "upperarm_" + s)
+        wr = np.repeat(wr0[s][None], F, 0)
+        chord = wr - sh
+        d = np.linalg.norm(chord, axis=1)
+        d_clamped = np.minimum(d, 0.999 * (Lu + Lf))
+        ux = chord / np.maximum(d, 1e-6)[:, None]
+        along = np.clip((Lu ** 2 + d_clamped ** 2 - Lf ** 2) / (2.0 * d_clamped), -Lu, Lu)
+        out = np.sqrt(np.maximum(0.0, Lu ** 2 - along ** 2))
+        hint = nrm(np.broadcast_to(np.array([.45 * sg, .89, .05]), (F, 3)))
+        perp = nrm(hint - (hint * ux).sum(1)[:, None] * ux)
+        info[s]["elbow"] = sh + along[:, None] * ux + out[:, None] * perp
+        place_arm(rig, S, info, s, shoulder=sh, wrist=wr)
+    return P, S, info
+
+
 MOTIONS = {
+    "assisted_dip": assisted_dip_motion,
     "single_arm_landmine_press": single_arm_landmine_grip,
     "sumo_deadlift": sumo_deadlift_stance,
     "conventional_deadlift": conventional_deadlift_setup,
