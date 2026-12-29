@@ -42,7 +42,8 @@ class RecordMenuItem(val label: String, val destructive: Boolean = false)
 @Composable
 fun RecordMenuSheet(title: String, items: List<RecordMenuItem>, onSelect: (Int) -> Unit) {
     Column(Modifier.padding(bottom = 16.dp)) {
-        Text(title, color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+        Text(title, color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 2,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = hyphenatedStyle(),
             modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 12.dp))
         items.forEachIndexed { index, item ->
             Row(
@@ -123,7 +124,8 @@ private fun mutableStateOfText(initial: String) = androidx.compose.runtime.mutab
 @Composable
 fun RecordEditSheet(title: String, rows: List<RecordEditRow>, note: String?, onSave: () -> Unit, onCancel: () -> Unit) {
     Column(Modifier.imePadding().heightIn(max = 560.dp)) {
-        Text(title, color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+        Text(title, color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 2,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = hyphenatedStyle(),
             modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 8.dp))
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)) {
             var last = -1
@@ -146,11 +148,11 @@ fun RecordEditSheet(title: String, rows: List<RecordEditRow>, note: String?, onS
             if (note != null) Text(note, color = KColors.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp))
         }
         Row(Modifier.fillMaxWidth().padding(22.dp, 14.dp, 22.dp, 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.weight(1f).height(48.dp).clip(KShape.Control).background(KColors.SurfaceRaised).pressable(onCancel), contentAlignment = Alignment.Center) {
-                Text(androidx.compose.ui.res.stringResource(dev.kyungmin.watchcoach.phone.R.string.action_cancel), color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(KShape.Control).background(KColors.SurfaceRaised).pressable(onCancel).padding(horizontal = 8.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+                FitText(androidx.compose.ui.res.stringResource(dev.kyungmin.watchcoach.phone.R.string.action_cancel), KColors.White, 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, textAlign = TextAlign.Center)
             }
-            Box(Modifier.weight(1f).height(48.dp).clip(KShape.Control).background(KColors.AccentFill).pressable(onSave), contentAlignment = Alignment.Center) {
-                Text(androidx.compose.ui.res.stringResource(dev.kyungmin.watchcoach.phone.R.string.action_save), color = KColors.OnAccent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(KShape.Control).background(KColors.AccentFill).pressable(onSave).padding(horizontal = 8.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+                FitText(androidx.compose.ui.res.stringResource(dev.kyungmin.watchcoach.phone.R.string.action_save), KColors.OnAccent, 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = TextAlign.Center)
             }
         }
     }
