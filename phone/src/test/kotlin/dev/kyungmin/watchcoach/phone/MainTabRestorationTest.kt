@@ -1,5 +1,11 @@
 package dev.kyungmin.watchcoach.phone
 
+import dev.kyungmin.watchcoach.core.WorkoutPhase
+import dev.kyungmin.watchcoach.phone.ui.LiveLine
+import dev.kyungmin.watchcoach.phone.ui.SetField
+import dev.kyungmin.watchcoach.phone.ui.WorkoutActions
+import dev.kyungmin.watchcoach.phone.ui.loadResultPresentation
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
@@ -80,6 +86,55 @@ class MainTabRestorationTest {
             assertEquals(session.sessionId, WorkoutLogStore(app).load().single().sessionId)
             assertEquals(item.sets.first().targetReps, FinishedWorkoutStore(app).allEvidence().single().snapshot.plannedSets.first().performedReps)
             assertEquals("{", file.readText())
+        } finally { controller.pause().stop().destroy() }
+    }
+
+    @Test
+    @Config(qualifiers = "ko-rKR")
+    fun firstPhoneOnlyWorkoutKeepsManualSetsThroughRestAndResult() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val controller = Robolectric.buildActivity(MainActivity::class.java).create().start().resume().visible()
+        try {
+            val activity = controller.get()
+            val routine = call(activity, "freeRoutine") as WorkoutRoutine
+            for (id in listOf("dumbbell_curl", "lat_pull_down")) {
+                val exercise = WorkoutData.catalog.first { it.id == id }
+                val item = call(activity, "newRoutineExercise", exercise) as RoutineExercise
+                routine.exercises.add(item.copy(sets = mutableListOf(item.sets.first()), restSeconds = 60))
+            }
+            call(activity, "showFreeWorkout")
+            call(activity, "startWorkout", routine, 0, 0, null)
+            val store = SessionStore(app)
+            val sessionId = store.loadActive().getOrThrow()!!.sessionId
+            val actions = field(activity, "workoutActions") as WorkoutActions
+            val watchLine = field(activity, "wearLiveStatus") as LiveLine
+            val watchDetail = field(activity, "activeLiveStatus") as LiveLine
+            assertEquals("", watchLine.text)
+            assertEquals("", watchDetail.text)
+
+            actions.onEditValue(0, 0, SetField.WEIGHT, "20")
+            actions.onEditValue(0, 0, SetField.REPS, "9")
+            actions.onToggleSet(0, 0)
+            assertEquals(WorkoutPhase.RESTING, store.loadActive().getOrThrow()!!.phase)
+            actions.onSkipRest()
+            assertEquals(1, store.loadActive().getOrThrow()!!.exerciseIndex)
+            actions.onEditValue(1, 0, SetField.REPS, "8")
+            actions.onToggleSet(1, 0)
+            call(activity, "finishWorkout")
+
+            assertNull(store.loadActive().getOrThrow())
+            assertEquals(sessionId, field(activity, "visibleWorkoutResultSessionId"))
+            val sets = FinishedWorkoutStore(app).allEvidence().single().snapshot.plannedSets
+            assertEquals(listOf(9, 8), sets.map { it.performedReps })
+            assertEquals(20.0, sets[0].weightKg!!, 0.001)
+            call(activity, "showRecords")
+            val record = (call(activity, "workoutRecords", false) as List<*>).single() as WorkoutRecord
+            assertEquals(sessionId, record.sessionId)
+            call(activity, "openRecordResult", record)
+            assertEquals(sessionId, field(activity, "visibleWorkoutResultSessionId"))
+            val result = loadResultPresentation(app, sessionId)
+            assertFalse(result.hasHeart)
+            assertEquals("", result.vitals)
         } finally { controller.pause().stop().destroy() }
     }
 

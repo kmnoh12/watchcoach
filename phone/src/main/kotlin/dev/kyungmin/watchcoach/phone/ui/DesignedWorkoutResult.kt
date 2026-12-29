@@ -269,7 +269,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                     data.exercises.forEach { ExerciseResultCard(it, export = true) }
                     if (data.cardioRows.isNotEmpty()) ResultVitals(data)
                     Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        if (data.cardioRows.isEmpty()) Text(data.vitals, color = ResultMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                        if (data.cardioRows.isEmpty() && data.vitals.isNotEmpty()) Text(data.vitals, color = ResultMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
                         else Spacer(Modifier.weight(1f))
                         Text("WatchCoach", color = ResultBone, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
@@ -600,7 +600,7 @@ private fun ResultHeartCard(data: ResultPresentation) {
             Spacer(Modifier.height(6.dp))
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf(Triple(stringResource(R.string.result_max_hr), data.maxHeart, "bpm"), Triple(stringResource(R.string.result_calories), data.kcal, "kcal"))
-                    .filter { data.cardioRows.isEmpty() || it.second != "—" }.forEach { (label, value, unit) ->
+                    .filter { it.second != "—" }.forEach { (label, value, unit) ->
                     Row(verticalAlignment = Alignment.Bottom) {
                         // At larger font sizes, measure the value first so the unit stays visible.
                         val largeText = fontScale > 1.15f

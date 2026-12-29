@@ -504,6 +504,11 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
     val recordedAverage = if (recordedHeart.isEmpty()) null else
         (recordedHeart.sumOf { it.averageBpm!! * it.elapsedMs.toDouble() } / recordedHeart.sumOf { it.elapsedMs }).toInt()
     val avgHeart = (single?.averageBpm ?: heart.average?.toInt() ?: recordedAverage)?.toString() ?: "—"
+    val vitals = buildList {
+        if (avgHeart != "—") add("${context.getString(R.string.result_avg_hr)} $avgHeart bpm")
+        heart.maximum?.let { add("${context.getString(R.string.result_max_hr)} $it bpm") }
+        kcal?.let { add(context.getString(R.string.result_approx_kcal, it)) }
+    }.joinToString(" · ")
     val wearing = WorkoutWearingStore(context)
     val catalog = WorkoutData.catalog.associateBy { it.id }
     val progress = muscleProgress(current, records, catalog,
@@ -524,7 +529,7 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
         date.format(DateTimeFormatter.ofPattern("MM.dd EEE", locale)).uppercase(locale),
         if (onlyCardio) cardioMinutes(cardio.sumOf { it.elapsedMs }).toInt() else evidence.minutes,
         if (onlyCardio) "" else finishedVolume(current).totalKg.let { volumeText(volumeUnit.fromKg(it ?: 0.0), it != null, locale) }, exercises,
-        context.getString(R.string.result_vitals, avgHeart, heart.maximum?.toString() ?: "—", kcal?.let { context.getString(R.string.result_approx_kcal, it) } ?: "—kcal"), hits.size,
+        vitals, hits.size,
         avgHeart, heart.maximum?.toString() ?: "—", kcal?.toString() ?: "—", heart.points.map { it.receivedAtMs to it.bpm }, muscleLines,
         shortDate = LocaleFormat.formatShortDateTime(date, locale),
         muscleLevels = muscleLevels(current, catalog),
