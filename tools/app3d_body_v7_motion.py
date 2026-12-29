@@ -2432,7 +2432,64 @@ def spider_arms(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def shrug_machine(rig, c, acts, P, S, info):
+    """lower the shrug levers slightly around their rear bearings so the arms hang straight (~172 deg) throughout the shrug"""
+    F = len(S)
+    u, l, h = (rig.ni[n + "l"] for n in ("upperarm_", "lowerarm_", "hand_"))
+    Lu = np.linalg.norm(rig.P[l] - rig.P[u])
+    Lf = np.linalg.norm(rig.P[h] - rig.P[l])
+    target_d = .996 * (Lu + Lf)  # ~171-173 deg straight hanging arms
+
+    # Pivot is the rear bearing axis (shared YZ for both sides).
+    b_box = c.boxes()[c.pick("bearing")[0]]
+    piv_yz = np.array([0.0, (b_box[0][1] + b_box[1][1]) / 2, (b_box[0][2] + b_box[1][2]) / 2])
+
+    # Solve exact downward lever angle alpha0 (positive X rotation lowers front grip where y < piv_y) for f=0.
+    sh0 = joint(rig, S, "upperarm_l")[0]
+    wr0 = joint(rig, S, "hand_l")[0]
+    lo_a, hi_a = 0.0, np.radians(10.0)
+    for _ in range(30):
+        mid = 0.5 * (lo_a + hi_a)
+        R = rodrigues(np.array([mid, 0.0, 0.0]))
+        wr_new = R @ (wr0 - piv_yz) + piv_yz
+        if np.linalg.norm(wr_new - sh0) < target_d:
+            lo_a = mid
+        else:
+            hi_a = mid
+    alpha = 0.5 * (lo_a + hi_a)
+    R_drop = rodrigues(np.array([alpha, 0.0, 0.0]))
+    t_drop = piv_yz - R_drop @ piv_yz
+
+    # Rotate all moving lever/grip/plate records & objects rigidly around the bearing axis.
+    moving_recs = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1]
+    moving_objs = [i for i, (_, _, m) in enumerate(c.objs) if len(m) > 1]
+    c.rigid(moving_recs, moving_objs, R_drop, t_drop)
+
+    # Lower the rest stops to stay flush under the lowered levers, and shorten the stop posts to match.
+    stops = c.pick("rest_stop", "rest_stop.001")
+    if stops:
+        sb = c.boxes()[stops[0]]
+        stop_pt = np.array([0.0, (sb[0][1] + sb[1][1]) / 2, sb[1][2]])
+        stop_dz = (R_drop @ (stop_pt - piv_yz) + piv_yz)[2] - stop_pt[2]
+        c.rigid(stops, c.objects("rest_stop", "rest_stop.001"), np.eye(3), np.array([0.0, 0.0, stop_dz]))
+        for pi in c.pick("stop_post", "stop_post.001"):
+            a, b = c.ends(pi)
+            hi_end = b if b[2] > a[2] else a
+            c.aim(pi, hi_end + np.array([0.0, 0.0, stop_dz]))
+
+    # Carry both hands rigidly with the lowered grips and re-solve straight arms (keeping shoulder shrug intact).
+    D = about(np.broadcast_to(R_drop, (F, 3, 3)), np.broadcast_to(piv_yz, (F, 3)))
+    for s in "lr":
+        for j in rig.hand:
+            if rig.names[j].endswith("_" + s):
+                S[:, j] = D @ S[:, j]
+        wr_new = joint(rig, S, "hand_" + s)
+        place_arm(rig, S, info, s, wrist=wr_new)
+    return P, S, info
+
+
 MOTIONS = {
+    "shrug_machine": shrug_machine,
     "sissy_squat": sissy_squat,
     "concentration_curl": concentration_curl,
     "plate_front_raise": plate_front_raise,
