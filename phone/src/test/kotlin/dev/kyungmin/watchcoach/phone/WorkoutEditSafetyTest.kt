@@ -393,6 +393,24 @@ class WorkoutEditSafetyTest {
         } finally { controller.destroy() }
     }
 
+    @Test fun swipingAwayDuringARestAfterRestAlreadyEndedDoesNotLeaveRestingPageStuck() {
+        val base = seed()
+        val restEndAtMs = System.currentTimeMillis() + 60_000
+        check(saveSnapshot(base.copy(phase = WorkoutPhase.RESTING, restEndAtMs = restEndAtMs,
+            plannedSets = base.plannedSets + base.plannedSets[0].copy(exerciseIndex = 1, exerciseId = "dumbbell_curl", exerciseName = "덤벨 컬", setId = "set-2", attemptId = "attempt-2"))))
+        val controller = Robolectric.buildActivity(MainActivity::class.java).create()
+        val activity = controller.get()
+        try {
+            actions(activity).onEditValue(0, 0, SetField.WEIGHT, "25")
+            // Service finishes the rest in the store before the Activity processes the broadcast.
+            assertNotNull(SessionStore(app).advanceAfterRest(restEndAtMs + 100L).getOrThrow())
+            actions(activity).onPageSettled(1)
+            val workout = field(activity, "activeWorkout")!!
+            assertEquals(WorkoutPhase.WORKING, field(workout, "phase"))
+            assertNull("restingPageIndex must not stay pinned after rest has ended", field(workout, "restingPageIndex"))
+        } finally { controller.destroy() }
+    }
+
     @Test fun changingTheSetClockKeepsTheNumberBeingTyped() {
         val base = seed()
         val now = System.currentTimeMillis()

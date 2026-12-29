@@ -2496,10 +2496,14 @@ class MainActivity : ComponentActivity() {
     private fun showWorkoutExercise(workout: ActiveWorkout, index: Int): Boolean {
         if (index !in workout.routine.exercises.indices) return false
         if (activeWorkout === workout && (activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L)) {
-            savePendingWorkoutEdit(workout) // Swiping away closes the keypad; the number typed on it is meant.
-            workout.restingPageIndex = index
-            if (currentScreen == Screen.ACTIVE) bumpWorkoutUi() else showActiveWorkout(forceRebuild = true)
-            return true
+            val saved = savePendingWorkoutEdit(workout) // Swiping away closes the keypad; the number typed on it is meant.
+            if (activeWorkout !== workout) return false
+            if (activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L) {
+                workout.restingPageIndex = index
+                if (currentScreen == Screen.ACTIVE) bumpWorkoutUi() else showActiveWorkout(forceRebuild = true)
+                return saved
+            }
+            if (!saved) return false
         }
         beginWorkoutEdit(workout)
         workout.restingPageIndex = null
