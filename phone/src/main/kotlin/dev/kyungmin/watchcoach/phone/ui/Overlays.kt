@@ -421,48 +421,83 @@ fun SetSheet(
  * One thumb under all segments. Press and slide: the thumb follows the finger and settles on the nearest segment
  * when released; a plain tap moves it straight to that segment. The choice fires once, on release.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun SegmentedBar(options: List<SegOption>, modifier: Modifier = Modifier) {
     val count = options.size
     val selected = options.indexOfFirst { it.selected }.coerceAtLeast(0)
     var preview by remember { mutableStateOf<Int?>(null) }
     val highlighted = preview ?: selected
-    BoxWithConstraints(modifier.fillMaxWidth().height(42.dp).clip(KShape.Control).background(KColors.SurfaceRaised)) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = LocalDensity.current
+    val labelStyle = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    BoxWithConstraints(modifier.fillMaxWidth()) {
         val width = constraints.maxWidth.toFloat()
         val segment = width / count
-        val thumbX by animateFloatAsState(highlighted * segment, Motion.ui(), label = "segmentThumb")
-        val lift by animateFloatAsState(if (preview != null) 1.04f else 1f, Motion.ui(), label = "thumbLift")
+        val padPx = with(density) { 6.dp.toPx() }
+        val fitsSingleRow = options.all { measurer.measure(it.label, labelStyle).size.width + padPx <= segment }
+        if (fitsSingleRow) {
+            Box(Modifier.fillMaxWidth().height(42.dp).clip(KShape.Control).background(KColors.SurfaceRaised)) {
+                val thumbX by animateFloatAsState(highlighted * segment, Motion.ui(), label = "segmentThumb")
+                val lift by animateFloatAsState(if (preview != null) 1.04f else 1f, Motion.ui(), label = "thumbLift")
 
-        Box(
-            Modifier
-                .offset { IntOffset(thumbX.roundToInt(), 0) }
-                .width(with(LocalDensity.current) { segment.toDp() })
-                .fillMaxHeight()
-                .padding(2.dp)
-                .graphicsLayer { scaleX = lift; scaleY = lift }
-                .clip(KShape.Control)
-                .background(KColors.Chosen)
-                .then(if (KTheme.palette.isDark) Modifier.border(1.dp, KColors.Accent, KShape.Control) else Modifier),
-        )
-        Row(Modifier.fillMaxSize()) {
-            options.forEachIndexed { index, option ->
-                val text by animateColorAsState(if (index == highlighted) KColors.OnChosen else KColors.Soft, Motion.ui(), label = "segText")
-                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                    FitText(option.label, text, 13.sp, Modifier.padding(horizontal = 2.dp), FontWeight.Medium)
+                Box(
+                    Modifier
+                        .offset { IntOffset(thumbX.roundToInt(), 0) }
+                        .width(with(density) { segment.toDp() })
+                        .fillMaxHeight()
+                        .padding(2.dp)
+                        .graphicsLayer { scaleX = lift; scaleY = lift }
+                        .clip(KShape.Control)
+                        .background(KColors.Chosen)
+                        .then(if (KTheme.palette.isDark) Modifier.border(1.dp, KColors.Accent, KShape.Control) else Modifier),
+                )
+                Row(Modifier.fillMaxSize()) {
+                    options.forEachIndexed { index, option ->
+                        val text by animateColorAsState(if (index == highlighted) KColors.OnChosen else KColors.Soft, Motion.ui(), label = "segText")
+                        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                            FitText(option.label, text, 13.sp, Modifier.padding(horizontal = 2.dp), FontWeight.Medium)
+                        }
+                    }
+                }
+                // Gesture layer on top; the labels above are only drawn.
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .slidingSelection(
+                            selected = selected,
+                            indexAt = { x -> (x / segment).toInt().coerceIn(0, count - 1) },
+                            preview = { preview = it },
+                            onSelect = { options[it].onClick() },
+                        ),
+                )
+            }
+        } else {
+            androidx.compose.foundation.layout.FlowRow(
+                Modifier.fillMaxWidth().clip(KShape.Control).background(KColors.SurfaceRaised).padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                options.forEach { option ->
+                    val chosen = option.selected
+                    Box(
+                        Modifier
+                            .heightIn(min = 38.dp)
+                            .clip(KShape.Control)
+                            .then(
+                                if (chosen) Modifier.background(KColors.Chosen)
+                                    .then(if (KTheme.palette.isDark) Modifier.border(1.dp, KColors.Accent, KShape.Control) else Modifier)
+                                else Modifier
+                            )
+                            .tapClickable { option.onClick() }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(option.label, color = if (chosen) KColors.OnChosen else KColors.Soft, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    }
                 }
             }
         }
-        // Gesture layer on top; the labels above are only drawn.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .slidingSelection(
-                    selected = selected,
-                    indexAt = { x -> (x / segment).toInt().coerceIn(0, count - 1) },
-                    preview = { preview = it },
-                    onSelect = { options[it].onClick() },
-                ),
-        )
     }
 }
 
@@ -567,7 +602,7 @@ private fun DialogButtons(content: @Composable () -> Unit) {
 @Composable
 private fun TextAction(text: String, color: Color = KColors.Accent, onClick: () -> Unit) {
     Box(Modifier.heightIn(min = 48.dp).pressable(onClick).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = color, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        FitText(text, color, 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
@@ -607,7 +642,7 @@ internal fun DeleteRecordsDialog(
     var deleteRaw by remember(rawSummary) { mutableStateOf(false) }
     Text(title, color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium)
     Spacer(Modifier.height(12.dp))
-    Text(message, color = KColors.Muted, fontSize = 15.sp)
+    Text(message, color = KColors.Muted, fontSize = 15.sp, style = hyphenatedStyle())
     if (rawSummary.totalCount > 0) {
         Spacer(Modifier.height(14.dp))
         Column(
@@ -683,15 +718,15 @@ fun StopWorkoutDialog(
     Spacer(Modifier.height(20.dp))
     Box(
         Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(KShape.Control).background(KColors.AccentFill)
-            .pressable { dismiss(); onSave() },
+            .pressable { dismiss(); onSave() }.padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(stringResource(R.string.workout_save_exit), color = KColors.OnAccent, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
+    ) { Text(stringResource(R.string.workout_save_exit), color = KColors.OnAccent, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
     Spacer(Modifier.height(10.dp))
     Box(
         Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(KShape.Control).background(KColors.DangerFill)
-            .pressable { dismiss(); onDiscard() },
+            .pressable { dismiss(); onDiscard() }.padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(stringResource(R.string.workout_discard_exit), color = KColors.OnDanger, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
+    ) { Text(stringResource(R.string.workout_discard_exit), color = KColors.OnDanger, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
     Spacer(Modifier.height(4.dp))
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextAction(stringResource(R.string.workout_continue), KColors.Muted, dismiss) }
 }
