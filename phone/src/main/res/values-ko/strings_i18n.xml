@@ -506,6 +506,17 @@
     <string name="profile_female">여성</string>
     <string name="profile_goal">목표</string>
     <string name="profile_height">키 (cm)</string>
+    <string name="profile_height_ft">키 (ft)</string>
+    <string name="profile_height_in">인치 (in)</string>
+    <string name="profile_weight_lb">체중 (lb)</string>
+    <string name="profile_muscle_lb">골격근량 (lb, 선택)</string>
+    <string name="profile_height_ft_range">키를 1피트 8인치부터 8피트 6인치 사이로 입력해 주세요.</string>
+    <string name="profile_height_in_range">인치는 0부터 11까지 정수로 입력해 주세요.</string>
+    <string name="profile_weight_lb_range">체중은 22.1~1102.3 lb로 입력해 주세요.</string>
+    <string name="profile_muscle_lb_range">골격근량은 0 lb 초과, 661.3 lb 이하로 입력해 주세요.</string>
+    <string name="profile_muscle_lb_above_weight">골격근량은 체중보다 클 수 없어요.</string>
+    <string name="profile_weight_decrease">체중 줄이기</string>
+    <string name="profile_weight_increase">체중 늘리기</string>
     <string name="profile_invalid">입력 숫자·체중 측정일과 워치 착용 상태를 확인해 주세요. 저장 중 다른 화면에서 바뀌었다면 다시 열어 주세요</string>
     <string name="profile_level_advanced">3년 이상</string>
     <string name="profile_level_intermediate">1~3년</string>

@@ -13,6 +13,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -24,20 +28,23 @@ internal fun ProfileEditor(profile: WorkoutProfile, onDismiss: () -> Unit,
     extraContent: @Composable () -> Unit = {}, save: (WorkoutProfile) -> Unit) {
     val context = LocalContext.current
     val locale = LocaleFormat.activeLocale(context)
+    val measurements = rememberProfileMeasurements(locale)
+    val pounds = measurements.pounds
     var age by rememberSaveable { mutableStateOf(profile.ageYears?.toString().orEmpty()) }
     var energy by rememberSaveable { mutableStateOf(profile.calorieBasis.isNotBlank()) }
-    var height by rememberSaveable { mutableStateOf(LocaleFormat.localizeDecimalString(profile.heightCm?.toString().orEmpty(), locale)) }
-    var weight by rememberSaveable { mutableStateOf(LocaleFormat.localizeDecimalString(profile.weightKg?.toString().orEmpty(), locale)) }
+    var height by rememberSaveable(pounds) { mutableStateOf(measurements.heightText(profile.heightCm)) }
+    var inches by rememberSaveable(pounds) { mutableStateOf(measurements.inchText(profile.heightCm)) }
+    var weight by rememberSaveable(pounds) { mutableStateOf(measurements.weightText(profile.weightKg)) }
     var measured by rememberSaveable { mutableStateOf(profile.weightMeasuredOn.ifBlank { LocalDate.now().toString() }) }
     var fat by rememberSaveable { mutableStateOf(LocaleFormat.localizeDecimalString(profile.bodyFatPercent?.toString().orEmpty(), locale)) }
     var gender by rememberSaveable { mutableStateOf(profile.gender) }
-    var muscle by rememberSaveable { mutableStateOf(LocaleFormat.localizeDecimalString(profile.skeletalMuscleKg?.toString().orEmpty(), locale)) }
+    var muscle by rememberSaveable(pounds) { mutableStateOf(measurements.muscleText(profile.skeletalMuscleKg)) }
     var experience by rememberSaveable { mutableStateOf(profile.experience) }
     var error by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxSize().background(KColors.Bg).centeredContent().safeDrawingPadding().imePadding().padding(20.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = tapAction(onDismiss)) { KIcon(KIcon.Back, KColors.White) }
-            Text(stringResource(R.string.profile_title), color = KColors.White, fontSize = 25.sp)
+            FitText(stringResource(R.string.profile_title), KColors.White, 25.sp, modifier = Modifier.weight(1f))
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ProfileField(stringResource(R.string.profile_age), age, true) { age = it }
@@ -66,24 +73,39 @@ internal fun ProfileEditor(profile: WorkoutProfile, onDismiss: () -> Unit,
                     Checkbox(energy, onCheckedChange = tapValueChange { energy = it })
                     Text(stringResource(R.string.profile_energy), color = KColors.Soft, fontSize = 13.sp)
                 }
-            ProfileField(stringResource(R.string.profile_height), height, true) { height = it }
-            ProfileField(stringResource(R.string.profile_weight), weight, true) { weight = it }
-            ProfileField(stringResource(R.string.profile_weigh_date), measured) { measured = it }
-            ProfileField(stringResource(R.string.profile_fat), fat, true) { fat = it }
-            ProfileField(stringResource(R.string.profile_muscle), muscle, true) { muscle = it }
+            if (pounds) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ProfileField(stringResource(R.string.profile_height_ft), height, true, Modifier.weight(1f),
+                        KeyboardType.Number, ImeAction.Next) { height = it }
+                    ProfileField(stringResource(R.string.profile_height_in), inches, true, Modifier.weight(1f),
+                        KeyboardType.Number, ImeAction.Next) { inches = it }
+                }
+            } else {
+                ProfileField(stringResource(R.string.profile_height), height, true) { height = it }
+            }
+            val next = if (pounds) ImeAction.Next else ImeAction.Default
+            ProfileField(stringResource(measurements.weightLabel), weight, true, imeAction = next) { weight = it }
+            ProfileField(stringResource(R.string.profile_weigh_date), measured, imeAction = next) { measured = it }
+            ProfileField(stringResource(R.string.profile_fat), fat, true, imeAction = next) { fat = it }
+            ProfileField(stringResource(measurements.muscleLabel), muscle, true,
+                imeAction = if (pounds) ImeAction.Done else ImeAction.Default) { muscle = it }
                 extraContent()
-            if (error.isNotBlank()) Text(error, color = KColors.Red, fontSize = 13.sp)
+            if (!pounds && error.isNotBlank()) Text(error, color = KColors.Red, fontSize = 13.sp)
         }
+        if (pounds && error.isNotBlank()) Text(error, color = KColors.Red, fontSize = 13.sp,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = tapAction(onDismiss)) { FitText(stringResource(R.string.action_cancel), KColors.Accent, 14.sp) }
             TextButton(onClick = tapAction {
                 try {
-                    fun number(value: String) = value.trim().takeIf { it.isNotEmpty() }?.let { requireNotNull(LocaleFormat.parseDecimal(it)) }
-                    val draft = profile.copy(ageYears = if (age.isBlank()) null else age.trim().toInt(), calorieBasis = if (energy) "RESISTANCE_MULTIPLE_8_15" else "", heightCm = number(height), weightKg = number(weight),
-                        weightMeasuredOn = if (weight.isBlank()) "" else measured.trim(), bodyFatPercent = number(fat),
+                    val heightCm = measurements.heightCm(height, inches, profile.heightCm)
+                    val weightKg = measurements.weightKg(weight, profile.weightKg)
+                    val draft = profile.copy(ageYears = if (age.isBlank()) null else age.trim().toInt(), calorieBasis = if (energy) "RESISTANCE_MULTIPLE_8_15" else "", heightCm = heightCm, weightKg = weightKg,
+                        weightMeasuredOn = if (weight.isBlank()) "" else measured.trim(), bodyFatPercent = parseProfileDecimal(fat),
                         experience = experience.trim(),
-                        gender = gender, skeletalMuscleKg = number(muscle))
+                        gender = gender, skeletalMuscleKg = measurements.muscleKg(muscle, profile.skeletalMuscleKg, weightKg))
                     save(draft)
+                } catch (invalid: ProfileMeasurementError) { error = context.getString(invalid.messageId)
                 } catch (_: Exception) { error = context.getString(R.string.profile_invalid) }
             }) { FitText(stringResource(R.string.action_save), KColors.Accent, 14.sp) }
         }
@@ -104,7 +126,10 @@ private fun ProfileChoice(label: String, chosen: Boolean, modifier: Modifier, ch
 }
 
 @Composable
-private fun ProfileField(label: String, value: String, decimal: Boolean = false, change: (String) -> Unit) {
+private fun ProfileField(label: String, value: String, decimal: Boolean = false,
+    modifier: Modifier = Modifier.fillMaxWidth(), keyboardType: KeyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Text,
+    imeAction: ImeAction = ImeAction.Default, change: (String) -> Unit) {
+    val singleLine = decimal || imeAction != ImeAction.Default
     OutlinedTextField(value = value, onValueChange = { if (it.length <= 2_000) change(it) },
         label = { FitText(label, LocalContentColor.current, LocalTextStyle.current.fontSize) },
         colors = OutlinedTextFieldDefaults.colors(
@@ -113,6 +138,6 @@ private fun ProfileField(label: String, value: String, decimal: Boolean = false,
             focusedBorderColor = KColors.Accent, unfocusedBorderColor = KColors.Faint,
             cursorColor = KColors.Accent,
         ),
-        keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Text),
-        modifier = Modifier.fillMaxWidth(), singleLine = decimal, maxLines = if (decimal) 1 else 4)
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+        modifier = modifier, singleLine = singleLine, maxLines = if (singleLine) 1 else 4)
 }

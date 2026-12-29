@@ -506,6 +506,17 @@
     <string name="profile_female">Mulher</string>
     <string name="profile_goal">Objetivo</string>
     <string name="profile_height">Altura (cm)</string>
+    <string name="profile_height_ft">Altura (ft)</string>
+    <string name="profile_height_in">Polegadas (in)</string>
+    <string name="profile_weight_lb">Peso (lb)</string>
+    <string name="profile_muscle_lb">Massa muscular esquelética (lb, opc.)</string>
+    <string name="profile_height_ft_range">Informe uma altura entre 1′8″ e 8′6″.</string>
+    <string name="profile_height_in_range">Informe um número inteiro de polegadas de 0 a 11.</string>
+    <string name="profile_weight_lb_range">Informe um peso entre 22,1 e 1102,3 lb.</string>
+    <string name="profile_muscle_lb_range">Informe uma massa muscular maior que 0 e de até 661,3 lb.</string>
+    <string name="profile_muscle_lb_above_weight">A massa muscular não pode ultrapassar o peso corporal.</string>
+    <string name="profile_weight_decrease">Diminuir o peso</string>
+    <string name="profile_weight_increase">Aumentar o peso</string>
     <string name="profile_invalid">Confira números, data e uso do relógio. Se mudou, reabra.</string>
     <string name="profile_level_advanced">Mais de 3 anos</string>
     <string name="profile_level_intermediate">1–3 anos</string>

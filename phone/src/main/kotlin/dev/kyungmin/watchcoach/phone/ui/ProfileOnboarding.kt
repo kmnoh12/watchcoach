@@ -17,13 +17,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kyungmin.watchcoach.phone.*
@@ -37,28 +46,49 @@ private const val STEPS = 3
 internal fun ProfileOnboarding(profile: WorkoutProfile, onSkip: () -> Unit, save: (WorkoutProfile) -> Unit) {
     val context = LocalContext.current
     val locale = LocaleFormat.activeLocale(context)
+    val measurements = rememberProfileMeasurements(locale)
+    val pounds = measurements.pounds
     val focus = LocalFocusManager.current
     var step by rememberSaveable { mutableStateOf(0) }
     var experience by rememberSaveable { mutableStateOf(profile.experience) }
     var gender by rememberSaveable { mutableStateOf(profile.gender) }
-    var weight by rememberSaveable { mutableStateOf(LocaleFormat.localizeDecimalString(profile.weightKg?.toString().orEmpty(), locale)) }
-    var height by rememberSaveable { mutableStateOf("") }
-    var age by rememberSaveable { mutableStateOf("") }
-    var fat by rememberSaveable { mutableStateOf("") }
-    var muscle by rememberSaveable { mutableStateOf("") }
+    var weight by rememberSaveable(pounds) { mutableStateOf(measurements.weightText(profile.weightKg)) }
+    var height by rememberSaveable(pounds) { mutableStateOf(measurements.heightText(profile.heightCm)) }
+    var inches by rememberSaveable(pounds) { mutableStateOf(measurements.inchText(profile.heightCm)) }
+    var age by rememberSaveable { mutableStateOf(profile.ageYears?.toString().orEmpty()) }
+    var fat by rememberSaveable { mutableStateOf(LocaleFormat.localizeDecimalString(profile.bodyFatPercent?.toString().orEmpty(), locale)) }
+    var muscle by rememberSaveable(pounds) { mutableStateOf(measurements.muscleText(profile.skeletalMuscleKg)) }
     var error by rememberSaveable { mutableStateOf("") }
 
     fun go(next: Int) { focus.clearFocus(); error = ""; step = next }
+    fun next() {
+        if (pounds && step == 1) {
+            try {
+                measurements.heightCm(height, inches, profile.heightCm)
+                measurements.weightKg(weight, profile.weightKg)
+            } catch (invalid: ProfileMeasurementError) {
+                error = context.getString(invalid.messageId)
+                return
+            }
+        }
+        go(step + 1)
+    }
     fun finish(composition: Boolean) {
         try {
-            fun number(value: String) = value.trim().takeIf { it.isNotEmpty() }?.let { requireNotNull(LocaleFormat.parseDecimal(it)) }
+            val weightKg = measurements.weightKg(weight, profile.weightKg)
             save(profile.copy(
                 experience = experience, gender = gender,
-                weightKg = number(weight), weightMeasuredOn = if (weight.isBlank()) "" else LocalDate.now().toString(),
-                heightCm = number(height), ageYears = if (age.isBlank()) null else age.trim().toInt(),
-                bodyFatPercent = if (composition) number(fat) else null,
-                skeletalMuscleKg = if (composition) number(muscle) else null,
+                weightKg = weightKg, weightMeasuredOn = when {
+                    weightKg == null -> ""
+                    weightKg == profile.weightKg -> profile.weightMeasuredOn
+                    else -> LocalDate.now().toString()
+                },
+                heightCm = measurements.heightCm(height, inches, profile.heightCm), ageYears = if (age.isBlank()) null else age.trim().toInt(),
+                bodyFatPercent = if (composition) parseProfileDecimal(fat) else profile.bodyFatPercent,
+                skeletalMuscleKg = if (composition) measurements.muscleKg(muscle, profile.skeletalMuscleKg, weightKg)
+                    else profile.skeletalMuscleKg,
             ))
+        } catch (invalid: ProfileMeasurementError) { error = context.getString(invalid.messageId)
         } catch (_: Exception) { error = context.getString(R.string.profile_invalid) }
     }
     BackHandler(step > 0) { go(step - 1) }
@@ -94,30 +124,44 @@ internal fun ProfileOnboarding(profile: WorkoutProfile, onSkip: () -> Unit, save
                 }
                 1 -> {
                     GenderSegments(gender) { gender = it }
-                    BigWeight(weight, { weight = it }) { delta ->
-                        val start = if (gender == "FEMALE") 55.0 else 70.0
-                        val next = LocaleFormat.parseDecimal(weight)?.let { (it + delta).coerceIn(20.0, 300.0) } ?: start
-                        weight = LocaleFormat.localizeDecimalString(
-                            if (next % 1.0 == 0.0) next.toInt().toString() else next.toString(), locale)
+                    BigWeight(weight, measurements, { weight = it }) { delta ->
+                        weight = measurements.stepWeight(weight, gender == "FEMALE", delta)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NumberTile(stringResource(R.string.profile_height), height, Modifier.weight(1f)) { height = it }
-                        NumberTile(stringResource(R.string.profile_age_short), age, Modifier.weight(1f)) { age = it }
+                    if (pounds) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                NumberTile(stringResource(R.string.profile_height_ft), height, Modifier.weight(1f),
+                                    KeyboardType.Number, ImeAction.Next) { height = it }
+                                NumberTile(stringResource(R.string.profile_height_in), inches, Modifier.weight(1f),
+                                    KeyboardType.Number, ImeAction.Next) { inches = it }
+                            }
+                            NumberTile(stringResource(R.string.profile_age_short), age, Modifier.fillMaxWidth(),
+                                KeyboardType.Number, ImeAction.Done) { age = it }
+                        }
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            NumberTile(stringResource(R.string.profile_height), height, Modifier.weight(1f)) { height = it }
+                            NumberTile(stringResource(R.string.profile_age_short), age, Modifier.weight(1f)) { age = it }
+                        }
                     }
                 }
                 else -> {
                     Text(stringResource(R.string.onboarding_composition_note), color = KColors.Muted, fontSize = 14.sp,
                         modifier = Modifier.padding(bottom = 16.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NumberTile(stringResource(R.string.profile_fat), fat, Modifier.fillMaxWidth()) { fat = it }
-                        NumberTile(stringResource(R.string.profile_muscle), muscle, Modifier.fillMaxWidth()) { muscle = it }
+                        NumberTile(stringResource(R.string.profile_fat), fat, Modifier.fillMaxWidth(),
+                            imeAction = if (pounds) ImeAction.Next else ImeAction.Default) { fat = it }
+                        NumberTile(stringResource(measurements.muscleLabel), muscle, Modifier.fillMaxWidth(),
+                            imeAction = if (pounds) ImeAction.Done else ImeAction.Default) { muscle = it }
                     }
                 }
             }
-            if (error.isNotBlank()) Text(error, color = KColors.Red, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
+            if (!pounds && error.isNotBlank()) Text(error, color = KColors.Red, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
         }
+        if (pounds && error.isNotBlank()) Text(error, color = KColors.Red, fontSize = 13.sp,
+            modifier = Modifier.padding(bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
         WideButton(stringResource(if (step < STEPS - 1) R.string.onboarding_next else R.string.onboarding_make_routine),
-            KColors.AccentFill, KColors.OnAccent, 54, onClick = { if (step < STEPS - 1) go(step + 1) else finish(true) })
+            KColors.AccentFill, KColors.OnAccent, 54, onClick = { if (step < STEPS - 1) next() else finish(true) })
         // The same height on every step, so the main button never moves under the thumb.
         Box(Modifier.fillMaxWidth().heightIn(min = 44.dp), contentAlignment = Alignment.Center) {
             if (step == STEPS - 1) Text(stringResource(R.string.onboarding_just_start), color = KColors.Muted, fontSize = 14.sp,
@@ -152,46 +196,68 @@ private fun GenderSegments(gender: String, choose: (String) -> Unit) {
 }
 
 @Composable
-private fun BigWeight(value: String, change: (String) -> Unit, step: (Double) -> Unit) {
-    val label = stringResource(R.string.profile_weight)
+private fun BigWeight(value: String, measurements: ProfileMeasurements, change: (String) -> Unit, step: (Double) -> Unit) {
+    val label = stringResource(measurements.weightLabel)
     Text(label, color = KColors.Muted, fontSize = 13.sp, textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(top = 24.dp))
     Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         @Composable
-        fun round(sign: String, delta: Double) = Box(Modifier.size(56.dp).clip(KShape.Panel).background(KColors.SurfaceRaised)
+        fun round(sign: String, delta: Double, label: String) = Box(Modifier.size(56.dp).clip(KShape.Panel).background(KColors.SurfaceRaised)
+            .semantics { contentDescription = label }
             .pressable(onClick = { step(delta) }), contentAlignment = Alignment.Center) {
             Text(sign, color = KColors.White, fontSize = 26.sp)
         }
-        round("−", -1.0)
-        BasicTextField(value, { if (it.length <= 5) change(it) },
-            textStyle = TextStyle(color = KColors.White, fontSize = 60.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
-            cursorBrush = SolidColor(KColors.Accent), singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            modifier = Modifier.weight(1f).testTag("onboarding-weight"),
-            decorationBox = { field ->
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    if (value.isEmpty()) Text("—", color = KColors.Faint, fontSize = 60.sp)
-                    field()
-                }
-            })
-        round("+", 1.0)
+        round("−", -1.0, stringResource(R.string.profile_weight_decrease))
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val style = TextStyle(color = KColors.White, fontSize = 60.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            val fontSize = measurementFontSize(value, maxWidth, style)
+            val maxLength = if (measurements.pounds) 6 else 5
+            BasicTextField(value, { if (it.length <= maxLength) change(it) },
+                textStyle = style.copy(fontSize = fontSize),
+                cursorBrush = SolidColor(KColors.Accent), singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal,
+                    imeAction = if (measurements.pounds) ImeAction.Next else ImeAction.Default),
+                modifier = Modifier.testTag("onboarding-weight").semantics { contentDescription = label },
+                decorationBox = { field ->
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        if (value.isEmpty()) Text("—", color = KColors.Faint, fontSize = fontSize)
+                        field()
+                    }
+                })
+        }
+        round("+", 1.0, stringResource(R.string.profile_weight_increase))
     }
 }
 
 @Composable
-private fun NumberTile(label: String, value: String, modifier: Modifier, change: (String) -> Unit) {
-    BasicTextField(value, { if (it.length <= 5) change(it) },
-        textStyle = TextStyle(color = KColors.White, fontSize = 28.sp, fontWeight = FontWeight.SemiBold),
-        cursorBrush = SolidColor(KColors.Accent), singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        modifier = modifier,
-        decorationBox = { field ->
-            Column(Modifier.clip(KShape.Panel).background(KColors.SurfaceRaised).padding(horizontal = 14.dp, vertical = 10.dp)) {
-                FitText(label, KColors.Muted, 12.sp)
-                Box {
-                    if (value.isEmpty()) Text("—", color = KColors.Faint, fontSize = 28.sp)
-                    field()
+private fun NumberTile(label: String, value: String, modifier: Modifier, keyboardType: KeyboardType = KeyboardType.Decimal,
+    imeAction: ImeAction = ImeAction.Default, change: (String) -> Unit) {
+    BoxWithConstraints(modifier) {
+        val inset = 14.dp
+        val style = TextStyle(color = KColors.White, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+        val fontSize = measurementFontSize(value, maxWidth - inset * 2, style)
+        BasicTextField(value, { if (it.length <= 5) change(it) },
+            textStyle = style.copy(fontSize = fontSize),
+            cursorBrush = SolidColor(KColors.Accent), singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+            decorationBox = { field ->
+                Column(Modifier.clip(KShape.Panel).background(KColors.SurfaceRaised).padding(horizontal = inset, vertical = 10.dp)) {
+                    FitText(label, KColors.Muted, 12.sp)
+                    Box {
+                        if (value.isEmpty()) Text("—", color = KColors.Faint, fontSize = fontSize)
+                        field()
+                    }
                 }
-            }
-        })
+            })
+    }
+}
+
+@Composable
+private fun measurementFontSize(value: String, width: Dp, style: TextStyle): TextUnit {
+    val textWidth = rememberTextMeasurer().measure(value.ifEmpty { "—" }, style, maxLines = 1, softWrap = false).size.width
+    return with(LocalDensity.current) {
+        val available = width.roundToPx().coerceAtLeast(1)
+        if (textWidth > available) (style.fontSize.toPx() * available / textWidth).toSp() else style.fontSize
+    }
 }

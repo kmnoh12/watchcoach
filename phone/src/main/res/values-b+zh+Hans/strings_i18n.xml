@@ -506,6 +506,17 @@
     <string name="profile_female">女</string>
     <string name="profile_goal">目标</string>
     <string name="profile_height">身高 (cm)</string>
+    <string name="profile_height_ft">身高 (ft)</string>
+    <string name="profile_height_in">英寸 (in)</string>
+    <string name="profile_weight_lb">体重 (lb)</string>
+    <string name="profile_muscle_lb">骨骼肌量（lb，选填）</string>
+    <string name="profile_height_ft_range">请输入 1 英尺 8 英寸到 8 英尺 6 英寸之间的身高。</string>
+    <string name="profile_height_in_range">请输入 0 到 11 之间的整数英寸。</string>
+    <string name="profile_weight_lb_range">请输入 22.1 到 1102.3 lb 之间的体重。</string>
+    <string name="profile_muscle_lb_range">请输入大于 0 且不超过 661.3 lb 的骨骼肌量。</string>
+    <string name="profile_muscle_lb_above_weight">骨骼肌量不能超过体重。</string>
+    <string name="profile_weight_decrease">减小体重</string>
+    <string name="profile_weight_increase">增大体重</string>
     <string name="profile_invalid">请检查数字、体重测量日期和手表佩戴设置。如果保存期间在其他页面做过改动，请重新打开。</string>
     <string name="profile_level_advanced">3年以上</string>
     <string name="profile_level_intermediate">1–3年</string>
