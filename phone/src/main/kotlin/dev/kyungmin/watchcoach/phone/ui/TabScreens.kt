@@ -877,9 +877,9 @@ private fun UpdateCard(card: OtaCard, onClick: () -> Unit) {
         UpdateRow(card.watch ?: OtaRow(stringResource(R.string.menu_watch), stringResource(R.string.menu_disconnected), OtaRowKind.IDLE))
         HairlineRule()
         Spacer(Modifier.height(14.dp))
-        Box(Modifier.fillMaxWidth().height(22.dp)) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 22.dp)) {
             Crossfade(card.headline, animationSpec = tween(200), label = "updateHeadline") {
-                Text(it, color = KColors.Muted, fontSize = 14.sp, maxLines = 1)
+                Text(it, color = KColors.Muted, fontSize = 14.sp, maxLines = if (veryLargeText()) 2 else 1)
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -897,7 +897,7 @@ private fun UpdateRow(row: OtaRow) {
             OtaRowKind.IDLE -> KColors.Muted
             else -> KColors.White
         }, tween(240), label = "updateRowColor")
-    Column(Modifier.fillMaxWidth().height(60.dp), verticalArrangement = Arrangement.Center) {
+    Column(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalArrangement = Arrangement.Center) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(row.device, color = KColors.Soft, fontSize = 15.sp, modifier = Modifier.weight(1f))
             Crossfade(row.text, animationSpec = tween(200), label = "updateRowText") {
@@ -925,11 +925,12 @@ private fun UpdateButton(action: OtaAction, label: String, onClick: () -> Unit) 
         Modifier
             .testTag("updateAction")
             .fillMaxWidth()
-            .height(58.dp)
+            .heightIn(min = 58.dp)
             .clip(KShape.Control)
             .background(fill)
             .then(if (outlined) Modifier.border(0.5.dp, KColors.Outline, KShape.Control) else Modifier)
-            .then(if (working) Modifier else Modifier.pressable(onClick)),
+            .then(if (working) Modifier else Modifier.pressable(onClick))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -940,7 +941,7 @@ private fun UpdateButton(action: OtaAction, label: String, onClick: () -> Unit) 
                 }
             }
             Crossfade(label, animationSpec = tween(200), label = "updateButtonLabel") {
-                Text(it, color = if (action == OtaAction.INSTALL) KColors.OnAccent else KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text(it, color = if (action == OtaAction.INSTALL) KColors.OnAccent else KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
             }
         }
     }
