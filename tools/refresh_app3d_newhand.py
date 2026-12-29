@@ -89,6 +89,15 @@ def merge_converted(store, tree, tmp, keys, old):
     tree["exercise_models.json"] = store.put((old / "exercise_models.json").read_bytes())
 
 
+# Copied from tools/viewer3d on every refresh; release.sh and the i18n generator also put them in the phone
+# bundle directly, so a difference here does not mean the made clips are stale.
+COPIED = {"index.html", "viewer_startup.js", "camera_views.json", "human_stats.html", "muscle_targets.json", "i18n.json"}
+
+
+def made(tree):
+    return {p: h for p, h in tree.items() if p not in COPIED and not p.startswith("cardio/")}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--oldhand", type=Path, default=REPO / "work/viewer3d-oldhand")
@@ -125,7 +134,7 @@ def main():
         record = load_record(root)
         if record is None:
             why = "no step record yet"
-        elif not args.output.exists() or hash_tree(args.output) != record["final"]:
+        elif not args.output.exists() or made(hash_tree(args.output)) != made(record["final"]):
             why = "the phone bundle differs from the last recorded refresh"
         else:
             old_keys = set(record["conversion"]["clips"])
@@ -344,6 +353,7 @@ def main():
     # The stats figure finds its muscle faces by position on this body; refuse to replace the phone bundle if they no longer fit.
     shutil.copyfile(REPO / "tools/viewer3d/human_stats.html", stage / "human_stats.html")
     shutil.copyfile(REPO / "tools/viewer3d/muscle_targets.json", stage / "muscle_targets.json")
+    shutil.copyfile(REPO / "tools/viewer3d/i18n.json", stage / "i18n.json")
     sp.run([sys.executable, str(REPO / "tools/check_stats_faces.py"), str(stage)], check=True)
     final = hash_tree(stage)
     # Swap folders so the phone bundle is never half written.
