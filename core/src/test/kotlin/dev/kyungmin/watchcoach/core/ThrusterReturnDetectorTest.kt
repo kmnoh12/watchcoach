@@ -22,6 +22,24 @@ class ThrusterReturnDetectorTest {
         }
     }
 
+    @Test fun verticalTravelCountsEvenWhenTheForearmDoesNotBecomeMoreUpright() {
+        for ((period, hold) in listOf(1.4 to 0.0, 2.6 to 0.0, 5.0 to 0.55)) {
+            for ((rack, top) in listOf(5.0 to 5.0, 5.0 to 20.0, 25.0 to 20.0)) {
+                for (side in listOf(1, -1)) {
+                    val events = replay(period, hold, 0.36, 0.46, side, rack, top)
+                    assertEquals(8, events.size, "period=$period hold=$hold rack=$rack top=$top side=$side")
+                }
+            }
+        }
+    }
+
+    @Test fun alreadyMovingAtStartupRecoversByTheSecondRep() {
+        val events = replay(2.6, 0.55, 0.36, 0.46, rackTilt = 5.0, topTilt = 5.0, start = 0.12)
+        val cycles = events.map { ((it.endTimestampNs - START_NS) / 1e9 + 0.12 * 2.6) / 3.15 }
+            .map(Double::toInt)
+        assertTrue(cycles == (0..7).toList() || cycles == (1..7).toList(), "events in cycles $cycles")
+    }
+
     @Test fun aSquatOrAPressAloneIsNotAThruster() {
         assertTrue(replay(2.6, 0.0, squat = 0.36, press = 0.0).isEmpty())
         assertTrue(replay(2.6, 0.0, squat = 0.0, press = 0.46).isEmpty())
@@ -42,18 +60,19 @@ class ThrusterReturnDetectorTest {
 
     private fun replay(
         period: Double, hold: Double, squat: Double, press: Double, side: Int = 1,
+        rackTilt: Double = 50.0, topTilt: Double = 12.0, start: Double? = null,
     ): List<ProfiledMotionRepEvent> {
         val phases = doubleArrayOf(0.0, 0.22, 0.40, 0.59, 0.81, 1.0)
         val heights = doubleArrayOf(0.0, -squat, 0.0, press, press * 0.35, 0.0)
-        val squatTilt = if (squat > 0.0) 54.0 else 50.0
-        val overheadTilt = if (press > 0.0) 12.0 else 50.0
-        val loweringTilt = if (press > 0.0) 38.0 else 50.0
-        val tilts = doubleArrayOf(50.0, squatTilt, 50.0, overheadTilt, loweringTilt, 50.0)
+        val squatTilt = if (squat > 0.0) rackTilt + 4.0 else rackTilt
+        val overheadTilt = if (press > 0.0) topTilt else rackTilt
+        val loweringTilt = overheadTilt + (rackTilt - overheadTilt) * 0.69
+        val tilts = doubleArrayOf(rackTilt, squatTilt, rackTilt, overheadTilt, loweringTilt, rackTilt)
         val slopes = DoubleArray(phases.size)
         if (hold == 0.0 && squat > 0.0 && press > 0.0) slopes[2] = 1.9
 
         fun phase(time: Double): Double {
-            val elapsed = time - 1.5
+            val elapsed = time + (start?.times(period) ?: -1.5)
             val cycle = period + hold
             if (elapsed <= 0.0 || elapsed >= 8 * cycle) return 0.0
             val inCycle = elapsed % cycle
@@ -79,8 +98,9 @@ class ThrusterReturnDetectorTest {
                 (side * rate).toFloat(), 0f, 0f, 3,
             )
         }
-        detector.prime(samples.take(35))
-        val live = samples.drop(35).mapNotNull(detector::add)
+        val prep = if (start == null) 35 else 0
+        detector.prime(samples.take(prep))
+        val live = samples.drop(prep).mapNotNull(detector::add)
         assertTrue(detector.finishAll().isEmpty())
         assertTrue(live.all(VerticalRepAmplitude::accepts))
         return live

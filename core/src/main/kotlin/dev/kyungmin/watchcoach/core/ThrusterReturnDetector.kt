@@ -5,14 +5,107 @@ import kotlin.math.exp
 import kotlin.math.sqrt
 
 /**
- * A thruster starts with the weight racked at the shoulders. Look for the squat descent,
- * a rise from the low point with the forearm becoming more upright, and a drop back toward
- * the rack. The sustained stop between standing and pressing does not end a candidate.
- * Height is a short-term proxy from the wrist IMU, not absolute height or squat depth.
+ * Combines vertical travel with optional pose evidence for a thruster. Height is a short-term
+ * wrist IMU proxy. A complete vertical cycle can count without a change in the forearm angle.
+ * When the wrist clearly marks the overhead and rack poses, their return boundary takes
+ * precedence over the noisier height estimate within the same repetition.
  */
-internal class ThrusterReturnDetector(private val profile: ExerciseTrackingProfile) {
+internal class ThrusterReturnDetector(profile: ExerciseTrackingProfile) {
     companion object {
         const val ID = "vertical-press-return-family-v6"
+    }
+
+    private enum class Evidence { POSE, RANGE }
+
+    private val pose = ThrusterPoseReturn(profile)
+    private val range = ThrusterRangeReturn(profile)
+    private var pendingRange: ProfiledMotionRepEvent? = null
+    private var lastEvent: ProfiledMotionRepEvent? = null
+    private var lastEvidence: Evidence? = null
+    private var periodNs = 0L
+    private var lastSampleNs: Long? = null
+
+    val maximumCycleNs: Long get() = pose.maximumCycleNs
+    val candidateStartNs: Long? get() = pendingRange?.startTimestampNs ?: pose.candidateStartNs ?: range.candidateStartNs
+    val lastMotionNs: Long get() = if (lastEvidence == Evidence.POSE) pose.lastMotionNs else range.lastMotionNs
+
+    fun setEndCandidateNs(targetReached: Boolean): Long? = pendingRange?.startTimestampNs
+        ?: if (lastEvidence == Evidence.POSE) pose.setEndCandidateNs(targetReached)
+        else range.setEndCandidateNs(targetReached)
+
+    fun reset() {
+        pose.reset()
+        range.reset()
+        clearSelection()
+    }
+
+    fun prime(samples: Iterable<SensorSample>) {
+        pose.prime(samples)
+        range.prime(samples)
+        clearSelection()
+    }
+
+    fun add(sample: SensorSample): ProfiledMotionRepEvent? {
+        val now = sample.timestampNs
+        if (sample.sensorAccuracy == 0 || now < 0 || !sample.accelerationX.isFinite() ||
+            !sample.accelerationY.isFinite() || !sample.accelerationZ.isFinite() ||
+            !sample.gyroscopeX.isFinite() || !sample.gyroscopeY.isFinite() || !sample.gyroscopeZ.isFinite()) {
+            reset()
+            return null
+        }
+        lastSampleNs?.let {
+            if (now <= it) return null
+            if (now - it > 450_000_000L) clearSelection()
+        }
+        lastSampleNs = now
+        val poseEvent = pose.add(sample)
+        val rangeEvent = range.add(sample)
+        val previous = lastEvent
+        val elapsed = previous?.let { sample.timestampNs - it.endTimestampNs } ?: Long.MAX_VALUE
+        if (poseEvent != null && poseEvent.turnaroundTimestampNs > (previous?.endTimestampNs ?: Long.MIN_VALUE) &&
+            (lastEvidence != Evidence.RANGE || elapsed > periodNs * 3 / 2)) {
+            return accept(poseEvent, Evidence.POSE)
+        }
+        val rangeLooksLikePressOnly = range.hasQuietStart && pose.isolatedPress
+        if (rangeEvent != null && (!rangeLooksLikePressOnly || rangeEvent.motionDisplacement >= 0.95) &&
+            rangeEvent.startTimestampNs >= (previous?.endTimestampNs ?: Long.MIN_VALUE)) {
+            pendingRange = rangeEvent
+        }
+        val pending = pendingRange ?: return null
+        // Prefer matching a learned pose beat, including a three-second
+        // shoulder hold. If that return never arrives, height takes over.
+        val missedRack = pose.awaitingRack && elapsed >= periodNs * 3 / 4
+        if (lastEvidence == Evidence.POSE && !missedRack && elapsed < periodNs * 5 / 4 + 3_000_000_000L) return null
+
+        // Hold the first overlapping height result briefly for a pose-confirmed
+        // return. Once height is driving the count it advances without this wait.
+        val competingPose = pose.hasObservedOverhead
+        val waitNs = (pending.turnaroundTimestampNs - pending.startTimestampNs).coerceAtMost(2_200_000_000L)
+        if (lastEvidence == null && competingPose && sample.timestampNs - pending.endTimestampNs < waitNs) return null
+        return accept(pending, Evidence.RANGE)
+    }
+
+    private fun accept(event: ProfiledMotionRepEvent, evidence: Evidence): ProfiledMotionRepEvent {
+        periodNs = lastEvent?.let { event.endTimestampNs - it.endTimestampNs }
+            ?.takeIf { lastEvidence == evidence && it in 600_000_000L..maximumCycleNs }
+            ?: ((event.endTimestampNs - event.startTimestampNs) * 4 / 3)
+        lastEvent = event
+        lastEvidence = evidence
+        pendingRange = null
+        return event
+    }
+
+    private fun clearSelection() {
+        pendingRange = null
+        lastEvent = null
+        lastEvidence = null
+        periodNs = 0
+        lastSampleNs = null
+    }
+}
+
+private class ThrusterPoseReturn(private val profile: ExerciseTrackingProfile) {
+    companion object {
         private const val GAP_NS = 450_000_000L
         private const val RACK_HOLD_S = 0.16
         private const val STILL_HOLD_S = 0.26
@@ -38,6 +131,10 @@ internal class ThrusterReturnDetector(private val profile: ExerciseTrackingProfi
     private var turnActivity = 0.0
     private var rack: Double? = null
     private var counted = false
+    var isolatedPress = false
+        private set
+    val hasObservedOverhead: Boolean get() = phase == Phase.LOWER
+    val awaitingRack: Boolean get() = phase == Phase.REARM
 
     private var phase = Phase.SEEK_SQUAT
     private var startNs = 0L
@@ -66,6 +163,7 @@ internal class ThrusterReturnDetector(private val profile: ExerciseTrackingProfi
         lastMotionNs = 0
         rack = null
         counted = false
+        isolatedPress = false
         velocity = 0.0
         smoothedVelocity = 0.0
         height = 0.0
@@ -170,7 +268,10 @@ internal class ThrusterReturnDetector(private val profile: ExerciseTrackingProfi
                     startedDown = true
                 }
                 // A shoulder press without a squat can only rearm on a return to the rack.
-                if (!startedDown && forearm > rackForearm + 0.12) phase = Phase.REARM
+                if (!startedDown && forearm > rackForearm + 0.12) {
+                    if (!counted) isolatedPress = true
+                    phase = Phase.REARM
+                }
                 if (startedDown && startHeight - height >= SQUAT_DROP && smoothedVelocity < -0.04 &&
                     forearm < rackForearm + 0.26) {
                     lowHeight = height
@@ -202,6 +303,7 @@ internal class ThrusterReturnDetector(private val profile: ExerciseTrackingProfi
                     now - startNs >= profile.minimumRepMs * 1_000_000L) {
                     phase = Phase.REARM
                     counted = true
+                    isolatedPress = false
                     return ProfiledMotionRepEvent(
                         startNs, topNs, now, (now - startNs) / 1_000_000L,
                         peakSpeed, rise + drop, 0.0, confidence = 0.65,
