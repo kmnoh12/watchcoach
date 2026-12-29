@@ -94,7 +94,6 @@ class MainActivity : Activity() {
     private var holdExercise = false
     private var cardioSettings: dev.kyungmin.watchcoach.core.CardioSettings? = null
     private var cardioRecord: dev.kyungmin.watchcoach.core.CardioRecord? = null
-    private var cardioPaceTenths: Int? = null
     private var holdTargetSeconds = 30
     private var holdElapsedMs = -1L
     private fun holdTime(now: Long) = (holdElapsedMs + if (paused) 0 else (now - setClockReceivedAt).coerceAtLeast(0)).coerceAtLeast(0)
@@ -260,7 +259,6 @@ class MainActivity : Activity() {
         holdExercise = intent.getBooleanExtra("holdExercise", false)
         cardioSettings = intent.getStringExtra("cardioSettings")?.let(dev.kyungmin.watchcoach.core.CardioSettings::decode)
         cardioRecord = intent.getStringExtra("cardioRecord")?.let(dev.kyungmin.watchcoach.core.CardioRecord::decode)
-        cardioPaceTenths = intent.getIntExtra("cardioPaceTenths", -1).takeIf { it in 3..200 }
         holdTargetSeconds = intent.getIntExtra("holdTargetSeconds", 30)
         holdElapsedMs = intent.getLongExtra("holdElapsedMs", -1L)
         setClockRemaining = intent.getLongExtra("setClockRemaining", -1L)
@@ -742,7 +740,6 @@ class MainActivity : Activity() {
                 sessionId, setId, attemptId, which = "CURRENT", seq = System.currentTimeMillis(), cardioSettings = updated)
             if (sendWorkoutCommand("WORKOUT_CONTROL_SUBMIT") { putExtra("payload", command.encode()) }) {
                 cardioSettings = updated
-                if (settings.paceValue != updated.paceValue) cardioPaceTenths = null
                 updateUi()
             }
             return
@@ -975,9 +972,7 @@ class MainActivity : Activity() {
         }
         /** This set's (on a rest: the next set's) weight and reps or hold time; no weight for body weight. */
         fun setValues() = cardioSettings?.let { settings ->
-            val miles = weightUnit == WeightUnit.LB
-            val pace = cardioPaceTenths.takeIf { miles && settings.treadmill && !resting } ?: settings.paceValue
-            val (first, second) = labels(settings, miles, pace)
+            val (first, second) = labels(settings, weightUnit == WeightUnit.LB)
             listOfNotNull(first.ifEmpty { null }, second).joinToString(" · ")
         } ?: (weightKg?.takeIf { it > 0 }?.let { "${watchWeightText(it, weightUnit)}${weightUnit.label} × " } ?: "") +
             if (holdExercise) dev.kyungmin.watchcoach.core.HoldExercise.time(holdTargetSeconds)
@@ -1076,7 +1071,7 @@ class MainActivity : Activity() {
                 }
                 face.hint.text = ""
                 if (cardioSettings != null) {
-                    face.target.showPlainText(cardioRecord?.let { measured(it, weightUnit == WeightUnit.LB) }.orEmpty())
+                    face.target.showPlainText(cardioRecord?.let(::measured).orEmpty())
                     face.target.visibility = View.VISIBLE
                 } else {
                     face.heart.show(0); face.heartRate.visibility = View.GONE; face.bpm.visibility = View.GONE

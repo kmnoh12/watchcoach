@@ -2674,10 +2674,6 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     internal fun sendPace(pace: dev.kyungmin.watchcoach.core.LiveCardioPace) =
         sendToPhone(dev.kyungmin.watchcoach.core.LiveCardioPace.PATH, pace.encode())
 
-    internal fun refreshTreadmillDisplay() {
-        if (weightUnit == WeightUnit.LB && cardioSettings?.treadmill == true) broadcastState(force = true)
-    }
-
     private fun outboundPriority(path: String, coalescible: Boolean, repAnnouncement: Boolean = false): Int =
         outbound.outboundPriority(path, coalescible, repAnnouncement)
 
@@ -2941,12 +2937,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 workoutControls = workoutControls,
                 manualOutbox = manualOutbox,
             ).apply {
-                cardioSettings?.let { settings ->
-                    putExtra("cardioSettings", settings.encode())
-                    if (weightUnit == WeightUnit.LB && settings.treadmill) {
-                        cardio.livePace(settings, attemptId)?.let { putExtra("cardioPaceTenths", it) }
-                    }
-                }
+                cardioSettings?.let { putExtra("cardioSettings", it.encode()) }
                 cardio.live()?.let { putExtra("cardioRecord", it.encode()) }
             }
         // The visible activity already advances the rest clock from the absolute deadline.
