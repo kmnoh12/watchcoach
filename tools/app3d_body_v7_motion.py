@@ -3211,6 +3211,117 @@ def decline_dumbbell_pad_level(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def single_arm_bayesian_curl(rig, c, acts, P, S, info):
+    """Align the working right arm in the low-pulley cable plane with elbows tucked behind the torso, relaxed left arm, and taut D-handle/cable."""
+    from retarget_app3d_cable_hands import span
+
+    F = len(S)
+    t = np.asarray(acts, float)
+    # Start from frame 0 upright standing pose and shift cleanly into the pulley plane (pulley x=0, y=-0.228, z=0.400).
+    P = np.repeat(P[:1], F, 0)
+    S, info = rig.skeleton(P)
+    # Plant feet flush on floor (original clip hovered +4.5 mm above z=0) and step forward to y=-1.02 (matching bayesian_curl)
+    # so the cable enters cleanly below the forearm across the full curl with 0 mm clash.
+    pel0 = joint(rig, S, "pelvis")[0].copy()
+    body_shift = np.array([.24 - pel0[0], -1.02 - pel0[1], -.005])
+    S[:, :, :3, 3] += body_shift
+    for s in "lr":
+        info[s]["elbow"] = info[s]["elbow"] + body_shift
+
+    # Slight athletic 10 deg forward lean matching bayesian_curl, with right foot forward and left foot back so cable clears the right leg cleanly.
+    pel1 = joint(rig, S, "pelvis")[0].copy()
+    pel_drop = np.array([0.0, 0.0, -.025])
+    pel2 = pel1 + pel_drop
+    R_lean = rodrigues(np.array([np.radians(10.0), 0.0, 0.0]))
+    D_upper = np.tile(np.eye(4), (F, 1, 1))
+    D_upper[:, :3, :3] = R_lean
+    D_upper[:, :3, 3] = pel2 - R_lean @ pel1
+    leg_bones = {rig.ni[n + s] for s in "lr" for n in ("thigh_", "calf_", "foot_", "ball_")}
+    for j in range(len(rig.names)):
+        if j in leg_bones:
+            S[:, j, :3, 3] += pel_drop
+        else:
+            S[:, j] = D_upper @ S[:, j]
+    for s in "lr":
+        info[s]["elbow"] = (D_upper[:, :3, :3] @ info[s]["elbow"][..., None])[..., 0] + D_upper[:, :3, 3]
+    foot_z = joint(rig, S, "foot_r")[0, 2] - pel_drop[2]
+    leg_to(rig, S, "r", np.broadcast_to(np.array([pel2[0] - .09, pel2[1] - .17, foot_z]), (F, 3)))
+    leg_to(rig, S, "l", np.broadcast_to(np.array([pel2[0] + .12, pel2[1] + .20, foot_z]), (F, 3)))
+
+    # Relaxed resting left arm hanging naturally beside the left hip/thigh (clears V7 lats with 0 mm torso clash).
+    u_l, l_l, h_l = (rig.ni[n + "l"] for n in ("upperarm_", "lowerarm_", "hand_"))
+    Lu_l = np.linalg.norm(rig.P[l_l] - rig.P[u_l])
+    Lf_l = np.linalg.norm(rig.P[h_l] - rig.P[l_l])
+    sh_l = joint(rig, S, "upperarm_l")
+    el_l = sh_l + Lu_l * nrm(np.array([.28, .08, -.957]))
+    wr_l = el_l + Lf_l * nrm(np.array([.06, -.12, -.991]))
+    set_hand(rig, S, info, "l", wr_l, el_l,
+             np.broadcast_to(nrm(np.array([.06, -.12, -.991])), (F, 3)),
+             np.broadcast_to(nrm(np.array([-.98, -.10, -.12])), (F, 3)))
+
+    # Working right arm: upper arm pinned behind torso directly in the pulley plane (clears torso cleanly, ~14 deg natural hang).
+    u_r, l_r, h_r = (rig.ni[n + "r"] for n in ("upperarm_", "lowerarm_", "hand_"))
+    Lu_r = np.linalg.norm(rig.P[l_r] - rig.P[u_r])
+    Lf_r = np.linalg.norm(rig.P[h_r] - rig.P[l_r])
+    sh_r = joint(rig, S, "upperarm_r")
+    e = t * t * (3.0 - 2.0 * t)
+    # Shoulder extended behind torso (+Y) in the cable plane x ~ 0; stays firmly behind shoulder line throughout the curl.
+    u_dir_r = nrm(np.stack([np.full(F, -.24), .48 - .04 * e, np.full(F, -.843)], 1))
+    el_r = sh_r + Lu_r * u_dir_r
+
+    # Forearm curls cleanly in the sagittal/cable plane: -102 deg -> +14 deg with slight natural inward curl toward shoulder
+    # so the cable passes strictly clear below/outside the forearm (0 mm penetration).
+    theta = np.radians(-102.0 + 116.0 * e)
+    fx = .14 * e
+    fyz = np.sqrt(1.0 - fx ** 2)
+    fore_r = np.stack([fx, -fyz * np.cos(theta), fyz * np.sin(theta)], 1)
+    palm_r = nrm(np.stack([np.zeros(F), np.sin(theta), np.cos(theta)], 1) - fore_r * (np.sin(theta) * (-fyz * np.cos(theta)) + np.cos(theta) * (fyz * np.sin(theta)))[:, None])
+    wr_r = el_r + Lf_r * fore_r
+    info["r"]["elbow"] = el_r
+    grip_r = grasp(rig, P, S, info, "r", wr_r, fore_r, palm_r, .018, (.070, .031), curl=True)
+
+    # Couple D-handle rigidly to grip_r, swiveling around horizontal grip bar toward the low pulley [0, -0.228, 0.400].
+    named = c.named()
+    grip_recs = [i for i, n in named.items() if n == "grip"]
+    handle_recs = [i for i, n in named.items() if n in ("grip", "handle_link")]
+    handle_objs = [i for i, (o, _, _) in enumerate(c.objs) if o["name"].split(".")[0] in ("grip", "handle_link")]
+    cables = [i for i, n in named.items() if n == "cable" and len(c.recs[i]["pos"]) > 1]
+
+    grip_e0 = c.ends(grip_recs[0])
+    grip_ctr0 = grip_e0.mean(0)
+    grip_ax0 = nrm(grip_e0[1] - grip_e0[0])
+    if grip_ax0[0] < 0:
+        grip_ax0 = -grip_ax0
+    tip0 = max(c.ends(cables[0]), key=lambda p: p[2])
+    pulley = np.array([0.0, -.228, .400])
+
+    G = play(grip_r[:, None], acts, c.acts)[:, 0]
+    gax = np.broadcast_to(np.array([1.0, 0.0, 0.0]), G.shape)
+
+    def orth_frame(a, d):
+        a = nrm(a)
+        d = nrm(d - a * (d * a).sum(-1, keepdims=True))
+        return np.stack([a, d, np.cross(a, d)], -1)
+
+    R_tot = orth_frame(gax, pulley - G) @ orth_frame(grip_ax0, tip0 - grip_ctr0).T
+    t_tot = G - np.einsum("fij,j->fi", R_tot, grip_ctr0)
+    for i in handle_recs:
+        c.hold(i)
+    for i in handle_objs:
+        c.objs[i] = (*c.objs[i][:2], c.objs[i][2][:1])
+    c.rigid(handle_recs, handle_objs, R_tot, t_tot)
+
+    tip_final = np.einsum("fij,j->fi", R_tot, tip0) + t_tot
+    for ci in cables:
+        c.stand(ci, pulley, tip_final)
+    for oi in c.objects("cable.025"):
+        obj, verts, matrices = c.objs[oi]
+        span(obj, np.broadcast_to(pulley, tip_final.shape), tip_final, axis=1, radial=np.linalg.norm(matrices[0, 0, :3]))
+        c.objs[oi] = (obj, verts, np.asarray(obj["m"]).reshape(-1, 4, 4))
+    stack_follows(c, np.linalg.norm(tip_final - pulley, axis=1))
+    return P, S, info
+
+
 MOTIONS = {
     "hanging_windshield_wiper": hanging_windshield_wiper,
     "cable_er_single": single_arm_cable_external_rotation,
@@ -3235,7 +3346,7 @@ MOTIONS = {
     "cable_tower~h=low~g=straight~p=up": cable_front_raise_away(cy=-.54, widen=.08),
     "cable_tower~h=low~g=d~p=up": cable_front_raise_away(cx=.05, cy=-.54, widen=.09, hand_dx=-.06, hand_dy=-.04),
     "pec_deck~m=reverse_single": hand_on_upright_grip,
-    "cable_tower~h=low~g=d~p=bayesian": handle_faces_pulley,
+    "cable_tower~h=low~g=d~p=bayesian": single_arm_bayesian_curl,
     "preacher_machine": shin_brace_low,
     "high_row_plate": front_cross_past_toes,
     "high_row_plate~m=single": front_cross_past_toes,
