@@ -1181,14 +1181,22 @@ class MainActivity : ComponentActivity() {
                     onMenu = {
                         val record = workoutRecords().firstOrNull { it.sessionId == result.sessionId }
                             ?: WorkoutRecord(LocalDate.now().toString(), result.title, result.durationMinutes, result.completedSets, 0.0, result.sessionId)
+                        val canEdit = recordEvidence(record)?.let { WorkoutRecordCoordinator.buildRecordEditDraft(this@MainActivity, it) != null } ?: !record.cardioOnly
                         sheetCoordinator.showResultMenu(
                             title = result.title,
+                            canEdit = canEdit,
                             onEdit = {
                                 sheetCoordinator.showRecordEditor(record) {
                                     showWorkoutResult(loadFinishedWorkoutResult(result.sessionId))
                                 }
                             },
                             onExportSensors = { exportSessionSensorLogs(result.sessionId, result.title) },
+                            onDelete = {
+                                confirmDeleteRecord(record) {
+                                    carryChoiceSessionId = null
+                                    showRecords()
+                                }
+                            },
                         )
                     },
                 )

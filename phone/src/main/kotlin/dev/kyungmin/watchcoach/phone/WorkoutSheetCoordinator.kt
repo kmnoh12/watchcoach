@@ -483,17 +483,26 @@ internal class WorkoutSheetCoordinator(
         }
     }
 
-    fun showResultMenu(title: String, onEdit: () -> Unit, onExportSensors: () -> Unit) {
+    fun showResultMenu(
+        title: String,
+        canEdit: Boolean = true,
+        onEdit: () -> Unit,
+        onExportSensors: () -> Unit,
+        onDelete: (() -> Unit)? = null,
+    ) {
+        val actions = buildList<Pair<RecordMenuItem, () -> Unit>> {
+            if (canEdit) add(RecordMenuItem(context.getString(R.string.record_edit_action)) to onEdit)
+            if (!BuildConfig.STORE_BUILD) add(RecordMenuItem(context.getString(R.string.record_export_sensors)) to onExportSensors)
+            if (onDelete != null) add(RecordMenuItem(context.getString(R.string.record_delete), destructive = true) to onDelete)
+        }
+        if (actions.isEmpty()) return
         showSheet { dismiss ->
             RecordMenuSheet(
                 DisplayLabels.title(context, title),
-                buildList {
-                    add(RecordMenuItem(context.getString(R.string.record_edit_action)))
-                    if (!BuildConfig.STORE_BUILD) add(RecordMenuItem(context.getString(R.string.record_export_sensors)))
-                },
+                actions.map { it.first },
             ) { index ->
                 dismiss()
-                if (index == 1) onExportSensors() else onEdit()
+                actions.getOrNull(index)?.second?.invoke()
             }
         }
     }
