@@ -78,7 +78,7 @@ internal fun StatsHeading(title: String, days: Int? = null, onPeriod: (Int) -> U
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(title, color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.align(Alignment.CenterVertically).padding(end = 8.dp))
-            Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf(7, 30, 90, 0).forEach { period ->
                     val selected = days == period
                     Box(Modifier.clip(KShape.Control)
@@ -88,7 +88,8 @@ internal fun StatsHeading(title: String, days: Int? = null, onPeriod: (Int) -> U
                         .padding(horizontal = 11.dp, vertical = 7.dp)) {
                         Text(if (period == 0) stringResource(R.string.filter_all) else stringResource(R.string.stats_days, period), fontSize = 13.sp,
                             color = if (selected) KColors.OnChosen else KColors.Muted,
-                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal)
+                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                            maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -160,11 +161,13 @@ internal fun StatsFatigue(ui: StatsUi) {
                 track = { state -> SliderDefaults.Track(state, Modifier.height(12.dp), colors = SliderDefaults.colors(thumbColor = KColors.Graphic, activeTrackColor = KColors.Graphic,
                     inactiveTrackColor = KColors.Selected, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent), thumbTrackGapSize = 3.dp) },
                 modifier = Modifier.fillMaxWidth().height(28.dp).semantics { contentDescription = context.getString(R.string.cd_stats_fatigue_time) })
-            Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                listOf(stringResource(R.string.stats_past, stringResource(R.string.stats_days, 4)), stringResource(R.string.stats_now), stringResource(R.string.stats_future, stringResource(R.string.stats_days, 4))).forEach { Text(it, color = KColors.Faint, fontSize = 11.sp) }
+            Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                FitText(stringResource(R.string.stats_past, stringResource(R.string.stats_days, 4)), KColors.Muted, 11.sp, Modifier.weight(1f), maxLines = 1, textAlign = TextAlign.Start)
+                FitText(stringResource(R.string.stats_now), KColors.Muted, 11.sp, Modifier.weight(1f), maxLines = 1, textAlign = TextAlign.Center)
+                FitText(stringResource(R.string.stats_future, stringResource(R.string.stats_days, 4)), KColors.Muted, 11.sp, Modifier.weight(1f), maxLines = 1, textAlign = TextAlign.End)
             }
         }
-        Text(stringResource(R.string.stats_now), color = KColors.Accent, fontSize = 13.sp,
+        Text(stringResource(R.string.stats_now), color = KColors.Accent, fontSize = 13.sp, maxLines = 1, softWrap = false,
             modifier = Modifier.kButton(KColors.Surface)
                 // move() already emits one detent haptic. Keep this button from adding a second tick.
                 .clickable(role = Role.Button) { move(0) }.padding(horizontal = 12.dp, vertical = 7.dp))
@@ -346,7 +349,7 @@ internal fun StatsRecords(records: List<StatsAnalytics.Record>, names: Map<Strin
         Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
-                Text(DisplayLabels.exerciseName(context, record.exerciseId, names[record.exerciseId] ?: record.exerciseId), color = KColors.Soft, fontSize = 15.sp)
+                Text(softHyphenated(DisplayLabels.exerciseName(context, record.exerciseId, names[record.exerciseId] ?: record.exerciseId), locale.language), color = KColors.Soft, fontSize = 15.sp, style = hyphenatedStyle())
                 Text(if (record.epochDay == today) stringResource(R.string.stats_today) else stringResource(R.string.stats_past, stringResource(R.string.stats_days, today - record.epochDay)),
                     color = KColors.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
             }

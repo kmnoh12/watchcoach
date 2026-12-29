@@ -20,9 +20,9 @@ import dev.kyungmin.watchcoach.phone.R
 @Composable
 internal fun FatigueHeading(title: String) {
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.alignByBaseline()) {
-            Text(title, color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.alignByBaseline().weight(1f, fill = false))
-            Text(stringResource(R.string.stats_fatigue_estimate), color = KColors.Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp).alignByBaseline())
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, style = hyphenatedStyle(), modifier = Modifier.alignByBaseline())
+            Text(stringResource(R.string.stats_fatigue_estimate), color = KColors.Muted, fontSize = 12.sp, modifier = Modifier.alignByBaseline())
         }
         Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.stats_fatigue_low), color = KColors.Muted, fontSize = 11.sp)

@@ -159,12 +159,12 @@ private fun HairlineRule() {
 fun MetricGrid(metrics: List<Pair<String, String>>) {
     metrics.chunked(2).forEachIndexed { index, pair ->
         if (index > 0) HairlineRule()
-        Row(Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             pair.forEach { (value, title) ->
                 Column(Modifier.weight(1f)) {
                     FitText(value, KColors.White, 30.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                     Spacer(Modifier.height(2.dp))
-                    Text(title, color = KColors.Muted, fontSize = 12.sp)
+                    Text(title, color = KColors.Muted, fontSize = 12.sp, style = hyphenatedStyle())
                 }
             }
         }
