@@ -6,6 +6,7 @@
     <string name="cardio_flights">%1$s阶</string>
     <string name="cardio_floors">↑ %1$s层 · ↓ %2$s层</string>
     <string name="cardio_grade">坡度</string>
+    <string name="cardio_grade_value">%1$s%%</string>
     <string name="cardio_intensity">强度</string>
     <string name="cardio_level">档位</string>
     <string name="cardio_mile_unit">mi</string>

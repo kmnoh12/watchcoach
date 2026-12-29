@@ -815,9 +815,11 @@ class MainActivity : Activity() {
             }.show()
     }
 
-    private fun editWeightText(weightKg: Double, unit: WeightUnit): String =
-        if (unit == WeightUnit.LB) unit.text(weightKg)
+    private fun editWeightText(weightKg: Double, unit: WeightUnit): String {
+        val text = if (unit == WeightUnit.LB) unit.text(weightKg)
         else if (weightKg % 1.0 == 0.0) weightKg.toInt().toString() else "%.1f".format(weightKg)
+        return if (watchDecimalComma) text.replace('.', ',') else text
+    }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
@@ -1120,9 +1122,15 @@ class MainActivity : Activity() {
             face.hint.text = recent?.let {
                 val date = java.time.Instant.ofEpochMilli(it.getLong("endedAtMs")).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
                 val locale = resources.configuration.locales[0]
-                val dateStr = if (locale.language == "ko") "${date.monthValue}월 ${date.dayOfMonth}일"
-                else if (locale.language == "ja" || locale.language == "zh") "${date.monthValue}月${date.dayOfMonth}日"
-                else date.format(java.time.format.DateTimeFormatter.ofPattern("MMM d", locale))
+                val dateStr = when (locale.language) {
+                    "ko" -> "${date.monthValue}월 ${date.dayOfMonth}일"
+                    "ja", "zh" -> "${date.monthValue}月${date.dayOfMonth}日"
+                    else -> {
+                        val pattern = if (locale.language == "en") "MMM d"
+                        else android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMd")
+                        date.format(java.time.format.DateTimeFormatter.ofPattern(pattern, locale))
+                    }
+                }
                 // The phone sends the quick workout and an untitled one under their Korean stored names.
                 val routineName = when (val stored = it.getString("routineName")) {
                     "자유운동" -> getString(R.string.watch_free_workout)
@@ -1198,7 +1206,7 @@ class MainActivity : Activity() {
                 editPage.applyMode(EditPageView.Mode.MEASURE)
                 val miles = weightUnit == WeightUnit.LB
                 val (first, second) = labels(settings, miles)
-                editPage.bindCardio(exerciseName, setIndex + 1, first, second, cardioPrimary(settings, miles), settings.secondary,
+                editPage.bindCardio(exerciseName, setIndex + 1, first, second, cardioPrimary(settings, miles), cardioSecondary(settings),
                     getString(R.string.watch_done), timedSetControls())
             } else if (resting) {
                 editPage.applyMode(EditPageView.Mode.REST)

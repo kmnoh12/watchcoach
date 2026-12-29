@@ -7,7 +7,6 @@ import android.provider.MediaStore
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 internal object ResultTextExport {
     fun save(context: Context, sessionId: String): Result<Unit> = runCatching {
@@ -36,13 +35,15 @@ internal object ResultTextExport {
     internal fun format(context: Context, record: FinishedWorkoutStore.Evidence, pounds: Boolean): String = buildString {
         val done = record.snapshot.plannedSets.filter { it.completed }
         val unit = if (pounds) "lb" else "kg"
+        val locale = LocaleFormat.activeLocale(context)
         fun weight(kg: Double): String {
             val value = kg * if (pounds) 2.20462 else 1.0
-            return if (value % 1.0 == 0.0) value.toLong().toString() else String.format(Locale.US, "%.1f", value)
+            return if (value % 1.0 == 0.0) value.toLong().toString() else String.format(locale, "%.1f", value)
         }
         appendLine(DisplayLabels.title(context, record.title))
-        appendLine(Instant.ofEpochMilli(record.snapshot.startedAtMs).atZone(ZoneId.systemDefault())
-            .format(DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm")))
+        val date = Instant.ofEpochMilli(record.snapshot.startedAtMs).atZone(ZoneId.systemDefault())
+        appendLine(if (locale.language in setOf("ko", "en")) date.format(DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm"))
+            else LocaleFormat.formatFullDateTime(date, locale))
         val count = done.count { it.cardioSettings == null }
         if (count > 0) appendLine(context.countText(R.plurals.records_duration_sets, count, record.minutes, count))
         done.groupBy { it.exerciseIndex }.values.forEach { sets ->

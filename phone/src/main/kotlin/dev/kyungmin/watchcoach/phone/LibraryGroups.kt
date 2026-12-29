@@ -57,7 +57,7 @@ object LibraryGroups {
 
     /** Stable ASCII code keys for every built-in library group and taxonomy section title. */
     internal val TITLE_KEYS: Map<String, String> = mapOf(
-        "유산소" to "cardio",
+        DisplayLabels.CARDIO_CATEGORY to "cardio",
         "고블릿 스쿼트" to "goblet_squat",
         "그 외" to KEY_OTHERS,
         "글루트 킥백" to "glute_kickback",

@@ -19,6 +19,7 @@ import dev.kyungmin.watchcoach.phone.cardioUsesMiles
 import dev.kyungmin.watchcoach.phone.cardioTime
 import dev.kyungmin.watchcoach.phone.primaryLabel
 import dev.kyungmin.watchcoach.phone.primaryText
+import dev.kyungmin.watchcoach.phone.secondaryText
 
 @Composable
 internal fun CardioControls(
@@ -49,7 +50,7 @@ internal fun CardioControls(
                 editing == SetField.CARDIO_MAIN, if (canEdit) ({ onType(SetField.CARDIO_MAIN) }) else null,
                 repeat = miles && values.treadmill && canEdit) { if (canEdit) onAdjust(values.adjust(false, it, miles)) }
         }
-        values.secondary?.let {
+        values.secondaryText(context)?.let {
             CardioField(stringResource(if (values.treadmill) R.string.cardio_grade else R.string.cardio_watts),
                 if (values.treadmill) stringResource(R.string.cardio_grade_value, it) else "$it W",
                 canEdit && values != values.adjust(true, -1), null,

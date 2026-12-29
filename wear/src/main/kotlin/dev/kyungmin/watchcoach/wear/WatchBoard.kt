@@ -54,7 +54,9 @@ internal fun WatchWorkoutFace.layoutBoard() {
         units(it, if (word) 68f else 112f); place(it, inset, 182, 432 - inset, 278); baseline(it, 270f)
     }
     place(title, 60, 70, 372, 108); baseline(title, 102f); title.setTextColor(WatchWorkoutFace.BOARD_WHITE)
-    units(subtitle, 25f); subtitleFloor = 18f
+    val language = resources.configuration.locales[0].language
+    units(subtitle, 25f)
+    subtitleFloor = if (cardio && language !in setOf("ko", "en")) 16f else 18f
     // Tapping the set and weight of a manual set opens the editor, so that line gets a tall box.
     if (board == WatchBoard.MANUAL) { baseline(subtitle, null); place(subtitle, 48, 108, 384, 156) }
     else { place(subtitle, 48, 114, 384, 148); baseline(subtitle, 140f) }
@@ -87,7 +89,7 @@ private fun WatchWorkoutFace.layoutBoardHeart(line: Float) {
     val measured = measure(target.text, 24f)
     // The stairs summary can reach the round bezel before the heart-rate unit fits.
     val available = 380f - heartWidth
-    val of = if (board == WatchBoard.TIMED && resources.configuration.locales[0].language == "en" && measured > available) {
+    val of = if (board == WatchBoard.TIMED && resources.configuration.locales[0].language != "ko" && measured > available) {
         size(target, 12f * available / measured)
         available
     } else measured

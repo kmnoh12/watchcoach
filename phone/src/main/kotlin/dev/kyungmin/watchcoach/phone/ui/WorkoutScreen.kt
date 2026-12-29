@@ -91,6 +91,7 @@ import dev.kyungmin.watchcoach.phone.R
 import dev.kyungmin.watchcoach.phone.cardioSpeedText
 import dev.kyungmin.watchcoach.phone.cardioUsesMiles
 import dev.kyungmin.watchcoach.phone.primaryText
+import dev.kyungmin.watchcoach.phone.secondaryText
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -242,7 +243,7 @@ fun ActiveWorkoutScreen(
         lastEdit = target
         editValue = SetValueEdit.selectAll(
             if (target.field == SetField.CARDIO_MAIN) exercise.cardio?.primaryText(context, cardioMiles).orEmpty()
-            else if (target.field == SetField.CARDIO_SECOND) exercise.cardio?.secondary.orEmpty()
+            else if (target.field == SetField.CARDIO_SECOND) exercise.cardio?.secondaryText(context).orEmpty()
             else if (target.field == SetField.WEIGHT) set.weightText.takeIf { it != "-" }.orEmpty() else set.reps?.toString().orEmpty(),
         )
         reportCardioDraft(target, editValue.text)

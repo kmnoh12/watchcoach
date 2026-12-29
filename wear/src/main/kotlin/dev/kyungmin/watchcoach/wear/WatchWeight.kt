@@ -14,9 +14,11 @@ internal fun watchWeightText(weightKg: Double, unit: WeightUnit): String {
     return if (watchDecimalComma) text.replace('.', ',') else text
 }
 
-internal fun watchWeightInputText(weightKg: Double, unit: WeightUnit): String =
-    if (unit == WeightUnit.LB) unit.text(weightKg)
+internal fun watchWeightInputText(weightKg: Double, unit: WeightUnit): String {
+    val text = if (unit == WeightUnit.LB) unit.text(weightKg)
     else if (weightKg % 1.0 == 0.0) weightKg.toInt().toString() else weightKg.toString()
+    return if (watchDecimalComma) text.replace('.', ',') else text
+}
 
 internal fun watchWeightToSave(text: String, initial: String, storedKg: Double?, unit: WeightUnit): Double? =
     if (text == initial) storedKg else text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }?.let(unit::toKg)

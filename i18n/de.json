@@ -3279,7 +3279,7 @@
    "srcHash": "b291a522"
   },
   "stats_week_compare": {
-   "text": "Zur Vorwoche bis %1$s  %2$s",
+   "text": "Bis %1$s · %2$s ggü. Vorwoche",
    "srcHash": "906bebd0"
   },
   "cd_stats_week": {
@@ -5058,7 +5058,7 @@
    "srcHash": "b1f28cd2"
   },
   "cardio_start_speed": {
-   "text": "Startgeschwindigkeit",
+   "text": "Starttempo",
    "srcHash": "a328cd01"
   },
   "cardio_match_machine": {
@@ -5110,7 +5110,7 @@
    "srcHash": "d745da02"
   },
   "onboarding_composition_title": {
-   "text": "Kennst du deine\nKörperzusammensetzung?",
+   "text": "Kennst du deine\nKörperwerte?",
    "srcHash": "f961a512"
   },
   "onboarding_composition_note": {

@@ -1025,11 +1025,11 @@
    "srcHash": "00e29806"
   },
   "watch_stat_volume_kg": {
-   "text": "ボリュームkg",
+   "text": "ボリューム (kg)",
    "srcHash": "63cf450c"
   },
   "watch_stat_volume_lb": {
-   "text": "ボリュームlb",
+   "text": "ボリューム (lb)",
    "srcHash": "e5931725"
   },
   "watch_stat_avg_hr": {
@@ -3257,7 +3257,7 @@
    "srcHash": "b291a522"
   },
   "stats_week_compare": {
-   "text": "先週比（%1$sまで）  %2$s",
+   "text": "先週比（%1$sまで）・%2$s",
    "srcHash": "906bebd0"
   },
   "cd_stats_week": {

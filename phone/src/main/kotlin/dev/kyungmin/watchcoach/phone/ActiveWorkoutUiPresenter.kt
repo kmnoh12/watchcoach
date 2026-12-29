@@ -307,6 +307,8 @@ internal object ActiveWorkoutUiPresenter {
         val history = runCatching { FinishedWorkoutStore(context).historyForRecords() }.getOrElse { fallbackHistory() }
         val unit = if (active?.poundExercises?.contains(routineExercise.exercise.id)
                 ?: WorkoutUnitStore(context).defaultUnitIsPounds()) WeightUnit.LB else WeightUnit.KG
+        val locale = LocaleFormat.activeLocale(context)
+        fun weightText(kg: Double) = LocaleFormat.localizeDecimalString(unit.text(kg), locale) + unit.label
         return ExerciseRecordUi(
             name = DisplayLabels.exerciseName(context, routineExercise.exercise),
             hold = routineExercise.exercise.kind == ExerciseKind.HOLD,
@@ -329,10 +331,10 @@ internal object ActiveWorkoutUiPresenter {
             restSeconds = routineExercise.restSeconds,
             recent = history.recent(routineExercise.exercise.id, 4).map { log ->
                 RecentLogUi(
-                    date = LocaleFormat.formatMonthDay(LocalDate.ofEpochDay(log.epochDay), LocaleFormat.activeLocale(context)),
+                    date = LocaleFormat.formatMonthDay(LocalDate.ofEpochDay(log.epochDay), locale),
                     lines = log.sets.mapIndexed { i, set ->
                         val weight = set.weightKg
-                        "${i + 1}  ${if (weight == null) "" else unit.text(weight) + unit.label + " × "}${set.durationSeconds?.let(HoldExercise::time) ?: context.countText(R.plurals.count_reps, set.reps)}"
+                        "${i + 1}  ${weight?.let { weightText(it) + " × " }.orEmpty()}${set.durationSeconds?.let(HoldExercise::time) ?: context.countText(R.plurals.count_reps, set.reps)}"
                     }.take(5).joinToString("\n"),
                 )
             },
@@ -340,7 +342,7 @@ internal object ActiveWorkoutUiPresenter {
                 history.heaviestSet(routineExercise.exercise.id)?.let { (_, set) ->
                     add(
                         context.getString(R.string.exercise_best_weight) to
-                            context.getString(R.string.result_weight_reps, unit.text(set.weightKg!!) + unit.label, set.reps.toString()),
+                            context.getString(R.string.result_weight_reps, weightText(set.weightKg!!), set.reps.toString()),
                     )
                 }
                 history.bestVolume(routineExercise.exercise.id)?.let {

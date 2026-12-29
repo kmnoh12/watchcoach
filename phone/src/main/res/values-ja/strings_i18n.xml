@@ -850,7 +850,7 @@
     <string name="stats_total_time">総時間</string>
     <string name="stats_total_volume">総ボリューム</string>
     <string name="stats_volume">ボリューム</string>
-    <string name="stats_week_compare">"先週比（%1$sまで）  %2$s"</string>
+    <string name="stats_week_compare">先週比（%1$sまで）・%2$s</string>
     <string name="stats_week_volume">今週のボリューム</string>
     <string name="stats_workouts">運動</string>
     <string name="store_camera_error">カメラで計測できませんでした。カメラを開き直してください。</string>

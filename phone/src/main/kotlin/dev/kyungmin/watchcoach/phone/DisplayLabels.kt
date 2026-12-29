@@ -8,6 +8,8 @@ import android.content.Context
  * right before drawing. Storage, watch/phone wire payloads, and math never call this.
  */
 object DisplayLabels {
+    internal const val CARDIO_CATEGORY = "유산소"
+
     /** Built-in exercise display name by [exerciseId]; custom exercises keep [fallbackName] untouched. */
     fun exerciseName(context: Context, exerciseId: String, fallbackName: String): String {
         if (exerciseId !in WorkoutData.builtInExerciseIds) return fallbackName
@@ -21,7 +23,7 @@ object DisplayLabels {
     /** The app's own routines are stored under Korean names; any other title is the user's own. */
     fun title(context: Context, stored: String): String = when (stored) {
         "자유운동" -> context.getString(R.string.home_free_workout)
-        "유산소" -> context.getString(R.string.cardio_home)
+        CARDIO_CATEGORY -> context.getString(R.string.cardio_home)
         "어깨전문" -> context.getString(R.string.routine_default_shoulders)
         "등·이두" -> context.getString(R.string.routine_default_back_biceps)
         "가슴·삼두" -> context.getString(R.string.routine_default_chest_triceps)
@@ -98,7 +100,7 @@ object DisplayLabels {
         "코어" to "body_core",
         "전완" to "body_forearms",
         "전신" to "body_full_body",
-        "유산소" to "cardio_home",
+        CARDIO_CATEGORY to "cardio_home",
         "팔" to "body_arms",
         "전체" to "filter_all",
     )

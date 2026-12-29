@@ -6,6 +6,7 @@
     <string name="cardio_flights">%1$s段</string>
     <string name="cardio_floors">↑ %1$s階 · ↓ %2$s階</string>
     <string name="cardio_grade">傾斜</string>
+    <string name="cardio_grade_value">%1$s%%</string>
     <string name="cardio_intensity">強度</string>
     <string name="cardio_level">レベル</string>
     <string name="cardio_mile_unit">mi</string>
@@ -152,8 +153,8 @@
     <string name="watch_skip_other_side">%1$sをスキップ</string>
     <string name="watch_stat_avg_hr">平均心拍</string>
     <string name="watch_stat_sets">セット</string>
-    <string name="watch_stat_volume_kg">ボリュームkg</string>
-    <string name="watch_stat_volume_lb">ボリュームlb</string>
+    <string name="watch_stat_volume_kg">ボリューム (kg)</string>
+    <string name="watch_stat_volume_lb">ボリューム (lb)</string>
     <string name="watch_state_unavailable">状態を確認できません\nスマホで確認\nタップで再確認</string>
     <string name="watch_step_10s">10秒</string>
     <string name="watch_swipe_up_reps">上へ · 回数記録</string>

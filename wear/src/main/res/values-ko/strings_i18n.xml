@@ -6,6 +6,7 @@
     <string name="cardio_flights">%1$s계단</string>
     <string name="cardio_floors">↑ %1$s층 · ↓ %2$s층</string>
     <string name="cardio_grade">경사</string>
+    <string name="cardio_grade_value">%1$s%%</string>
     <string name="cardio_intensity">강도</string>
     <string name="cardio_level">단계</string>
     <string name="cardio_mile_unit">mi</string>

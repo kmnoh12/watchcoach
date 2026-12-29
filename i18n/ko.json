@@ -6931,7 +6931,7 @@
     },
     "cardio_grade_value": {
       "text": "%1$s%%",
-      "scope": "phone",
+      "scope": "common",
       "context": "Cardio setting with unit"
     },
     "cardio_home": {

@@ -110,7 +110,10 @@ internal fun Context.cardioSpeedText(speed: String, miles: Boolean) =
     getString(if (miles) R.string.cardio_mph_value else R.string.cardio_speed_value, speed)
 
 internal fun CardioSettings.primaryText(context: Context, miles: Boolean, pace: Int = paceValue): String =
-    primaryIn(miles, pace).let { if (miles && treadmill) LocaleFormat.localizeDecimalString(it, LocaleFormat.activeLocale(context)) else it }
+    LocaleFormat.localizeDecimalString(primaryIn(miles, pace), LocaleFormat.activeLocale(context))
+
+internal fun CardioSettings.secondaryText(context: Context): String? =
+    secondary?.let { LocaleFormat.localizeDecimalString(it, LocaleFormat.activeLocale(context)) }
 
 internal fun CardioSettings.metrics(context: Context, withUnits: Boolean = true): List<Pair<String, String>> = buildList {
     if (!adjustable) return@buildList
@@ -119,8 +122,8 @@ internal fun CardioSettings.metrics(context: Context, withUnits: Boolean = true)
     val speed = if (treadmill && withUnits) context.cardioSpeedText(number, miles) else number
     add(context.getString(primaryLabel()) to speed)
     if (treadmill) {
-        val grade = if (withUnits) context.getString(R.string.cardio_grade_value, secondary) else secondary.orEmpty()
-        add(context.getString(R.string.cardio_grade) to grade)
+        val grade = secondaryText(context).orEmpty()
+        add(context.getString(R.string.cardio_grade) to if (withUnits) context.getString(R.string.cardio_grade_value, grade) else grade)
     }
     if (machine == CardioMachine.BIKE && watts > 0) add(context.getString(R.string.cardio_watts) to if (withUnits) "$watts W" else watts.toString())
 }
@@ -217,7 +220,7 @@ internal fun CardioRecord.details(context: Context): String = buildList {
             val distance = listOf(this@details).cardioStats(context).first()
             add("${distance.value} ${distance.unit}")
         }
-        if (settings.gradeHalves > 0) add("${context.getString(R.string.cardio_grade)} ${context.getString(R.string.cardio_grade_value, settings.secondary)}")
+        if (settings.gradeHalves > 0) add("${context.getString(R.string.cardio_grade)} ${context.getString(R.string.cardio_grade_value, settings.secondaryText(context))}")
     } else metrics(context).forEach { (name, value) -> add("$name $value") }
     stepText(context)?.let(::add)
 }.joinToString(" · ")

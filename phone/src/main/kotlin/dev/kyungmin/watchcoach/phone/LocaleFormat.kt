@@ -105,10 +105,9 @@ object LocaleFormat {
         "ko" -> listOf("일", "월", "화", "수", "목", "금", "토")
         "ja" -> listOf("日", "月", "火", "水", "木", "金", "土")
         "zh" -> listOf("日", "一", "二", "三", "四", "五", "六")
-        else -> listOf(
-            DayOfWeek.SUNDAY, DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY,
-            DayOfWeek.THURSDAY, DayOfWeek.FRIDAY, DayOfWeek.SATURDAY,
-        ).map { it.getDisplayName(TextStyle.NARROW_STANDALONE, locale) }
+        "en" -> (listOf(DayOfWeek.SUNDAY) + DayOfWeek.entries.take(6))
+            .map { it.getDisplayName(TextStyle.NARROW_STANDALONE, locale) }
+        else -> weekdayShorts(locale).let { listOf(it.last()) + it.dropLast(1) }
     }
 
     /** Full weekday name for 0=Monday .. 6=Sunday. */
@@ -177,6 +176,7 @@ object LocaleFormat {
 
     fun formatWeekSpan(start: LocalDate, end: LocalDate, locale: Locale): String = when (locale.language.lowercase(Locale.ROOT)) {
         "ko", "ja", "zh" -> "${start.monthValue}.${start.dayOfMonth}–${end.monthValue}.${end.dayOfMonth}"
+        "de", "es", "pt" -> "${formatMonthDay(start, locale)}–${formatMonthDay(end, locale)}"
         else -> "${start.format(DateTimeFormatter.ofPattern("MMM d", locale))}–${end.format(DateTimeFormatter.ofPattern("MMM d", locale))}"
     }
 

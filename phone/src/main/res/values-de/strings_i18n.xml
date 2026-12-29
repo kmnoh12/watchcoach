@@ -138,7 +138,7 @@
     <string name="cardio_stair_count">Stufen</string>
     <string name="cardio_stair_unit">Stufen</string>
     <string name="cardio_start">Start</string>
-    <string name="cardio_start_speed">Startgeschwindigkeit</string>
+    <string name="cardio_start_speed">Starttempo</string>
     <string name="cardio_steps">%1$s Schritte</string>
     <string name="cardio_watts">Leistung</string>
     <string name="cd_add_custom_exercise">Eigene Übung hinzufügen</string>
@@ -471,7 +471,7 @@
     <string name="notif_workout_keeping_watch_connected">Uhrverbindung wird gehalten</string>
     <string name="onboarding_body_title">Erzähl uns von\ndeinem Körper</string>
     <string name="onboarding_composition_note">Damit werden die Startgewichte genauer.</string>
-    <string name="onboarding_composition_title">Kennst du deine\nKörperzusammensetzung?</string>
+    <string name="onboarding_composition_title">Kennst du deine\nKörperwerte?</string>
     <string name="onboarding_experience_title">Wie lange\ntrainierst du schon?</string>
     <string name="onboarding_just_start">Weiß ich nicht, los</string>
     <string name="onboarding_level_advanced_note">Ich wähle Gewichte selbst</string>
@@ -850,7 +850,7 @@
     <string name="stats_total_time">Gesamtzeit</string>
     <string name="stats_total_volume">Gesamtvolumen</string>
     <string name="stats_volume">Volumen</string>
-    <string name="stats_week_compare">"Zur Vorwoche bis %1$s  %2$s"</string>
+    <string name="stats_week_compare">Bis %1$s · %2$s ggü. Vorwoche</string>
     <string name="stats_week_volume">Volumen diese Woche</string>
     <string name="stats_workouts">Trainings</string>
     <string name="store_camera_error">Kameramessung fehlgeschlagen. Öffne die Kamera erneut.</string>

@@ -382,9 +382,11 @@ internal class EditPageView(context: Context) : Grid432(context) {
 
     private fun show(reps: String, weight: String, weightUnit: String) {
         repsNumber = reps; weightNumber = weight
-        val separator = if (context.resources.configuration.locales[0].language == "en") " " else ""
-        repsChip.text = reps + separator + context.countText(R.plurals.watch_unit_reps_short, reps.toIntOrNull() ?: 0)
-        weightChip.text = weight + weightUnit
+        val language = context.resources.configuration.locales[0].language
+        val repsSeparator = if (language in setOf("ko", "ja", "zh")) "" else " "
+        val weightSeparator = if (language in setOf("ko", "en")) "" else " "
+        repsChip.text = reps + repsSeparator + context.countText(R.plurals.watch_unit_reps_short, reps.toIntOrNull() ?: 0)
+        weightChip.text = weight + weightSeparator + weightUnit
         showSelection()
     }
 
