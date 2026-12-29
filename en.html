@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Privacy Policy | WatchCoach</title>
+  <style>
+    :root {
+      --bg-light: #ffffff;
+      --bg-dark: #0e1114;
+      --surface-light: #f5f7f8;
+      --surface-dark: #161b20;
+      --text-light: #14181c;
+      --text-dark: #e8edf2;
+      --muted-light: #4b5563;
+      --muted-dark: #9aa6b2;
+      --border-light: #dce2e8;
+      --border-dark: #28313a;
+      --accent-light: #0a6f78;
+      --accent-dark: #63d6de;
+      --code-bg-light: #eef2f5;
+      --code-bg-dark: #1f2730;
+
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --border: var(--border-light);
+      --accent: var(--accent-light);
+      --code-bg: var(--code-bg-light);
+
+      color-scheme: light dark;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --border: var(--border-dark);
+        --accent: var(--accent-dark);
+        --code-bg: var(--code-bg-dark);
+      }
+    }
+
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --accent: light-dark(var(--accent-light), var(--accent-dark));
+        --code-bg: light-dark(var(--code-bg-light), var(--code-bg-dark));
+      }
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100svh;
+      background-color: var(--bg);
+      color: var(--text);
+      font-size: 1rem;
+      line-height: 1.65;
+      overflow-wrap: break-word;
+      text-align: start;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 44rem;
+      margin-inline: auto;
+      padding-inline: clamp(1.125rem, 4.5vw, 2rem);
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-block: 0.75rem;
+    }
+
+    .brand {
+      font-size: 0.9375rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text);
+    }
+
+    .lang-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-block-size: 2.75rem;
+      min-inline-size: 2.75rem;
+      padding-inline: 0.875rem;
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      color: var(--accent);
+      font-size: 0.875rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .lang-link:hover {
+      background-color: var(--surface);
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+    }
+
+    :where(a:any-link):focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    main {
+      padding-block: clamp(1.75rem, 5vw, 3rem) clamp(3rem, 7vw, 4.5rem);
+    }
+
+    h1 {
+      margin: 0 0 1.25rem;
+      font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2rem);
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      text-wrap: balance;
+    }
+
+    .meta {
+      margin: 0 0 1.75rem;
+      padding: 1rem 1.125rem;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.625rem;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 0.45rem 1rem;
+      font-size: 0.9375rem;
+    }
+
+    .meta dt {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .meta dd {
+      margin: 0;
+      color: var(--text);
+    }
+
+    .lead {
+      margin: 0 0 2rem;
+      font-size: 1.03125rem;
+      color: var(--text);
+      text-wrap: pretty;
+    }
+
+    section {
+      padding-top: 1.5rem;
+      margin-top: 1.5rem;
+      border-top: 1px solid var(--border);
+    }
+
+    h2 {
+      margin: 0 0 0.625rem;
+      font-size: 1.125rem;
+      line-height: 1.35;
+      letter-spacing: -0.015em;
+      color: var(--text);
+      text-wrap: balance;
+    }
+
+    p {
+      margin: 0;
+      text-wrap: pretty;
+    }
+
+    p + p {
+      margin-top: 0.875rem;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.875em;
+      padding: 0.05em 0.25em;
+      border-radius: 0.25rem;
+      background-color: var(--code-bg);
+    }
+
+    @media (max-width: 340px) {
+      .meta {
+        grid-template-columns: 1fr;
+        gap: 0.15rem;
+      }
+
+      .meta dd {
+        margin-bottom: 0.5rem;
+      }
+
+      .meta dd:last-child {
+        margin-bottom: 0;
+      }
+    }
+
+    @media (forced-colors: active) {
+      :root {
+        --bg: Canvas;
+        --surface: Canvas;
+        --text: CanvasText;
+        --muted: GrayText;
+        --border: ButtonBorder;
+        --accent: LinkText;
+        --code-bg: Canvas;
+      }
+
+      code {
+        border: 1px solid ButtonBorder;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap topbar">
+      <span class="brand">WatchCoach</span>
+      <nav aria-label="Language">
+        <a class="lang-link" href="index.html" hreflang="ko" lang="ko">한국어</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <h1>Privacy policy</h1>
+
+    <dl class="meta">
+      <dt>Privacy contact</dt>
+      <dd>Kyungmin Noh</dd>
+      <dt>Email</dt>
+      <dd>watchcoach.dev@gmail.com</dd>
+      <dt>Effective date</dt>
+      <dd>December 29, 2026</dd>
+    </dl>
+
+    <p class="lead">WatchCoach records and analyzes workouts without an account. It does not send workout records to a developer server.</p>
+
+    <section>
+      <h2>Workouts and profile</h2>
+      <p>Your phone stores routines, workout dates and times, weights, reps, rest periods, analysis results, preferences and device and workout identifiers. Optional profile details include height, weight and measurement date, age, gender, body fat, skeletal muscle mass, goals, experience, limitations, equipment and watch placement. These help configure workouts and estimate calories. For cardio the app stores time, the starting speed, incline, intensity or watts you enter, calculated distance, average speed, average level and calories, and the average heart rate, steps and floors up and down measured by the watch. The watch uses wrist motion to estimate treadmill speed and stairmill level. Steps are counted on cardio workouts other than cycling if you allow the physical activity permission. On real stairs, the watch's barometer calculates floors up and down and step direction.</p>
+    </section>
+
+    <section>
+      <h2>Watch connection</h2>
+      <p>Paired devices exchange plans, settings, progress, results, recent workout summaries (including weight) and device diagnostics through the Wear OS Data Layer in Google Play services. During workouts the watch measures motion and, with permission, heart rate. For strength workouts, it also sends per-set heart rate sensor event logs (BPM, timestamps, sensor status, workout phase, and sensor and app version info) alongside set sensor data.</p>
+      <p>The phone stores time-series heart rate records, raw sensor data and per-set heart rate event logs locally (such as in the <code>captures</code> folder) to count reps and analyze workouts. For older non-deleted cardio workouts without a saved heart rate graph, the phone may recover heart rate records on-device from an existing local cardio trace file (the Play Store build does not newly store or transfer cardio trace files). Pending transfers may remain on the watch until the phone confirms receipt. Without a Bluetooth connection, data may pass through Google servers over Wi-Fi or a mobile network. That transfer is end-to-end encrypted.</p>
+    </section>
+
+    <section>
+      <h2>Camera and diagnostics</h2>
+      <p>When you count reps with the camera, MediaPipe analyzes poses on your device. This feature does not save video or send it to Google. MediaPipe sends usage and performance metrics to Google, including app name and version, device model, language, country, carrier country code and processing time. Google uses them to measure performance, troubleshoot and improve MediaPipe. Camera permission is also used when you take a workout result photo; photos you take or pick from your gallery are not sent externally unless you save or share them. The phone and watch log app errors, exits, device and memory info, camera initialization errors and heart rate sensor status summaries locally, without automatically sending them to a developer server.</p>
+    </section>
+
+    <section>
+      <h2>Backup and sharing</h2>
+      <p>Depending on Android settings, workout history and preferences may be backed up automatically or transferred between devices. On the phone, raw time-series heart rate files, sensor files and per-set heart rate event logs (<code>captures</code>), device body profile files, cached live watch messages, error and exit diagnostics, and development or calibration files are excluded from automatic cloud backup. On Android 12 and higher, these exclusions apply only to cloud backup and such files may be included in direct device-to-device transfers; on Android 11 and lower, the same exclusions apply to both cloud backup and direct transfers. Automatic phone backup may include workout history and preferences as well as average and peak heart rate in set analysis, average cardio heart rate, steps and floors up and down, estimated calories, the weight and measurement date used for calorie estimates, and watch wearing placement settings. On the watch, only selected settings and personal motion patterns are included in automatic backup; pending sensor and heart rate files, active workout, heart rate and cardio state, and summaries containing weight are excluded from cloud backup.</p>
+      <p>Your manual ZIP backup includes workouts, time-series heart rate records, profile and settings, and excludes raw sensor files (including per-set heart rate event logs) and diagnostics. You choose where to save it, including cloud storage. The exported backup file is not encrypted. Anyone who has the file can read it. Saving or sharing result images or photos or copying text may leave copies in your gallery, selected app or clipboard.</p>
+    </section>
+
+    <section>
+      <h2>Retention and deletion</h2>
+      <p>Local records remain until you delete them or clear app data. Deleting a workout also removes its time-series heart rate records, per-set heart rate event logs, heart rate values stored in set analysis and calorie estimates. When deleting a workout you can also choose to delete its raw sensor data; protected files linked to calibration or review may remain, while their heart rate event logs are deleted. Clear app data on each device and delete external copies and backups separately. Google handles and retains metrics under its privacy policy.</p>
+    </section>
+  </main>
+</body>
+</html>
