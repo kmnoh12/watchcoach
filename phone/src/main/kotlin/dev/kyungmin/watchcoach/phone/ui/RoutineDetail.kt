@@ -176,7 +176,7 @@ fun RoutineDetailScreen(
                             Box(Modifier.size(50.dp, 58.dp).pressable { settingSupersets = false }, contentAlignment = Alignment.Center) {
                                 Text(stringResource(R.string.action_done), color = KColors.Accent, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                             }
-                        } else {
+                        } else if (onMore != null || list.isNotEmpty()) {
                             val supersetLabel = stringResource(R.string.routine_superset_setup)
                             Box(Modifier.size(44.dp, 58.dp).pressable {
                                 if (onMore != null) onMore { settingSupersets = true }
@@ -193,6 +193,19 @@ fun RoutineDetailScreen(
                     Spacer(Modifier.height(18.dp))
                     preparationContent?.invoke()
                     Spacer(Modifier.height(10.dp))
+                }
+            }
+            if (list.isEmpty()) {
+                item(key = "empty") {
+                    Column(Modifier.fillMaxWidth()) {
+                        Box(Modifier.fillMaxWidth().height(0.5.dp).background(KColors.Hairline))
+                        Text(
+                            stringResource(R.string.routine_empty_exercises),
+                            color = KColors.Muted,
+                            fontSize = 14.sp,
+                            modifier = Modifier.padding(vertical = 18.dp),
+                        )
+                    }
                 }
             }
             itemsIndexed(list, key = { _, row -> row.key }) { index, row ->

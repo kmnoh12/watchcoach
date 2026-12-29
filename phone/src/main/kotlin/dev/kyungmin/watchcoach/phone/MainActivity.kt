@@ -667,7 +667,7 @@ class MainActivity : ComponentActivity() {
             },
             routineMenu = sheetCoordinator::showRoutineMenu,
             freeWorkout = ::showFreeWorkout,
-            add = sheetCoordinator::showAddSheet,
+            add = { if (workoutRecords().isEmpty()) sheetCoordinator.showNewRoutineDialog() else sheetCoordinator.showAddSheet() },
             openRunning = { showActiveWorkout() },
             openRunningList = { running?.let { showRoutine(it.routine, active = it, animateFromBottom = true) } },
             togglePause = {
@@ -742,11 +742,13 @@ class MainActivity : ComponentActivity() {
                 RoutineDetailScreen(
                     title = DisplayLabels.title(this@MainActivity, routine.name),
                     rows = rows,
-                    primaryLabel = if (active != null) getString(R.string.workout_finish) else getString(R.string.workout_start),
+                    primaryLabel = if (active != null) getString(R.string.workout_finish)
+                        else if (routine.exercises.isNotEmpty()) getString(R.string.workout_start) else null,
                     primaryIcon = if (active != null) KIcon.Flag else KIcon.Play,
                     showHandle = reorderMode,
                     actions = actions,
                     preparationContent = if (active == null) ({ RoutinePreparation(routine) }) else null,
+                    addFilled = active == null && routine.exercises.isEmpty(),
                     onRename = { sheetCoordinator.showRenameRoutineDialog(routine, reload) },
                     elapsedSeconds = active?.let { running -> { workoutElapsedSeconds(running) } },
                     paused = active?.paused == true,
