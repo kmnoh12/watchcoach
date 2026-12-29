@@ -4,16 +4,16 @@
 
 ## 1. 업로드 키 만들기 (본인이 한 번만)
 
-에이전트는 키와 비밀번호를 만들지 않는다. 터미널에서 직접 한 줄 실행하고, 물어보는 비밀번호는 직접 정한다.
+에이전트는 키와 비밀번호를 만들지 않는다. 터미널에서 직접 한 줄 실행하고, 물어보는 비밀번호는 직접 정한다. 2번 설정 파일까지 함께 만들어지고, 이미 있으면 덮어쓰지 않는다.
 
 ```bash
-mkdir -p ~/.watchcoach && "$HOME/Documents/Default Project/안드로이드-에뮬레이터/jdk17/Contents/Home/bin/keytool" -genkeypair -v -keystore "$HOME/.watchcoach/upload.jks" -alias upload -keyalg RSA -keysize 4096 -validity 10000
+bash "$HOME/Documents/Default Project/워치코치/tools/make_upload_key.sh"
 ```
 
 `upload.jks`와 비밀번호는 저장소 밖 안전한 곳에 따로 하나 더 보관한다. 저장소에 넣지 않는다.
 Play Console에서 Play 앱 서명을 켜면 이 키는 업로드 확인용이고, 잃어버리면 Google에 재설정을 신청한다.
 
-## 2. 설정 파일
+## 2. 설정 파일 (위 도구가 만든다. 손으로 고칠 때만 참고)
 
 `~/.watchcoach/upload-signing.properties` (UTF-8, 따옴표 없이, `~`·`$HOME` 말고 절대 경로):
 
