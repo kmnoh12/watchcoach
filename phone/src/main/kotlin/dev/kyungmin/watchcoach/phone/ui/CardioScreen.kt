@@ -98,11 +98,12 @@ internal fun CardioClock(elapsedMs: () -> Long, modifier: Modifier = Modifier) {
 @Composable
 private fun CardioField(label: String, value: String, canRemove: Boolean, emphasis: Pair<String, String>?,
                         editing: Boolean, onType: (() -> Unit)?, change: (Int) -> Unit) {
+    val korean = dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(LocalContext.current)
     Row(Modifier.fillMaxWidth().heightIn(min = 68.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 8.dp)) {
             if (emphasis == null) FitText(label, KColors.White, 16.sp)
-            else Text(emphasis.first, fontSize = 16.sp, color = KColors.White)
-            emphasis?.let { Text(it.second, fontSize = 12.sp, lineHeight = 16.sp, color = KColors.Accent) }
+            else FitText(emphasis.first, KColors.White, 16.sp, maxLines = if (korean) 1 else 2)
+            emphasis?.let { FitText(it.second, KColors.Accent, 12.sp, maxLines = 2, lineHeight = 16.sp) }
         }
         NumberStepper(value, "$label −", "$label +",
             Modifier.weight(1.4f), canRemove, { change(-1) }, { change(1) }, onType, editing)
