@@ -12,7 +12,7 @@ import kotlin.math.sqrt
  */
 internal class ThrusterReturnDetector(profile: ExerciseTrackingProfile) {
     companion object {
-        const val ID = "vertical-press-return-family-v6"
+        const val ID = "vertical-press-return-family-v8"
     }
 
     private enum class Evidence { POSE, RANGE }
