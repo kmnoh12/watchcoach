@@ -25,7 +25,7 @@ export const CARDIO_MUSCLES = {
 export async function createCardio(kind, figure, bindHeads, watch, first, second) {
   const group = new THREE.Group();
   const lang = new URLSearchParams(location.search).get('lang');
-  const machines = lang === 'en' ? './machines_en.glb' : './machines.glb';
+  const machines = !lang || lang.startsWith('ko') ? './machines.glb' : './machines_en.glb'; // Korean consoles for Korean only
   const [hands, gym] = await Promise.all([json('./hands.json'), new GLTFLoader().loadAsync(url(machines))]);
 
   // skeleton from the viewer's bind heads; identity rest rotations
