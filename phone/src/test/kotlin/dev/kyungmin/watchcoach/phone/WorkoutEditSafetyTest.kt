@@ -379,4 +379,38 @@ class WorkoutEditSafetyTest {
         assertEquals(SetRepSource.PHONE_ANALYSIS, saved.plannedSets[0].repSource)
         assertEquals(25.0, saved.plannedSets[1].weightKg!!, 0.0)
     }
+
+    @Test fun aNumberTypedDuringARestIsSavedBySwipingToAnotherExercise() {
+        val base = seed()
+        check(saveSnapshot(base.copy(phase = WorkoutPhase.RESTING, restEndAtMs = System.currentTimeMillis() + 60_000,
+            plannedSets = base.plannedSets + base.plannedSets[0].copy(exerciseIndex = 1, exerciseId = "dumbbell_curl", exerciseName = "덤벨 컬", setId = "set-2", attemptId = "attempt-2"))))
+        val controller = Robolectric.buildActivity(MainActivity::class.java).create()
+        val activity = controller.get()
+        try {
+            actions(activity).onEditValue(0, 0, SetField.WEIGHT, "25")
+            actions(activity).onPageSettled(1)
+            assertEquals(25.0, SessionStore(app).loadActive().getOrThrow()!!.plannedSets[0].weightKg!!, 0.0)
+        } finally { controller.destroy() }
+    }
+
+    @Test fun changingTheSetClockKeepsTheNumberBeingTyped() {
+        val base = seed()
+        val now = System.currentTimeMillis()
+        val sets = List(2) { base.plannedSets[0].copy(setIndex = it, setId = "set-$it", attemptId = "attempt-$it", exerciseId = "one_arm_dumbbell_row", exerciseName = "원암 덤벨 로우",
+            unilateral = UnilateralExercises.initial("one_arm_dumbbell_row")) }
+        val first = WorkoutSessionReducer.completeSet(base.copy(startedAtMs = now - 60_000, plannedSets = sets, performedReps = emptyMap()),
+            SetCompletionEvent(base.sessionId, "one_arm_dumbbell_row", 0, 10, now + 60_000, 1, SetRepSource.MANUAL, "set-0", "attempt-0", firstSideDurationMs = 30_000)) as SetCompletionResult.Applied
+        val other = UnilateralSetReducer.apply(first.snapshot, base.sessionId, "set-0", "attempt-0", UnilateralAction.START_OTHER_SIDE, now) as SetCompletionResult.Applied
+        check(saveSnapshot(other.snapshot))
+        val controller = Robolectric.buildActivity(MainActivity::class.java).create()
+        val activity = controller.get()
+        try {
+            actions(activity).onEditValue(0, 1, SetField.WEIGHT, "25")
+            actions(activity).onAdjustSetClock(10)
+            assertTrue(actions(activity).onEditFinished())
+            val saved = SessionStore(app).loadActive().getOrThrow()!!.plannedSets
+            assertEquals(25.0, saved[1].weightKg!!, 0.0)
+            assertEquals(10_000L, saved[0].setTimerAdjustmentMs)
+        } finally { controller.destroy() }
+    }
 }

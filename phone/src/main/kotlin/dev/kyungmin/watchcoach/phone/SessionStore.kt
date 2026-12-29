@@ -445,9 +445,9 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
     private fun completeLeftSet(current: WorkoutSnapshot, event: SetCompletionEvent, countedAtMs: Long?, completionId: String?): SetCompletionResult? {
         if (event.reps !in 1..9_999 || event.setId.isBlank() || event.attemptId.isBlank()) return null
         val set = current.plannedSets.singleOrNull { it.setId == event.setId && it.exerciseId == event.exerciseId }
-            ?.takeUnless { it.completed || it.attemptId == event.attemptId || it.unilateral != null || SetClock.isHold(it) } ?: return null
+            ?.takeUnless { it.completed || it === WorkoutSessionReducer.nextPendingSet(current) && it.attemptId == event.attemptId || it.unilateral != null || SetClock.isHold(it) } ?: return null
         val leftAt = prefs.getString(KEY_LEFT, "").orEmpty().lineSequence()
-            .firstOrNull { it.startsWith("${current.sessionId},${set.setId},${event.attemptId},") }
+            .lastOrNull { it.startsWith("${current.sessionId},${set.setId},${event.attemptId},") }
             ?.substringAfterLast(',')?.toLongOrNull() ?: return null
         if (countedAtMs != null && countedAtMs > leftAt + LEFT_COUNT_SLACK_MS) return null
         val done = set.copy(completed = true, performedReps = event.reps, repSource = SetRepSource.WATCH,
@@ -463,9 +463,12 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
     private fun rememberLeftAttempts(edit: android.content.SharedPreferences.Editor, old: WorkoutSnapshot?, snapshot: WorkoutSnapshot) {
         if (old == null) return
         val now = System.currentTimeMillis()
+        // With a finished exercise on screen the set being done is not the cursor's, so leaving it does not renew its attempt.
+        val doing = WorkoutSessionReducer.nextPendingSet(old)?.takeIf { old.restEndAtMs <= 0 && old.pausedRestRemainingMs <= 0 }
+        val passed = doing != null && WorkoutSessionReducer.nextPendingSet(snapshot)?.setId != doing.setId
         val left = old.plannedSets.filter { before ->
             !before.completed && before.setId.isNotBlank() && before.attemptId.isNotBlank() &&
-                snapshot.plannedSets.any { it.setId == before.setId && !it.completed && it.attemptId != before.attemptId }
+                snapshot.plannedSets.any { it.setId == before.setId && !it.completed && (it.attemptId != before.attemptId || passed && before === doing) }
         }.map { "${snapshot.sessionId},${it.setId},${it.attemptId},$now" }
         if (left.isNotEmpty()) edit.putString(KEY_LEFT,
             (prefs.getString(KEY_LEFT, "").orEmpty().lines().filter { it.isNotBlank() } + left).takeLast(16).joinToString("\n"))

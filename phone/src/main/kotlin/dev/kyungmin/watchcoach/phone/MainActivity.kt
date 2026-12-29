@@ -1456,7 +1456,7 @@ class MainActivity : ComponentActivity() {
         if (activeWorkout === workout) {
             val snapshot = PhoneSessionController(sessionStore, ::sendWear)
                 .adjustRest(workout.sessionId, deltaSeconds, System.currentTimeMillis(), toSeconds).getOrNull() ?: return
-            applySnapshotToWorkout(workout, snapshot)
+            applyCommitted(workout, snapshot)
         }
         bumpWorkoutUi()
     }
@@ -1609,16 +1609,7 @@ class MainActivity : ComponentActivity() {
             return
         } ?: return
         if (snapshot.sessionId != workout.sessionId) return
-        // A commit that arrives while a set is being edited keeps its own fields; the typed ones stay on screen unsaved.
-        val base = pendingWorkoutBase?.takeIf { pendingWorkoutRollback?.first === workout }
-        val edited = base?.let { runCatching { workoutSnapshot(workout) }.getOrNull() }
-        applySnapshotToWorkout(workout, snapshot)
-        if (base != null && edited != null) {
-            // The edit now starts from the committed state, so a refused save also returns there.
-            pendingWorkoutRollback = null
-            beginWorkoutEdit(workout)
-            applySnapshotToWorkout(workout, reapplyUnsavedSetEdits(snapshot, base, edited))
-        }
+        applyCommitted(workout, snapshot)
         val draft = pendingCardioDraft?.takeIf { it.first == workout.sessionId }
         val effectiveSnapshot = if (draft != null && snapshot.plannedSets.any {
                 it.exerciseIndex == draft.second && it.completed && it.cardioSettings?.machine == draft.third.machine
@@ -1640,6 +1631,19 @@ class MainActivity : ComponentActivity() {
             showRoutine(workout.routine, active = workout)
         }
         else if (currentScreen == Screen.ROOT && currentTab == RootTab.HOME) showHome()
+    }
+
+    /** A commit that arrives while a set is being edited keeps its own fields; the typed ones stay on screen unsaved. */
+    private fun applyCommitted(workout: ActiveWorkout, snapshot: WorkoutSnapshot) {
+        val base = pendingWorkoutBase?.takeIf { pendingWorkoutRollback?.first === workout }
+        val edited = base?.let { runCatching { workoutSnapshot(workout) }.getOrNull() }
+        applySnapshotToWorkout(workout, snapshot)
+        if (base != null && edited != null) {
+            // The edit now starts from the committed state, so a refused save also returns there.
+            pendingWorkoutRollback = null
+            beginWorkoutEdit(workout)
+            applySnapshotToWorkout(workout, reapplyUnsavedSetEdits(snapshot, base, edited))
+        }
     }
 
     private var midRestStartAtMs = 0L
@@ -1864,8 +1868,11 @@ class MainActivity : ComponentActivity() {
         ActiveWorkoutUiPresenter.historyUi(this, item, workout, last)
 
     /** Replaces the not-yet-started sets of an exercise with what was done last time. */
-    private fun loadLastSets(item: RoutineExercise, last: ExerciseLog) =
+    private fun loadLastSets(item: RoutineExercise, last: ExerciseLog) {
         RoutineListEditor.loadLastSets(item, last)
+        // Every set is new, and there may be fewer: a cursor past the end would skip the exercise.
+        activeWorkout?.takeIf { it.routine.exercises.getOrNull(it.exerciseIndex) === item }?.setIndex = 0
+    }
 
     /** The rest after a grouped set and whether a running one is only a move; null leaves it to the exercise's own rest. */
     private fun supersetRest(snapshot: WorkoutSnapshot, next: PlannedSetSnapshot?): Pair<Int, Boolean>? {
@@ -2290,7 +2297,7 @@ class MainActivity : ComponentActivity() {
         override fun onAdjustSetClock(deltaSeconds: Int) {
             val workout = workout() ?: return
             val next = sessionStore.adjustSetClock(workout.sessionId, deltaSeconds, System.currentTimeMillis()).getOrNull() ?: return
-            applySnapshotToWorkout(workout, next)
+            applyCommitted(workout, next)
             resyncActiveWorkoutToWatch(workout)
             bumpWorkoutUi()
         }
@@ -2355,7 +2362,7 @@ class MainActivity : ComponentActivity() {
     private fun toggleWorkoutPause(workout: ActiveWorkout) {
         val snapshot = PhoneSessionController(sessionStore, ::sendWear)
             .setPaused(workout.sessionId, !workout.paused, System.currentTimeMillis()).getOrNull() ?: return
-        applySnapshotToWorkout(workout, snapshot)
+        applyCommitted(workout, snapshot)
         showActiveWorkout(forceRebuild = true)
     }
 
@@ -2473,6 +2480,7 @@ class MainActivity : ComponentActivity() {
     private fun showWorkoutExercise(workout: ActiveWorkout, index: Int): Boolean {
         if (index !in workout.routine.exercises.indices) return false
         if (activeWorkout === workout && (activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L)) {
+            savePendingWorkoutEdit(workout) // Swiping away closes the keypad; the number typed on it is meant.
             workout.restingPageIndex = index
             if (currentScreen == Screen.ACTIVE) bumpWorkoutUi() else showActiveWorkout(forceRebuild = true)
             return true

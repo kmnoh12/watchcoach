@@ -138,8 +138,8 @@ object UnilateralSetReducer {
             ?: return reject("unmatched_set_identity")
         val progress = set.unilateral ?: return reject("not_unilateral")
         if (set.completed) return SetCompletionResult.Duplicate(snapshot)
-        if (snapshot.paused || snapshot.phase != WorkoutPhase.WORKING ||
-            snapshot.exerciseIndex != set.exerciseIndex || snapshot.setIndex != set.setIndex) return reject("inactive_unilateral_set")
+        // The set to do, not the cursor: that can stand on a finished exercise the user is looking at.
+        if (snapshot.paused || snapshot.phase != WorkoutPhase.WORKING || WorkoutSessionReducer.nextPendingSet(snapshot) !== set) return reject("inactive_unilateral_set")
         if (action == UnilateralAction.START_OTHER_SIDE && progress.stage == UnilateralStage.OTHER_SIDE_WORKING)
             return SetCompletionResult.Duplicate(snapshot)
         val stage = when (action) {

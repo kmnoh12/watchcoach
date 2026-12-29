@@ -55,6 +55,13 @@ class UnilateralSetTest {
         assertIs<SetCompletionResult.Rejected>(UnilateralSetReducer.apply(first(), "s", "set", "old", UnilateralAction.START_OTHER_SIDE, 1))
         assertIs<SetCompletionResult.Rejected>(action(first(), UnilateralAction.START_OTHER_SIDE, -1))
     }
+    @Test fun `other arm finishes while a finished exercise is on screen`() {
+        val other = assertIs<SetCompletionResult.Applied>(action(first(), UnilateralAction.START_OTHER_SIDE)).snapshot
+        val done = PlannedSetSnapshot(1, "cable_seated_row", 0, 10, 20.0, true, performedReps = 10, setId = "done", attemptId = "d", identityRequired = true)
+        val looking = other.copy(plannedSets = other.plannedSets + done, exerciseIndex = 1, setIndex = 0)
+        assertTrue(assertIs<SetCompletionResult.Applied>(action(looking, UnilateralAction.COMPLETE_OTHER_SIDE)).snapshot.plannedSets[0].completed)
+        assertIs<SetCompletionResult.Applied>(action(looking, UnilateralAction.FINISH_WATCH_SIDE_ONLY))
+    }
     @Test fun `bilateral completion keeps existing automatic rest behavior`() {
         val s = first(initial("cable_seated_row"))
         assertNull(s.plannedSets[0].unilateral)

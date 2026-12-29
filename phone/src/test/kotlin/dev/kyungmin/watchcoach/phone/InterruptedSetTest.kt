@@ -268,4 +268,29 @@ class InterruptedSetTest {
             assertEquals("$curl-0", next()!!.setId)
         }
     }
+
+    /** The third curl was next; last time there was only one. */
+    @Test fun loadingFewerSetsThanLastTimeStaysOnTheExercise() {
+        seed(curl to 3, press to 1) { it.copy(setIndex = 2) }
+        onScreen { activity ->
+            val workout = field(activity, "activeWorkout") as MainActivity.ActiveWorkout
+            call(activity, "loadLastSets", workout.routine.exercises[0], ExerciseLog(curl, 1, listOf(LoggedSet(22.5, 8, 8, false, true, true)), "old", 1, "routine", 0, "덤벨"))
+            call(activity, "saveWorkoutChanges", workout, true)
+            assertEquals(curl, next()!!.exerciseId)
+        }
+    }
+
+    /** The curls are finished and still on screen, so the watch is counting the press when another exercise is opened. */
+    @Test fun aCountStillOnItsWayFindsItsSetWhenAFinishedExerciseWasOnScreen() {
+        seed(curl to 1, press to 1, "lat_pull_down" to 1, done = 1)
+        onScreen { activity ->
+            assertEquals("$press-0", next()!!.setId)
+            val measured = next()!!.attemptId
+            actions(activity).onPageSettled(2)
+            val now = System.currentTimeMillis()
+            SessionStore(app).receiveWatchCompletion(SetCompletionEvent("phone-interrupted", press, 0, 9, 0, 1, SetRepSource.WATCH, "$press-0", measured), now, "late", now).getOrThrow()
+            assertEquals(9, stored().plannedSets[1].performedReps)
+            assertEquals("The opened exercise is still the one to do", "lat_pull_down-0", next()!!.setId)
+        }
+    }
 }
