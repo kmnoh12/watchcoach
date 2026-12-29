@@ -2597,7 +2597,34 @@ def cable_overhead_extension(rig, c, acts, P, S, info):
     return P, S, info
 
 
+DECLINE_ROLLERS = (
+    "thigh_yoke", "instep_yoke", "thigh_yoke_stay",
+    "thigh_axle", "thigh_roller_r", "thigh_roller_l",
+    "instep_axle", "instep_roller_r", "instep_roller_l",
+)
+
+
+def decline_bench_rollers(rig, c, acts, P, S, info):
+    """add the decline bench thigh/instep roller assembly (matching smith decline) and hook both ankles behind the lower rollers"""
+    from app3d_body_v7_contacts import Clip
+    donor = Clip(c.jp.parent, "smith_decline_close_grip_bench_press", c.cat)
+    # Match the yoke frame color/material to this bench's own base beam (red frame).
+    base_recs = c.pick("base")
+    recolor = {}
+    if base_recs:
+        br = c.recs[base_recs[0]]
+        for nm in ("thigh_yoke", "instep_yoke", "thigh_yoke_stay"):
+            recolor[nm] = (br["rgb"], br["mat"])
+    c.copy_parts_from(donor, DECLINE_ROLLERS, recolor=recolor)
+    # Tuck both ankles slightly back (+Y) so the front of the ankles hook cleanly behind the instep rollers
+    # while the back of the knees drape over the thigh rollers with 0 mm penetration and feet stay on the floor.
+    for s in "lr":
+        leg_to(rig, S, s, joint(rig, S, "foot_" + s) + np.array([0.0, .052, 0.0]))
+    return P, S, info
+
+
 MOTIONS = {
+    "decline_barbell_bench_press": decline_bench_rollers,
     "cable_overhead_extension": cable_overhead_extension,
     "shrug_machine": shrug_machine,
     "sissy_squat": sissy_squat,

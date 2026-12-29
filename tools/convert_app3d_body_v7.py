@@ -39,8 +39,11 @@ def convert(job):
     Q, fitted = FIT(src.stem, acts, P, S, info)
     blob, error = pack_motion(dict(acts=acts, frames=Q), len(RIG.V))
     dst.write_bytes(blob)
-    return src.stem, dict(frames=len(acts), bones_mm=round(info["core_mm"], 3), pack_mm=round(error, 4),
-                          elbow_move_mm=round(max(info[s]["elbow_move_mm"] for s in "lr"), 2), fitted=fitted)
+    row = dict(frames=len(acts), bones_mm=round(info["core_mm"], 3), pack_mm=round(error, 4),
+               elbow_move_mm=round(max(info[s]["elbow_move_mm"] for s in "lr"), 2), fitted=fitted)
+    if getattr(FIT, "last_overlay", None):
+        row["_overlay"] = FIT.last_overlay
+    return src.stem, row
 
 
 def view_centres(rig):
@@ -74,6 +77,16 @@ def main():
     jobs = [(str(src / f"{k}.bin"), str(out / f"{k}.bin")) for k in ids]
     with Pool(a.workers, setup, (str(src / "base.json"), str(a.bundle / "data")), maxtasksperchild=40) as pool:
         rows = dict(pool.imap_unordered(convert, jobs, 4))
+    overlays = {k: r.pop("_overlay") for k, r in rows.items() if "_overlay" in r}
+    man_path = a.bundle / "data/wgm_manifest.json"
+    if overlays and man_path.exists():
+        man = json.loads(man_path.read_text())
+        mo = man.setdefault("machineOverlays", {})
+        for k, (added_targets, count) in overlays.items():
+            if k in mo:
+                mo[k].setdefault("targets", {}).update(added_targets)
+                mo[k]["count"] = count
+        man_path.write_text(json.dumps(man, ensure_ascii=False, separators=(",", ":")))
     setup(src / "base.json")
     watch = json.loads((src / "watch.json").read_text())
     spots = np.array(watch["anchor_rest"]).reshape(-1, 3)

@@ -11,6 +11,7 @@ The new body is a little thicker at the back and shins than the V5 body every cl
 The body itself is never resized.
 """
 import json
+import os
 import re
 import struct
 
@@ -43,6 +44,7 @@ class Clip:
         self.blob = self.wp.read_bytes() if self.wp.exists() else None
         self.recs = records(self.blob) if self.blob else []
         self.dirty = False
+        self.added_targets = {}
         self.objs = []
         for o in self.raw["objects"]:
             if o.get("verts") and o.get("tris"):
@@ -80,19 +82,28 @@ class Clip:
         for o, _, M in self.objs:
             o["m"] = [round(float(x), 6) for x in M.ravel()] if np.ndim(o["m"][0]) == 0 else \
                 [[round(float(x), 6) for x in f.ravel()] for f in M]
-        self.jp.write_text(json.dumps(self.raw, ensure_ascii=False, separators=(",", ":")))
+        tmp_j = self.jp.with_suffix(f".json.tmp.{os.getpid()}")
+        tmp_j.write_text(json.dumps(self.raw, ensure_ascii=False, separators=(",", ":")))
+        os.replace(tmp_j, self.jp)
         if self.blob:
-            self.wp.write_bytes(self.encode())
+            tmp_w = self.wp.with_suffix(f".wgm.tmp.{os.getpid()}")
+            tmp_w.write_bytes(self.encode())
+            os.replace(tmp_w, self.wp)
 
     def encode(self):
-        """same layout as records(); edited records are written anew, the others byte for byte"""
+        """same layout as records(); edited or added records are written anew, the others byte for byte"""
         blob = self.blob
-        off = 8 + 4 * struct.unpack_from("<4sHH", blob)[1]
-        out = [blob[:off]]
+        frames = struct.unpack_from("<4sHH", blob)[1]
+        off = 8 + 4 * frames
+        head = bytearray(blob[:off])
+        struct.pack_into("<H", head, 6, len(self.recs))
+        out = [bytes(head)]
         for r in self.recs:
-            flags, nf = struct.unpack_from("<BxH", blob, off + 6)
-            size = 50 + (0 if nf < 2 else (nf - 1) * (6 + (0 if flags & 2 else 8) + (0 if flags & 1 else 6)))
-            if not r.get("edited"):
+            added = r.get("added", False)
+            if not added:
+                flags, nf = struct.unpack_from("<BxH", blob, off + 6)
+                size = 50 + (0 if nf < 2 else (nf - 1) * (6 + (0 if flags & 2 else 8) + (0 if flags & 1 else 6)))
+            if not added and not r.get("edited"):
                 out.append(blob[off:off + size])
             else:
                 p, q, s = r["pos"], r["q"].copy(), r["s"]
@@ -103,20 +114,65 @@ class Clip:
                 if still(p, 1e4) and still(q, 32767) and still(s, 1e4):
                     p, q, s = p[:1], q[:1], s[:1]
                 n = len(p)
-                fl = (flags & ~3) | (2 if still(q, 32767) else 0) | (1 if still(s, 1e4) else 0)
-                b = bytearray(blob[off:off + 50])
-                struct.pack_into("<H", b, 0, r["pid"])
-                struct.pack_into("<BxH", b, 6, fl, n)
-                struct.pack_into("<10f", b, 10, *p[0], *q[0], *s[0])
+                base_fl = 0 if added else (flags & ~3)
+                fl = base_fl | (2 if still(q, 32767) else 0) | (1 if still(s, 1e4) else 0)
+                if added:
+                    b = bytearray(struct.pack("<H3BBBxH10f", r["pid"], *r["rgb"], r["mat"], fl, n, *p[0], *q[0], *s[0]))
+                else:
+                    b = bytearray(blob[off:off + 50])
+                    struct.pack_into("<H", b, 0, r["pid"])
+                    struct.pack_into("<3BB", b, 2, *r["rgb"], r["mat"])
+                    struct.pack_into("<BxH", b, 6, fl, n)
+                    struct.pack_into("<10f", b, 10, *p[0], *q[0], *s[0])
                 for x, k, on in ((p, 1e4, True), (q, 32767, not fl & 2), (s, 1e4, not fl & 1)):
                     if n > 1 and on:
                         d = np.diff(np.rint((x - x[0]) * k), axis=0)
                         assert np.abs(d).max() < 32767
                         b += d.astype("<i2").tobytes()
                 out.append(bytes(b))
-            off += size
+            if not added:
+                off += size
         assert off == len(blob)
         return b"".join(out)
+
+    def copy_parts_from(self, other, names, recolor=None):
+        """append static/moving JSON objects and their matched .wgm records from another clip"""
+        import copy
+        recolor = recolor or {}
+        want = set(names)
+        existing = {o["name"] for o, _, _ in self.objs}
+        if want <= existing:
+            return
+        # Match other's wgm records to the requested objects by bounding box (same criterion as pick()).
+        obx = other.boxes()
+        rec_indices = []
+        rec_obj_name = {}
+        for o, v, M in other.objs:
+            if o["name"] not in want or o["name"] in existing:
+                continue
+            w = v @ M[0, :3, :3] + M[0, 3, :3]
+            a, b = w.min(0), w.max(0)
+            for i, (x, y) in enumerate(obx):
+                if (np.abs((x + y - a - b) / 2) < .015).all() and (np.abs((y - x) - (b - a)) < .03).all():
+                    if i not in rec_obj_name:
+                        rec_indices.append(i)
+                        rec_obj_name[i] = o["name"]
+            oc = copy.deepcopy(o)
+            idx = len(self.raw["objects"])
+            self.raw["objects"].append(oc)
+            self.objs.append((oc, v.copy(), M.copy()))
+            self.added_targets[str(idx)] = oc["name"]
+        self.raw["faces"] = sum(len(o.get("tris", [])) // 3 for o in self.raw["objects"])
+        for i in rec_indices:
+            r = other.recs[i]
+            nm = rec_obj_name[i]
+            rgb, mat = recolor.get(nm, (r["rgb"], r["mat"]))
+            self.recs.append(dict(
+                pid=r["pid"], rgb=tuple(rgb), mat=int(mat),
+                pos=r["pos"].copy(), q=r["q"].copy(), s=r["s"].copy(),
+                added=True,
+            ))
+        self.dirty = True
 
     # ---- editing by region
     def boxes(self):
@@ -865,4 +921,5 @@ class Fitter:
         fit_belt(c, acts, P, Q, self.bo, self.bn, log)
         finish_pads(c, acts, P, Q, self.bo, self.bn, log)
         c.write()
+        self.last_overlay = (c.added_targets, len(c.recs)) if c.added_targets else None
         return Q, [" ".join(str(float(x) if isinstance(x, np.floating) else x) for x in r) for r in log]
