@@ -64,7 +64,8 @@ class BenchRestTest {
         assertEquals("translation-press-return-family-v7", profile("decline_barbell_bench_press", beforeSlow).id)
         assertEquals("translation-press-return-family-v9+rest1", profile("incline_bench", beforeSlow).id)
         assertEquals("machine-bench-press-v4+rest1", profile("flat_machine_bench_press", beforeSlow).id)
-        assertEquals("translation-press-return-family-v12+rest1", profile("smith_flat_bench_press", DetectorCompatibility.announced).id)
+        assertEquals("translation-press-return-family-v12+rest1+pause1",
+            profile("smith_flat_bench_press", DetectorCompatibility.announced).id)
     }
 
     @Test fun longWeakPressesStillNeedAFullReturn() {

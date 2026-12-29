@@ -371,7 +371,9 @@ class ProfiledMotionRepDetector(
     private val measurementRecipe = ExerciseMeasurementContracts.resolve(profile.exerciseId).recipe
     private val wireId = profile.id.substringBefore('+')
     // A rest in the middle of a set is left out of the clock the counters see; see [RestCompressor].
-    private val rest = if (DetectorCompatibility.restCompressed(profile)) RestCompressor() else null
+    private val rest = if (DetectorCompatibility.restCompressed(profile))
+        RestCompressor(motionAware = DetectorCompatibility.motionAwareRest(profile)) else null
+    val allowsLongMidSetPause: Boolean = DetectorCompatibility.allowsLongMidSetPause(profile)
     private fun real(shiftedNs: Long) = rest?.toReal(shiftedNs) ?: shiftedNs
     private fun ProfiledMotionRepEvent.inRealTime() = if (rest == null) this else copy(
         startTimestampNs = real(startTimestampNs), turnaroundTimestampNs = real(turnaroundTimestampNs),
@@ -701,9 +703,10 @@ class ProfiledMotionRepDetector(
         }?.let(::real)
     }
 
-    /** The jolt of the last return can read as motion for seconds on a wrist that no longer turns; it counts only briefly. */
+    /** Include weak motion observed on the original clock. The last jolt of a pose-based return counts only briefly. */
     fun setEndMotionNs(targetReached: Boolean): Long =
-        real(if (targetReached && poseCounter != null && lastTurnNs > 0L) minOf(motionNs, lastTurnNs + JOLT_NS) else motionNs)
+        maxOf(real(if (targetReached && poseCounter != null && lastTurnNs > 0L) minOf(motionNs, lastTurnNs + JOLT_NS) else motionNs),
+            rest?.lastSlowMotionNs ?: 0L)
 
     fun add(sample: SensorSample): ProfiledMotionRepEvent? {
         if (rest == null) return addShifted(sample)

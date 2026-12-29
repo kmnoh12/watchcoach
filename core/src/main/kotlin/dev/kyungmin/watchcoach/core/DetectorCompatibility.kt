@@ -154,6 +154,10 @@ object DetectorCompatibility {
      */
     const val REST_CHANGE = "rest-compression"
     internal const val REST_MARK = "rest1"
+    /** Both markers require this capability. A timer-only change keeps the original rep clock. */
+    const val MOTION_AWARE_REST_CHANGE = "motion-aware-rest"
+    internal const val MOTION_AWARE_REST_MARK = "rest2"
+    private const val LONG_PAUSE_MARK = "pause1"
 
     /**
      * Engines checked as a group. Some shared versions need a narrower exercise check below.
@@ -178,11 +182,36 @@ object DetectorCompatibility {
         "rack_pull" to setOf(ProfiledMotionRepDetector.RACK_PULL_HEIGHT_RETURN),
     )
 
+    // The new clock helped these paths in replay. Other presses keep their existing compression:
+    // admitting weak motion there lost reps after a genuine 3–5 s hold.
+    private val MOTION_AWARE_REST_EXERCISES = mapOf(
+        "romanian_deadlift_dumbbell" to "cycle-axis-return-family-v15",
+        "stiff_leg_deadlift" to "cycle-axis-return-family-v15",
+        "trap_bar_deadlift" to "cycle-axis-return-family-v15",
+        "rack_pull" to ProfiledMotionRepDetector.RACK_PULL_HEIGHT_RETURN,
+        "cable_seated_row" to "cycle-axis-return-family-v27",
+    )
+    private val LONG_PAUSE_EXERCISES = setOf(
+        "flat_bench", "incline_bench", "smith_flat_bench_press", "smith_incline_bench_press",
+        "flat_machine_bench_press", "chest_press", "machine_chest_press_plate",
+    )
+
     internal fun restCompressed(profile: ExerciseTrackingProfile): Boolean =
-        profile.id.substringAfter('+', "").split('+').contains(REST_MARK)
+        profile.id.hasMarker(REST_MARK) || motionAwareRest(profile)
+
+    internal fun motionAwareRest(profile: ExerciseTrackingProfile): Boolean = profile.id.hasMarker(MOTION_AWARE_REST_MARK)
+
+    internal fun allowsLongMidSetPause(profile: ExerciseTrackingProfile): Boolean =
+        motionAwareRest(profile) || profile.id.hasMarker(LONG_PAUSE_MARK)
+
+    fun withoutRestMarkers(profileId: String): String =
+        profileId.split('+').filterNot { it == REST_MARK || it == MOTION_AWARE_REST_MARK || it == LONG_PAUSE_MARK }
+            .joinToString("+")
+
+    private fun String.hasMarker(marker: String): Boolean = substringAfter('+', "").split('+').contains(marker)
 
     /** What this build tells the watch it knows. */
-    val announced: Set<String> = CHANGES.map { it.name }.toSet() + REST_CHANGE
+    val announced: Set<String> = CHANGES.map { it.name }.toSet() + REST_CHANGE + MOTION_AWARE_REST_CHANGE
 
     fun forPhone(profile: ExerciseTrackingProfile, phoneKnows: Set<String>): ExerciseTrackingProfile =
         forPhone(profile, phoneKnows, CHANGES)
@@ -196,8 +225,15 @@ object DetectorCompatibility {
         }
         val base = id.substringBefore('+')
         val checked = base in REST_ENGINES || base in REST_EXERCISES[profile.exerciseId].orEmpty()
+        val motionAware = MOTION_AWARE_REST_CHANGE in phoneKnows
         if (REST_CHANGE in phoneKnows && checked && !restCompressed(profile)) {
-            id = base + "+" + REST_MARK + id.substring(base.length)
+            val mark = if (motionAware && MOTION_AWARE_REST_EXERCISES[profile.exerciseId] == base)
+                MOTION_AWARE_REST_MARK else REST_MARK
+            id = base + "+" + mark + id.substring(base.length)
+        }
+        if (motionAware && profile.exerciseId in LONG_PAUSE_EXERCISES && base == profile.id.substringBefore('+') &&
+            !id.hasMarker(LONG_PAUSE_MARK)) {
+            id += "+$LONG_PAUSE_MARK"
         }
         return if (id == profile.id) profile else profile.copy(id = id)
     }

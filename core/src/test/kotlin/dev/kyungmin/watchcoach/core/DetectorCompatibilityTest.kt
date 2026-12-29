@@ -7,7 +7,8 @@ import kotlin.test.assertTrue
 
 class DetectorCompatibilityTest {
     /** Versioned changes only: the rest mark sits beside the version id and is checked in [RestCompressorTest]. */
-    private val versionChanges = DetectorCompatibility.announced - DetectorCompatibility.REST_CHANGE
+    private val versionChanges = DetectorCompatibility.announced - DetectorCompatibility.REST_CHANGE -
+        DetectorCompatibility.MOTION_AWARE_REST_CHANGE
 
     private val profiles = ExerciseCapabilityMatrix.standardExerciseIds().map { ExerciseTrackingProfiles.resolve(it) }
 

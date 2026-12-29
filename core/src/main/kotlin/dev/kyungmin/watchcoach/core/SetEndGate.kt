@@ -38,6 +38,8 @@ class SetEndGate(private val silenceNs: Long = 3_000_000_000L) {
     companion object {
         /** Before the target is reached a pause is usually a hard set catching its breath, so the set stays open this long. */
         const val PAUSE_BEFORE_TARGET_NS = 7_000_000_000L
+        /** Allow an eight-second hold and time for the returning motion to register. */
+        private const val LONG_MID_SET_PAUSE_NS = 9_000_000_000L
 
         /** Lateral raises are often broken up: the lifter sets the weight down, regrips and goes on. */
         const val LATERAL_PAUSE_BEFORE_TARGET_NS = 10_000_000_000L
@@ -55,9 +57,11 @@ class SetEndGate(private val silenceNs: Long = 3_000_000_000L) {
          * How long without a rep ends the set: the longer mid-set pause until [targetReps] is reached,
          * a short one on exactly the target, and [baseWaitNs] once the lifter keeps going past it.
          */
-        fun waitNs(reps: Int, targetReps: Int, baseWaitNs: Long, exerciseId: String? = null): Long = when {
+        fun waitNs(reps: Int, targetReps: Int, baseWaitNs: Long, exerciseId: String? = null,
+            allowLongMidSetPause: Boolean = false): Long = when {
             targetReps <= 0 -> baseWaitNs
-            reps < targetReps -> maxOf(baseWaitNs, pauseBeforeTargetNs(exerciseId))
+            reps < targetReps -> maxOf(baseWaitNs, pauseBeforeTargetNs(exerciseId),
+                if (allowLongMidSetPause) LONG_MID_SET_PAUSE_NS else 0L)
             reps == targetReps -> TARGET_HIT_WAIT_NS
             else -> baseWaitNs
         }

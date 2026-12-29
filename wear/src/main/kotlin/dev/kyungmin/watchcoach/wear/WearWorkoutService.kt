@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import androidx.core.content.ContextCompat
+import dev.kyungmin.watchcoach.core.DetectorCompatibility
 import dev.kyungmin.watchcoach.core.EmulatorBridgeClient
 import dev.kyungmin.watchcoach.core.SensorCaptureRecord
 import dev.kyungmin.watchcoach.core.SensorSample
@@ -88,9 +89,14 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private val setEndGate = dev.kyungmin.watchcoach.core.SetEndGate()
     private val postTargetGuard = dev.kyungmin.watchcoach.core.PostTargetTempoGuard()
     private var learnedRepWaitNs = 3_000_000_000L
-    /** Silence that ends a set: 7 s (lateral raises 10 s) while reps are still owed (a heavy set pausing mid-way), the usual 3 s once the target is met. */
-    private fun setEndWaitNs() = if (!patterns.hasActiveDetector && profiledMotionDetector?.rackSettled == true) 0L else dev.kyungmin.watchcoach.core.SetEndGate.waitNs(shownCount(), targetReps,
-        if (patterns.hasActiveDetector) learnedRepWaitNs else 3_000_000_000L, trackingProfile.exerciseId)
+    /** Once a rep is counted, the pause allowed before ending depends on progress toward the target. */
+    private fun setEndWaitNs(): Long {
+        val basicDetector = !patterns.hasActiveDetector
+        if (basicDetector && profiledMotionDetector?.rackSettled == true) return 0L
+        return dev.kyungmin.watchcoach.core.SetEndGate.waitNs(shownCount(), targetReps,
+            if (basicDetector) 3_000_000_000L else learnedRepWaitNs, trackingProfile.exerciseId,
+            allowLongMidSetPause = basicDetector && profiledMotionDetector?.allowsLongMidSetPause == true)
+    }
     /** The count the wrist shows, with the phone's and the wrist's corrections: what the lifter compares with the target. */
     private fun shownCount(measured: Int = reps): Int = (measured + repAdjustment).coerceIn(0, 9_999).let {
         WristCount(this).get(sessionId, setId, attemptId, it) ?: it
@@ -301,8 +307,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     // This lifter's return timing per exercise and counter version, so rep 1 of the next set buzzes on their beat.
     private val cueTimingPrefs by lazy { getSharedPreferences("cue-timing", MODE_PRIVATE) }
     private var savedCueTiming: String? = null
-    // The rest mark is not a counter version: what was learnt before it arrived stays.
-    private fun cueTimingKey() = "${trackingProfile.exerciseId}|${trackingProfile.id.replace("+rest1", "")}"
+    // Rest handling leaves the underlying return timing model intact.
+    private fun cueTimingKey() = "${trackingProfile.exerciseId}|${DetectorCompatibility.withoutRestMarkers(trackingProfile.id)}"
     private fun cueSeed(): dev.kyungmin.watchcoach.core.CueTiming? = runCatching {
         dev.kyungmin.watchcoach.core.CueTiming.decode(cueTimingPrefs.getString(cueTimingKey(), null))
     }.getOrNull()

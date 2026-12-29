@@ -34,6 +34,17 @@ class SetEndGateTest {
         assertTrue(gate.shouldEnd(ns(8000), ns(2000), ns(6000)))
     }
 
+    @Test fun longMidSetPauseAllowsAnEightSecondBreakBeforeTheTarget() {
+        val gate = SetEndGate()
+        gate.rep(ns(1000))
+        val wait = SetEndGate.waitNs(4, 8, ns(3000), allowLongMidSetPause = true)
+        assertFalse(gate.shouldEnd(ns(9000), null, ns(6000), wait))
+        assertFalse(gate.shouldEnd(ns(9999), null, ns(6000), wait))
+        assertTrue(gate.shouldEnd(ns(10_000), null, ns(6000), wait))
+        assertEquals(ns(7000), SetEndGate.waitNs(4, 8, ns(3000)))
+        assertEquals(ns(1000), SetEndGate.waitNs(8, 8, ns(3000), allowLongMidSetPause = true))
+    }
+
     @Test fun candidateKeepsItsBoundedReturnWindowAfterItsOwnMotion() {
         val gate = SetEndGate()
         gate.rep(ns(1000))
