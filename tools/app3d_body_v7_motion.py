@@ -2795,7 +2795,115 @@ def dip_motion(weighted=False):
     return fix
 
 
+def _overhead_split_stance(rig, P, S, info):
+    """Shared athletic split-stance + 25 deg forward lean matching cable_overhead_extension (commit 8f96af82)."""
+    F = len(S)
+    P = np.repeat(P[:1], F, 0)
+    S, info = rig.skeleton(P)
+    pelv0 = joint(rig, S, "pelvis")[0]
+    pelv_shift = np.array([0.0, -.12, -.045])
+    pelv1 = pelv0 + pelv_shift
+    R_lean = rodrigues(np.array([np.radians(25.0), 0.0, 0.0]))
+    D_upper = np.tile(np.eye(4), (F, 1, 1))
+    D_upper[:, :3, :3] = R_lean
+    D_upper[:, :3, 3] = pelv1 - R_lean @ pelv0
+    leg_bones = {rig.ni[n + s] for s in "lr" for n in ("thigh_", "calf_", "foot_", "ball_")}
+    for j in range(len(rig.names)):
+        if j in leg_bones:
+            S[:, j, :3, 3] += pelv_shift
+        else:
+            S[:, j] = D_upper @ S[:, j]
+    for s in "lr":
+        info[s]["elbow"] = (D_upper[:, :3, :3] @ info[s]["elbow"][..., None])[..., 0] + D_upper[:, :3, 3]
+    foot_z = joint(rig, S, "foot_l")[0, 2] - pelv_shift[2]
+    leg_to(rig, S, "l", np.broadcast_to(np.array([.17, pelv1[1] - .21, foot_z]), (F, 3)))
+    leg_to(rig, S, "r", np.broadcast_to(np.array([-.17, pelv1[1] + .23, foot_z]), (F, 3)))
+    return P, S, info
+
+
+def single_arm_cable_overhead_extension(rig, c, acts, P, S, info):
+    """Match cable_overhead_extension split-stance + 25 deg lean, single working left arm overhead, resting right arm relaxed down."""
+    from retarget_app3d_cable_hands import span
+
+    F = len(S)
+    t = np.asarray(acts, float)
+    P, S, info = _overhead_split_stance(rig, P, S, info)
+
+    # Relaxed resting right arm hanging naturally down by the right hip/thigh.
+    u_r, l_r, h_r = (rig.ni[n + "r"] for n in ("upperarm_", "lowerarm_", "hand_"))
+    Lu_r = np.linalg.norm(rig.P[l_r] - rig.P[u_r])
+    Lf_r = np.linalg.norm(rig.P[h_r] - rig.P[l_r])
+    sh_r = joint(rig, S, "upperarm_r")
+    el_r = sh_r + Lu_r * nrm(np.array([-.20, .08, -.976]))
+    wr_r = el_r + Lf_r * nrm(np.array([-.04, -.16, -.986]))
+    set_hand(rig, S, info, "r", wr_r, el_r,
+             np.broadcast_to(nrm(np.array([-.04, -.16, -.986])), (F, 3)),
+             np.broadcast_to(nrm(np.array([.98, -.10, -.12])), (F, 3)))
+
+    # Working left arm overhead extension matching cable_overhead_extension's elbow/forearm arc.
+    u_l, l_l, h_l = (rig.ni[n + "l"] for n in ("upperarm_", "lowerarm_", "hand_"))
+    Lu_l = np.linalg.norm(rig.P[l_l] - rig.P[u_l])
+    Lf_l = np.linalg.norm(rig.P[h_l] - rig.P[l_l])
+    sh_l = joint(rig, S, "upperarm_l")
+    u_dir_l = nrm(np.array([.11, -np.sin(np.radians(18.0)), np.cos(np.radians(18.0))]))
+    el_l = sh_l + u_dir_l * Lu_l
+    phi = np.radians(16.0 + 82.0 * t)
+    fore_l = np.stack([np.zeros(F), np.cos(phi), np.sin(phi)], 1)
+    wr_l = el_l + fore_l * Lf_l
+    palm_l = np.stack([np.zeros(F), -np.sin(phi), np.cos(phi)], 1)
+    info["l"]["elbow"] = el_l
+    grip_l = grasp(rig, P, S, info, "l", wr_l, fore_l, palm_l, .020, (.070, .033), curl=True)
+
+    # Couple D-handle + carabiner rigidly to grip_l, swiveling around the horizontal grip bar toward the low pulley.
+    named = c.named()
+    grip_recs = [i for i, n in named.items() if n == "grip_main"]
+    cables = [i for i, n in named.items() if n == "cable_out_main"]
+    handle_prefixes = ("grip_main", "handle_main_", "carabiner_main_")
+    handle_recs = [
+        i for i, r in enumerate(c.recs)
+        if len(r["pos"]) > 1 and i not in cables
+        and (named.get(i, "").startswith(handle_prefixes) or i == 38)
+    ]
+    handle_objs = [i for i, (o, _, _) in enumerate(c.objs) if o["name"].startswith(handle_prefixes)]
+
+    grip_e0 = c.ends(grip_recs[0])
+    grip_ctr0 = grip_e0.mean(0)
+    grip_ax0 = nrm(grip_e0[1] - grip_e0[0])
+    if grip_ax0[0] < 0:
+        grip_ax0 = -grip_ax0
+    tip0 = max(c.ends(cables[0]), key=lambda p: p[2])
+    pulley = np.array([0.0, -.222, .386])
+
+    G = play(grip_l[:, None], acts, c.acts)[:, 0]
+    gax = np.broadcast_to(np.array([1.0, 0.0, 0.0]), G.shape)
+
+    def frame(a, d):
+        a = nrm(a)
+        d = nrm(d - a * (d * a).sum(-1, keepdims=True))
+        return np.stack([a, d, np.cross(a, d)], -1)
+
+    R_tot = frame(gax, pulley - G) @ frame(grip_ax0, tip0 - grip_ctr0).T
+    t_tot = G - np.einsum("fij,j->fi", R_tot, grip_ctr0)
+
+    for i in handle_recs:
+        c.hold(i)
+    for i in handle_objs:
+        c.objs[i] = (*c.objs[i][:2], c.objs[i][2][:1])
+    c.rigid(handle_recs, handle_objs, R_tot, t_tot)
+
+    tip_final = np.einsum("fij,j->fi", R_tot, tip0) + t_tot
+    for ci in cables:
+        c.stand(ci, pulley, tip_final)
+    for oi in c.objects("cable_out_main"):
+        obj, verts, matrices = c.objs[oi]
+        span(obj, np.broadcast_to(pulley, tip_final.shape), tip_final, axis=1, radial=np.linalg.norm(matrices[0, 0, :3]))
+        c.objs[oi] = (obj, verts, np.asarray(obj["m"]).reshape(-1, 4, 4))
+    stack_follows(c, np.linalg.norm(tip_final - pulley, axis=1))
+    return P, S, info
+
+
 MOTIONS = {
+    "cable_tower~h=low~g=d~p=overhead_ext": single_arm_cable_overhead_extension,
     "weighted_dip_tower": dip_motion(weighted=True),
     "pullup_dip_tower": dip_motion(weighted=False),
     "cuban_press": cuban_press,
