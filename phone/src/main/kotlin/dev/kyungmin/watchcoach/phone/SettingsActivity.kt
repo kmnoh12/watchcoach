@@ -58,15 +58,7 @@ class SettingsActivity : ComponentActivity() {
     private val overlays = OverlayState()
 
     private val saveBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        if (uri != null) lifecycleScope.launch {
-            val saved = withContext(Dispatchers.IO) {
-                runCatching {
-                    val output = contentResolver.openOutputStream(uri, "wt") ?: error("Cannot open selected document")
-                    output.use { UserBackup(applicationContext).export(it) }
-                }.onFailure { Log.e("WatchCoachEvent", "backup not saved", it) }
-            }
-            toast(if (saved.isSuccess) R.string.backup_exported else R.string.backup_export_failed)
-        }
+        if (uri != null) BackupWork.export(application, uri)
     }
 
     private val openBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -92,30 +84,9 @@ class SettingsActivity : ComponentActivity() {
                 selected = false,
             ) { replace ->
                 dismiss()
-                if (replace) restore(contents)
+                if (replace) BackupWork.restore(application, contents)
             }
         })
-    }
-
-    private fun restore(contents: UserBackup.Contents) {
-        lifecycleScope.launch {
-            val restored = withContext(Dispatchers.IO) {
-                runCatching { UserBackup(applicationContext).restore(contents) }
-                    .onFailure { Log.e("WatchCoachEvent", "backup not restored", it) }
-            }
-            restored.exceptionOrNull()?.let {
-                toast(if (it is UserBackup.Busy) R.string.backup_import_busy else R.string.backup_import_failed)
-                return@launch
-            }
-            toast(R.string.backup_imported)
-            AppTheme.choose(applicationContext, AppTheme.choice(applicationContext))
-            AppLanguage.choose(applicationContext, AppLanguageChoice.fromTag(
-                applicationContext.getSharedPreferences("app-language", MODE_PRIVATE).getString("tag", "")))
-            PersonalizationSetting.pushToWatch(applicationContext)
-            // Every open screen still holds the old data.
-            startActivity(Intent(this@SettingsActivity, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-        }
     }
 
     private fun toast(message: Int) = Toast.makeText(this, getString(message), Toast.LENGTH_LONG).show()

@@ -84,21 +84,7 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
         session = (session?.takeIf { it.id == attemptId } ?: CardioSession(settings, weight, (System.currentTimeMillis() - elapsedMs).coerceAtLeast(1),
             null, attemptId, elapsedMs = elapsedMs, measuredMs = 0L)).copy(settings = settings, elapsedMs = elapsedMs, runningSince = now, paceSince = now)
         checkpointAt = now
-        fun register(sensor: Sensor?, period: Int, latency: Int = 0): Boolean {
-            if (sensor == null || !sensors.registerListener(owner, sensor, period, latency)) return false
-            registered.add(sensor)
-            return true
-        }
-        fun preferred(type: Int) = sensors.getDefaultSensor(type, true) ?: sensors.getDefaultSensor(type)
-        if (settings.machine != CardioMachine.BIKE &&
-            owner.checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED) {
-            val counter = register(preferred(Sensor.TYPE_STEP_COUNTER), SensorManager.SENSOR_DELAY_NORMAL)
-            if (counter || register(preferred(Sensor.TYPE_STEP_DETECTOR), SensorManager.SENSOR_DELAY_NORMAL))
-                session = session?.let { it.copy(steps = it.steps ?: 0) }
-            // the counter reports late and in lumps; the detector gives each step its own time
-            if (counter && (!BuildConfig.STORE_BUILD || settings.machine == CardioMachine.STAIRWELL))
-                register(preferred(Sensor.TYPE_STEP_DETECTOR), SensorManager.SENSOR_DELAY_NORMAL)
-        }
+        registerSteps(settings.machine)
         climb = ClimbMeter() // height changed during a pause is not part of it
         if (settings.machine == CardioMachine.STAIRWELL && register(preferred(Sensor.TYPE_PRESSURE), SensorManager.SENSOR_DELAY_NORMAL)) {
             session = session?.climb(0.0)
@@ -123,6 +109,36 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "watchcoach:cardio").apply {
                     acquire(6 * 60 * 60 * 1000L)
                 }
+        }
+    }
+
+    private fun register(sensor: Sensor?, period: Int, latency: Int = 0): Boolean {
+        if (sensor == null || !sensors.registerListener(owner, sensor, period, latency)) return false
+        registered.add(sensor)
+        return true
+    }
+
+    private fun preferred(type: Int) = sensors.getDefaultSensor(type, true) ?: sensors.getDefaultSensor(type)
+
+    private fun registerSteps(machine: CardioMachine) {
+        if (machine == CardioMachine.BIKE ||
+            owner.checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED) return
+        val counter = register(preferred(Sensor.TYPE_STEP_COUNTER), SensorManager.SENSOR_DELAY_NORMAL)
+        if (counter || register(preferred(Sensor.TYPE_STEP_DETECTOR), SensorManager.SENSOR_DELAY_NORMAL))
+            session = session?.let { it.copy(steps = it.steps ?: 0) }
+        // the counter reports late and in lumps; the detector gives each step its own time
+        if (counter && (!BuildConfig.STORE_BUILD || machine == CardioMachine.STAIRWELL))
+            register(preferred(Sensor.TYPE_STEP_DETECTOR), SensorManager.SENSOR_DELAY_NORMAL)
+    }
+
+    /** The step permission was given while this cardio is already running. */
+    fun startSteps() {
+        val current = session?.takeIf { it.runningSince != null } ?: return
+        if (registered.any { it.type == Sensor.TYPE_STEP_COUNTER || it.type == Sensor.TYPE_STEP_DETECTOR }) return
+        registerSteps(current.settings.machine)
+        if (current.settings.machine == CardioMachine.STAIRWELL && registered.any { it.type == Sensor.TYPE_PRESSURE } && session?.steps != null) {
+            session = session?.let { it.copy(stairs = it.stairs ?: LiveStairs(it.id)) }
+            sendStairs()
         }
     }
 

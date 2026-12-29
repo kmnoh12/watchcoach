@@ -834,6 +834,13 @@ class MainActivity : Activity() {
         if (missing.isNotEmpty()) ActivityCompat.requestPermissions(this, missing.toTypedArray(), 42)
     }
 
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        // The first workout is often already running behind the prompt.
+        if (PackageManager.PERMISSION_GRANTED in grantResults)
+            startServiceSafely(Intent(this, WearWorkoutService::class.java).putExtra(WearWorkoutService.EXTRA_COMMAND, "PERMISSIONS"))
+    }
+
     /** The waiting screen stays lit for a while after opening or touching it, then follows the watch's own timeout. */
     private var idleAwakeUntilMs = 0L
     private val idleAwakeEnd = Runnable { updateScreenPolicy() }

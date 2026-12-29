@@ -647,6 +647,11 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 broadcastState(force = true)
                 sendLiveState(currentPhase(), running, force = true, restTelemetry = resting || pausedRestRemainingMs > 0L)
             }
+            // Allowed on the wrist in the middle of a workout: one long cardio set would otherwise end without either.
+            "PERMISSIONS" -> if (sessionId.isNotBlank() && !paused && (running || resting)) {
+                registerHeartSensor()
+                if (running) cardio.startSteps()
+            }
             "HEARTBEAT" -> {
                 markPhoneAlive(heartbeatOnly = true)
                 // Phone heartbeat messages can arrive after COMPLETE and would
@@ -2167,20 +2172,19 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             cardio.start(settings, attemptId, setClock.holdElapsed().coerceAtLeast(0L))
             return
         }
-        if (hasBodySensorPermission()) {
-            val auto = trackingProfile.mode != TrackingMode.MANUAL_REQUIRED && calibrationStage == null &&
-                dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) == dev.kyungmin.watchcoach.core.CapturePurpose.WORKOUT
-            val acceleration = accelerometer
-            val rotation = gyroscope
-            if (batchMotion) unregisterMotionSensors() else clearMotionDelivery()
-            motionRegistrationNs = android.os.SystemClock.elapsedRealtimeNanos()
-            batchMotion = WearMotionBatchPipeline.shouldBatch(auto, acceleration, rotation)
-            val latency = if (auto) WearMotionBatchPipeline.MOTION_LATENCY_US else 0
-            acceleration?.let { registerSensor(it, SensorManager.SENSOR_DELAY_GAME, latency) }
-            rotation?.let { registerSensor(it, SensorManager.SENSOR_DELAY_GAME, latency) }
-            motionPipeline.noteListeningStarted(hasBothSensors = acceleration != null && rotation != null)
-            registerHeartSensor()
-        }
+        // Motion needs no permission: a refused heart rate must not stop the counting.
+        val auto = trackingProfile.mode != TrackingMode.MANUAL_REQUIRED && calibrationStage == null &&
+            dev.kyungmin.watchcoach.core.CapturePurpose.forSession(sessionId) == dev.kyungmin.watchcoach.core.CapturePurpose.WORKOUT
+        val acceleration = accelerometer
+        val rotation = gyroscope
+        if (batchMotion) unregisterMotionSensors() else clearMotionDelivery()
+        motionRegistrationNs = android.os.SystemClock.elapsedRealtimeNanos()
+        batchMotion = WearMotionBatchPipeline.shouldBatch(auto, acceleration, rotation)
+        val latency = if (auto) WearMotionBatchPipeline.MOTION_LATENCY_US else 0
+        acceleration?.let { registerSensor(it, SensorManager.SENSOR_DELAY_GAME, latency) }
+        rotation?.let { registerSensor(it, SensorManager.SENSOR_DELAY_GAME, latency) }
+        motionPipeline.noteListeningStarted(hasBothSensors = acceleration != null && rotation != null)
+        registerHeartSensor()
     }
 
     private fun registerSensor(sensor: Sensor, delay: Int, latencyUs: Int = 0): Boolean =
