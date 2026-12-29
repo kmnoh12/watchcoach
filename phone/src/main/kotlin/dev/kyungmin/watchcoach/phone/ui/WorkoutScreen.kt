@@ -538,7 +538,7 @@ fun ActiveWorkoutScreen(
                     live = liveTitle,
                     actions = actions,
                     onOpenEditor = { target -> if (closeEditor()) openEditor(target) },
-                    onCloseEditor = { closeEditor() },
+                    onCloseEditor = ::closeEditor,
                     onAdjustCardio = { settings ->
                         editing = null // the stepped value already starts from what was typed
                         actions.onCardioDraft(-1, null)
@@ -1029,7 +1029,7 @@ private fun ExercisePage(
     live: LiveLine,
     actions: WorkoutActions,
     onOpenEditor: (EditTarget) -> Unit,
-    onCloseEditor: () -> Unit,
+    onCloseEditor: () -> Boolean,
     onAdjustCardio: (dev.kyungmin.watchcoach.core.CardioSettings) -> Unit,
     onRemoveSet: (Int) -> Unit,
     onNextExercise: () -> Unit,
@@ -1121,12 +1121,13 @@ private fun ExercisePage(
                     }
                     Box(Modifier.bringIntoViewRequester(requester)
                         .then(if (set.uid == shownSet?.uid) Modifier.onGloballyPositioned { shownRow = it } else Modifier)) {
+                        val liveCount = live.text.takeIf { live.suffix.isNotEmpty() && !model.isPreview && liveCountVisible(live.countSet, exerciseIndex,
+                            resting = model.restEndAtMs > 0L || model.pausedRestRemainingMs > 0L, setCompleted = set.completed) && live.countSet?.second == setIndex }
                         SetRow(
                             set = set,
                             columns = columns,
-                            manual = exercise.manual && model.restingSet == null,
-                            liveCount = live.text.takeIf { live.suffix.isNotEmpty() && !model.isPreview && liveCountVisible(live.countSet, exerciseIndex,
-                                resting = model.restEndAtMs > 0L || model.pausedRestRemainingMs > 0L, setCompleted = set.completed) && live.countSet?.second == setIndex },
+                            manual = model.restingSet == null && (exercise.manual || !exercise.hold && liveCount == null),
+                            liveCount = liveCount,
                             weighted = exercise.weighted,
                             // A rest points ahead: the set after it is the one to look at (the finished one if none follows).
                             isCurrent = !model.isPreview && (if (model.restingSet != null) (model.nextSet ?: model.restingSet) == (exerciseIndex to setIndex)
@@ -1139,7 +1140,7 @@ private fun ExercisePage(
                             onLabel = { actions.onSetMenu(exerciseIndex, setIndex) },
                             onWeight = { onOpenEditor(EditTarget(exerciseIndex, setIndex, SetField.WEIGHT)) },
                             onReps = { onOpenEditor(EditTarget(exerciseIndex, setIndex, SetField.REPS)) },
-                            onCheck = { actions.onToggleSet(exerciseIndex, setIndex) },
+                            onCheck = { if (onCloseEditor()) actions.onToggleSet(exerciseIndex, setIndex) },
                         )
                     }
                     if (set.otherSideWorking && !model.isPreview && !model.paused) {
