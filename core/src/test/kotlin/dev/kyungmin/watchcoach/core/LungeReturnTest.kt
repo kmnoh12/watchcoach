@@ -22,13 +22,30 @@ class LungeReturnTest {
             return SensorSample(t,xyz[0],xyz[1],xyz[2],0f,0f,0f,3)
         }
         init { detector.beginCounting(); detector.prime(List(100) { sample(0.0) }) }
-        private fun step(a: Double) { if (detector.add(sample(a)) != null) emissions += t }
+        fun step(a: Double) { if (detector.add(sample(a)) != null) emissions += t }
         fun hold(n: Int) { repeat(n) { step(0.0) } }
         fun leg(height: Double, n: Int) {
             for (i in 1..n) {
                 val u = (i-.5)/n; val seconds = n*.02
                 step(height * 60*u*(1-u)*(1-2*u)/(seconds*seconds))
             }
+        }
+    }
+
+    @Test fun repeatedWalkingBouncesStopCountingButTheNextFullLungeCounts() {
+        for (id in lunges - "bulgarian_split_squat") {
+            val r = Rail(id)
+            repeat(30) { i ->
+                repeat(40) { j ->
+                    val phase = 2 * kotlin.math.PI * (i * 40 + j) / 40
+                    r.step(.025 * (2 * kotlin.math.PI / .8).let { it * it } * kotlin.math.cos(phase))
+                }
+            }
+            assertTrue(r.emissions.size <= 1, id)
+            val before = r.emissions.size
+            r.hold(100)
+            r.leg(-.36, 53); r.leg(.36, 64); r.hold(10)
+            assertEquals(before + 1, r.emissions.size, id)
         }
     }
 

@@ -19,7 +19,9 @@ class VerticalPressRepDetector(
 ) {
     val maximumCycleNs: Long get() = profile.maximumRepMs * 1_000_000L
 
-    private val descending = profile.id.substringBefore('+') == "vertical-press-return-family-v2" &&
+    private val lunge = if (profile.id.substringBefore('+') == LungeTravel.ID &&
+        profile.exerciseId in LungeTravel.exercises) LungeTravel() else null
+    private val descending = lunge != null || profile.id.substringBefore('+') == "vertical-press-return-family-v2" &&
         profile.exerciseId in setOf("bulgarian_split_squat", "walking_lunge_dumbbell", "walking_lunge_barbell",
             "reverse_lunge", "lateral_lunge", "curtsy_lunge")
     private var brakingImpulse = 0.0
@@ -156,6 +158,7 @@ class VerticalPressRepDetector(
 
     /** Keep only the gravity estimate acquired during the stationary preparation interval. */
     fun beginCounting() {
+        lunge?.reset()
         velocity = 0.0; smoothed = 0.0; direction = 0; ascent = null; quietNs = null
         startNs = 0; area = 0.0; peak = 0.0; latestSignal = null
         lastCommittedEndNs = null
@@ -206,7 +209,7 @@ class VerticalPressRepDetector(
             // lift alone with this set's completed presses, independent of the target or load.
             val shortPress = rejectShortPress && shortRise(up) || putDown(up)
             if (!shortPress && t - up.start in profile.minimumRepMs * 1_000_000L..maximumCycleNs && translationSpan >= .35 && separated &&
-                !(rejectStillReturn && t - lastMovingNs >= STILL_BEFORE_CLOSE_NS)) {
+                !(rejectStillReturn && t - lastMovingNs >= STILL_BEFORE_CLOSE_NS) && lunge?.accepts(up.area + area) != false) {
                 result = ProfiledMotionRepEvent(up.start, up.turn, t, (t - up.start) / 1_000_000,
                     max(up.peak, peak), up.area + area, 0.0, .65)
                 if (rejectShortPress || cleanFinish) { ascents += up.area; ascentPeaks += up.peak }
