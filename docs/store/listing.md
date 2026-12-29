@@ -48,18 +48,42 @@ Wear OS 워치를 차고 운동하면 손목 움직임으로 횟수 측정
 
 **App name** WatchCoach
 
-**Short description** Plan workouts and track reps and rest times with your Wear OS watch.
+**Short description** Rep counting on your watch, set logs, rest timer, cardio and 3D form guides
 
 **Full description**
 
-Choose your exercises, put them in order and set a target weight and rep count for each set. Review your last workout when planning the next one.
+Your watch counts the reps, your phone keeps the log
 
-Check reps and rest times on a paired Wear OS watch. For supported exercises, wrist motion helps count reps. You can also enter or correct counts manually. Allow heart rate access to see your heart rate during workouts.
+■ Automatic rep counting
+Wear OS watch counts reps from your wrist motion
+Heart rate during workouts
+Manual entry for exercises without automatic counting
 
-For selected push-ups and squats, you can count reps with your phone camera. Choose camera tracking (beta) from the exercise menu during a workout. Pose analysis runs on your device. MediaPipe sends usage and performance metrics to Google.
+■ Set log
+Weight and reps for every set, side by side with last time
+Custom routines in any order
 
-Review your workout history by date and see results for each set. Save or share a result image, or use Settings to export and restore a backup file.
+■ Rest timer
+Time left on both watch and phone after each set
+Adjust by 10 seconds or skip
 
-No account is required. Watch features require a compatible Wear OS watch paired with an Android phone.
+■ 3D form guides
+Every movement and the muscles it works, in 3D
 
-WatchCoach is not a medical device. It does not diagnose, treat, cure or prevent any medical condition. Rep counts, heart rate, calorie estimates and workout analyses are for reference only. Consult a healthcare professional for medical advice.
+■ Cardio
+Treadmill, stair climber, stairs and bike
+Time, speed, calories and heart rate
+
+■ Stats
+Weekly volume compared with last week
+Estimated fatigue by muscle
+
+■ Camera counting (beta)
+Counts selected push-ups and squats with your phone camera
+Pose analysis runs on your device, MediaPipe sends usage and performance metrics to Google
+
+■ Good to know
+No account needed
+Watch features need a Wear OS watch paired with an Android phone
+Not a medical device, and not intended to diagnose, treat, cure or prevent any disease
+Rep counts, heart rate, calories and workout analysis are for reference only, so ask a healthcare professional about medical decisions
