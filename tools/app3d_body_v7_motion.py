@@ -3145,7 +3145,60 @@ def single_arm_cable_external_rotation(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def hanging_windshield_wiper(rig, c, acts, P, S, info):
+    """Keep straight legs raised high together and sweep evenly left-to-right (-58..+58 deg) without drooping in the middle."""
+    F = len(S)
+    t = np.asarray(acts, float)
+    # Start from symmetric center frame 0 so arms/hands stay locked cleanly on the pullup bar and legs stay straight.
+    P = np.repeat(P[:1], F, 0)
+    S, info = rig.skeleton(P)
+
+    # Gently lean the hanging upper body backward (+Y) around the pullup bar (+X rotation swings -Z toward +Y).
+    bar_piv = np.array([0.0, -.100, 2.300])
+    R_back = rodrigues(np.array([np.radians(14.0), 0.0, 0.0]))
+    D_back = about(np.broadcast_to(R_back, (F, 3, 3)), np.broadcast_to(bar_piv, (F, 3)))
+    hand_set = set(rig.hand)
+    wr_keep = {s: joint(rig, S, "hand_" + s).copy() for s in "lr"}
+    for j in range(len(rig.names)):
+        if j not in hand_set:
+            S[:, j] = D_back @ S[:, j]
+    for s in "lr":
+        info[s]["elbow"] = (D_back[:, :3, :3] @ info[s]["elbow"][..., None])[..., 0] + D_back[:, :3, 3]
+        place_arm(rig, S, info, s, wrist=wr_keep[s])
+
+    def apply_chain(bone_names, pivot_pos, R_seq):
+        D = about(R_seq, pivot_pos)
+        for nm in bone_names:
+            j = rig.ni[nm]
+            S[:, j] = D @ S[:, j]
+
+    leg_all = [n + s for s in "lr" for n in ("thigh_", "calf_", "foot_", "ball_")]
+    # Curl lower spine smoothly forward-up (-X rotation curls -Z toward -Y and lifts pelvis/legs higher).
+    curl_8 = np.broadcast_to(rodrigues(np.array([np.radians(-8.0), 0.0, 0.0])), (F, 3, 3))
+    apply_chain(["spine_02", "spine_01", "pelvis", *leg_all], joint(rig, S, "spine_03"), curl_8)
+    apply_chain(["spine_01", "pelvis", *leg_all], joint(rig, S, "spine_02"), curl_8)
+    apply_chain(["pelvis", *leg_all], joint(rig, S, "spine_01"), curl_8)
+
+    # Pitch both straight legs rigidly upward around the hip axis (+22 deg more -> ~74 deg high center elevation).
+    hip_mid = (joint(rig, S, "thigh_l") + joint(rig, S, "thigh_r")) / 2
+    pitch_up = np.broadcast_to(rodrigues(np.array([np.radians(-22.0), 0.0, 0.0])), (F, 3, 3))
+    apply_chain(leg_all, hip_mid, pitch_up)
+
+    # Compute the actual center leg axis so the wiper axis is strictly orthogonal to it (pure flat wiper plane, no middle droop).
+    ft_mid = (joint(rig, S, "foot_l")[0] + joint(rig, S, "foot_r")[0]) / 2
+    leg_dir = nrm(ft_mid - hip_mid[0])
+    wiper_ax = nrm(np.cross(np.array([1.0, 0.0, 0.0]), leg_dir))   # orthogonal to leg_dir in YZ plane -> pure windshield-wiper sweep
+
+    # Sweep evenly from -58 deg (right) through 0 deg (straight up center, peak height) to +58 deg (left).
+    phi = np.radians(58.0) * (2.0 * t - 1.0)
+    apply_chain(["spine_02", "spine_01", "pelvis", *leg_all], joint(rig, S, "spine_02"), rodrigues(np.outer(0.15 * phi, wiper_ax)))
+    apply_chain(["spine_01", "pelvis", *leg_all], joint(rig, S, "spine_01"), rodrigues(np.outer(0.35 * phi, wiper_ax)))
+    apply_chain(["pelvis", *leg_all], joint(rig, S, "pelvis"), rodrigues(np.outer(0.50 * phi, wiper_ax)))
+    return P, S, info
+
+
 MOTIONS = {
+    "hanging_windshield_wiper": hanging_windshield_wiper,
     "cable_er_single": single_arm_cable_external_rotation,
     "rope_overhead_extension": rope_overhead_extension,
     "cable_tower~h=low~g=d~p=overhead_ext": single_arm_cable_overhead_extension,
