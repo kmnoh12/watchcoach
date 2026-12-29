@@ -51,7 +51,7 @@ fun RecordMenuSheet(title: String, items: List<RecordMenuItem>, onSelect: (Int) 
                     .background(KColors.SurfaceRaised).pressable { onSelect(index) }.padding(horizontal = 14.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(item.label, color = if (item.destructive) KColors.Red else KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text(item.label, color = if (item.destructive) (if (KTheme.palette.isDark) KColors.DangerFill else KColors.Red) else KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             }
         }
     }

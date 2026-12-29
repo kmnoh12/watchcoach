@@ -376,7 +376,7 @@ private fun ExerciseRow(
             val finished = row.plannedSets > 0 && row.doneSets >= row.plannedSets
             Text(
                 "${row.doneSets}/${row.plannedSets}",
-                color = if (finished) KColors.Accent else if (row.doneSets > 0) KColors.White else KColors.Faint,
+                color = if (finished) KColors.Accent else if (row.doneSets > 0) KColors.White else KColors.Muted,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(end = 4.dp),

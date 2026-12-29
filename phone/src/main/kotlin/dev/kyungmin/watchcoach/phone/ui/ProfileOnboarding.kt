@@ -215,7 +215,7 @@ private fun BigWeight(value: String, measurements: ProfileMeasurements, change: 
                 modifier = Modifier.testTag("onboarding-weight").semantics { contentDescription = label },
                 decorationBox = { field ->
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        if (value.isEmpty()) Text("—", color = KColors.Faint, fontSize = fontSize)
+                        if (value.isEmpty()) Text("—", color = KColors.Muted, fontSize = fontSize)
                         field()
                     }
                 })
@@ -240,7 +240,7 @@ private fun NumberTile(label: String, value: String, modifier: Modifier, keyboar
                 Column(Modifier.clip(KShape.Panel).background(KColors.SurfaceRaised).padding(horizontal = inset, vertical = 10.dp)) {
                     FitText(label, KColors.Muted, 12.sp)
                     Box {
-                        if (value.isEmpty()) Text("—", color = KColors.Faint, fontSize = fontSize)
+                        if (value.isEmpty()) Text("—", color = KColors.Muted, fontSize = fontSize)
                         field()
                     }
                 }

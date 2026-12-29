@@ -230,7 +230,7 @@ fun ExerciseBrowser(
                     is LibRow.Header -> Row(Modifier.fillMaxWidth().padding(start = SideGutter + 4.dp, top = 12.dp, bottom = 4.dp)) {
                         Text(dev.kyungmin.watchcoach.phone.DisplayLabels.taxonomySection(previewContext, row.title), color = KColors.Muted, fontSize = 13.sp)
                         Spacer(Modifier.width(6.dp))
-                        Text("${row.count}", color = KColors.Faint, fontSize = 13.sp)
+                        Text("${row.count}", color = KColors.Muted, fontSize = 13.sp)
                     }
                     is LibRow.Family -> FamilyCard(
                         row, thumbnail, enabled, status, onLongClick,

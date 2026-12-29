@@ -40,13 +40,13 @@ import kotlin.math.abs
 class LiveLine(text: String, var tag: String?) {
     private var line by mutableStateOf(text)
     private var argb by mutableStateOf<Int?>(null)
-    /** Aqua for a live or connected line, grey otherwise; the light theme has its own shades of both. */
+    /** Aqua for a live or connected line, soft neutral otherwise, both readable on the charcoal stage. */
     val color: Color get() {
         val palette = KTheme.viewerPalette
         val accent = if (palette.stageAccent == Color.Unspecified) palette.accent else palette.stageAccent
-        val quiet = if (palette.stageSoft == Color.Unspecified) palette.liveQuiet else palette.stageSoft
+        val quiet = if (palette.stageSoft == Color.Unspecified) palette.soft else palette.stageSoft
         val set = argb ?: return accent
-        return if (palette.isDark) Color(set) else if (set == KPalette.Dark.accent.toArgb()) accent else quiet
+        return if (set == KPalette.Dark.accent.toArgb()) accent else quiet
     }
     /** Smaller text after the live count, e.g. "/10회". */
     var suffix by mutableStateOf("")

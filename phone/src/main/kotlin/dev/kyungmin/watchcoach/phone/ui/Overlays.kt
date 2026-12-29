@@ -674,7 +674,7 @@ internal fun DeleteRecordsDialog(
                 ) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(toggleLabel, color = KColors.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        Text(detail, color = if (deleteRaw) KColors.Red else KColors.Soft, fontSize = 12.5.sp)
+                        Text(detail, color = if (deleteRaw) (if (KTheme.palette.isDark) KColors.DangerFill else KColors.Red) else KColors.Soft, fontSize = 12.5.sp)
                     }
                     SquareSwitchVisual(deleteRaw)
                 }
@@ -696,7 +696,7 @@ internal fun DeleteRecordsDialog(
     }
     DialogButtons {
         TextAction(negative, KColors.Muted, dismiss)
-        TextAction(positive, KColors.Red) {
+        TextAction(positive, if (KTheme.palette.isDark) KColors.DangerFill else KColors.Red) {
             dismiss()
             onDelete(deleteRaw && rawSummary.removableCount > 0)
         }
@@ -726,7 +726,7 @@ fun StopWorkoutDialog(
         Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(KShape.Control).background(KColors.DangerFill)
             .pressable { dismiss(); onDiscard() }.padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(stringResource(R.string.workout_discard_exit), color = KColors.OnDanger, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+    ) { Text(stringResource(R.string.workout_discard_exit), color = KColors.OnDangerDark, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
     Spacer(Modifier.height(4.dp))
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextAction(stringResource(R.string.workout_continue), KColors.Muted, dismiss) }
 }
@@ -738,8 +738,8 @@ fun InputDialog(title: String, hint: String, dismiss: () -> Unit, initial: Strin
     LaunchedEffect(Unit) { focus.requestFocus() }
     Text(title, color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium)
     Spacer(Modifier.height(16.dp))
-    Box(Modifier.fillMaxWidth().clip(KShape.Control).background(KColors.Selected).padding(16.dp)) {
-        if (text.isEmpty()) Text(hint, color = KColors.Faint, fontSize = 16.sp)
+    Box(Modifier.fillMaxWidth().clip(KShape.Control).background(if (KTheme.palette.isDark) KColors.Surface else KColors.Selected).padding(16.dp)) {
+        if (text.isEmpty()) Text(hint, color = KColors.Muted, fontSize = 16.sp)
         BasicTextField(
             value = text,
             onValueChange = { text = it },

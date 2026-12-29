@@ -187,4 +187,23 @@ class RecordsAndResultMenuTest {
         compose.onNodeWithText("사진에 저장").assertExists()
         compose.onNodeWithText("사진 찍어 공유").assertExists()
     }
+
+    @Test
+    fun resultExportShowsFailureNoticeAndToastWhenLoadFailed() {
+        compose.setContent {
+            WorkoutResultScreen(
+                ResultUi("가슴·삼두", "81분 · 26세트", emptyList(), "", sessionId = "missing-session"),
+                back = {}, toRecords = {},
+            )
+        }
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(androidx.compose.ui.test.hasText("운동 기록 불러오기 실패")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("내보내기").performClick()
+        compose.waitForIdle()
+        // Both the underlying screen and the export sheet report the failure instead of a blank preview.
+        assertEquals(2, compose.onAllNodes(androidx.compose.ui.test.hasText("운동 기록 불러오기 실패")).fetchSemanticsNodes().size)
+        compose.onNodeWithText("텍스트 복사").performClick()
+        assertEquals("운동 기록 불러오기 실패", org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+    }
 }

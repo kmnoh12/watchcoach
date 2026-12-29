@@ -225,7 +225,11 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
         val capture = rememberGraphicsLayer()
         var exporting by remember { mutableStateOf(false) }
         fun export(share: Boolean) {
-            if (exporting || read == null) return
+            if (exporting) return
+            if (read == null) {
+                Toast.makeText(context, context.getString(if (readFailed) R.string.result_load_failed else R.string.result_loading), Toast.LENGTH_SHORT).show()
+                return
+            }
             exporting = true
             scope.launch {
                 try {
@@ -263,13 +267,21 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                         Text("WatchCoach", color = ResultBone, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-            }
+            } ?: Text(
+                if (readFailed) stringResource(R.string.result_load_failed) else stringResource(R.string.result_loading),
+                color = ResultMuted,
+                fontSize = 14.sp,
+                modifier = Modifier.padding(vertical = 24.dp),
+            )
             val sheetSecondarySurface = if (KTheme.palette.isDark) KColors.Selected else KColors.Bg
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 ResultButton(if (exporting) stringResource(R.string.result_export_processing) else stringResource(R.string.result_share), true, Modifier.weight(1f), 13) { export(true) }
                 ResultButton(stringResource(R.string.result_save_photo), false, Modifier.weight(1f), 13, sheetSecondarySurface) { export(false) }
                 ResultButton(stringResource(R.string.result_copy_text), false, Modifier.weight(1f), 13, sheetSecondarySurface) {
-                    read?.let { data ->
+                    val data = read
+                    if (data == null) {
+                        Toast.makeText(context, context.getString(if (readFailed) R.string.result_load_failed else R.string.result_loading), Toast.LENGTH_SHORT).show()
+                    } else {
                         val title = dev.kyungmin.watchcoach.phone.DisplayLabels.title(context, data.title)
                         (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(title,
                             if (data.cardioOnly.isNotEmpty()) "${data.date}\n$title\n" + data.exercises.joinToString("\n\n") { "${it.name}\n${it.cardio!!.summary(context)}" }

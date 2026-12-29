@@ -254,7 +254,7 @@ fun RecordsScreen(
                         .tapClickable(enabled = canDelete) { actions.deleteRecords(selected.toList(), false) }
                         .padding(horizontal = 11.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        val ink = if (!KTheme.palette.isDark && !canDelete) KColors.Bone else KColors.OnDangerDark.copy(alpha = if (canDelete) 1f else 0.5f)
+                        val ink = if (!canDelete) (if (KTheme.palette.isDark) KColors.Soft else KColors.Bone) else KColors.OnDangerDark
                         KIcon(KIcon.Trash, ink, size = 18.dp)
                         FitText(stringResource(R.string.action_delete), ink, 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
