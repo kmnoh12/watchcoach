@@ -327,7 +327,7 @@ private fun PullHint(modifier: Modifier, visible: Float, color: Color) {
 @Composable
 internal fun ResultButton(label: String, mint: Boolean, modifier: Modifier = Modifier, font: Int = 15, surface: Color = ResultRaised, action: () -> Unit) {
     Box(modifier.clip(RoundedCornerShape(ResultCameraRadius.dp)).background(if (mint) KColors.AccentFill else surface).tapClickable(action).padding(horizontal = 12.dp, vertical = 13.dp), contentAlignment = Alignment.Center) {
-        FitText(label, if (mint) KColors.OnAccent else ResultBone, font.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        FitText(label, if (mint) KColors.OnAccent else ResultBone, font.sp, fontWeight = FontWeight.SemiBold, maxLines = longTextLines(), style = wordStyle(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 

@@ -29,12 +29,12 @@ fun ManualCountSheet(title: String, targets: List<Int>, setNumbers: List<Int>,
     var values by rememberSaveable(targets, setNumbers) { mutableStateOf(List(targets.size) { "" }) }
     val counts = values.map { it.toIntOrNull()?.takeIf { count -> count in 0..9_999 } }
     Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 22.dp, vertical = 12.dp)) {
-        Text(title, color = KColors.White, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+        Text(title, color = KColors.White, fontSize = 22.sp, fontWeight = FontWeight.Medium, style = wordStyle())
         Text(if (sides.any { it != null }) stringResource(R.string.manual_count_hint_unilateral) else stringResource(R.string.manual_count_hint_zero), color = KColors.Muted,
-            fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp, bottom = 12.dp))
+            fontSize = 13.sp, style = wordStyle(), modifier = Modifier.padding(top = 8.dp, bottom = 12.dp))
         Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
             targets.forEachIndexed { index, target ->
-                Text(countLabel(R.plurals.manual_count_set_target, target, setNumbers[index], sides[index]?.let { " $it" }.orEmpty(), target), color = KColors.Soft, fontSize = 14.sp,
+                Text(countLabel(R.plurals.manual_count_set_target, target, setNumbers[index], sides[index]?.let { " $it" }.orEmpty(), target), color = KColors.Soft, fontSize = 14.sp, style = wordStyle(),
                     modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
                 BasicTextField(value = values[index], onValueChange = { value ->
                     if (value.length <= 4 && value.all { it in '0'..'9' }) values = values.toMutableList().apply { set(index, value) }

@@ -68,6 +68,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import dev.kyungmin.watchcoach.phone.DisplayLabels
 import dev.kyungmin.watchcoach.phone.LocaleFormat
 import dev.kyungmin.watchcoach.phone.RawCaptureDeletionSummary
 import androidx.compose.ui.text.TextStyle
@@ -188,9 +189,10 @@ private fun UndoBar(state: OverlayState) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(text.message, color = KColors.White, fontSize = 15.sp)
+                // The message gives way, so a long one never pushes the undo word off the bar.
+                Text(text.message, color = KColors.White, fontSize = 15.sp, style = wordStyle(), modifier = Modifier.weight(1f))
                 Text(
-                    text.actionLabel ?: stringResource(R.string.action_cancel_undo), color = KColors.Sage, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                    text.actionLabel ?: stringResource(R.string.action_cancel_undo), color = KColors.Sage, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false,
                     modifier = Modifier.tapClickable { state.clearUndo(text); text.onUndo() }.padding(start = 16.dp),
                 )
             }
@@ -309,7 +311,7 @@ fun SheetOptionRow(icon: KIcon, title: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(46.dp), contentAlignment = Alignment.CenterStart) { KIcon(icon, KColors.Soft, size = 22.dp) }
-        Text(title, color = KColors.White, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(vertical = 6.dp))
+        Text(title, color = KColors.White, fontSize = 14.sp, style = wordStyle(), modifier = Modifier.weight(1f).padding(vertical = 6.dp))
     }
 }
 
@@ -362,9 +364,9 @@ fun SetSheet(
     }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
         Column(Modifier.padding(start = 22.dp, end = 22.dp, bottom = 14.dp)) {
-            Text(title, color = KColors.White, fontSize = 28.sp, fontWeight = FontWeight.Medium)
+            Text(wordText(title), color = KColors.White, fontSize = 28.sp, fontWeight = FontWeight.Medium, style = wordStyle())
             Spacer(Modifier.height(2.dp))
-            Text(subtitle, color = KColors.Muted, fontSize = 13.sp)
+            Text(wordText(subtitle), color = KColors.Muted, fontSize = 13.sp, style = wordStyle())
         }
         if (restController != null) {
             SetRestDialSection(restController)
@@ -384,7 +386,7 @@ fun SetSheet(
                 if (group.note != null) {
                     Spacer(Modifier.height(6.dp))
                     Crossfade(group.note, animationSpec = Motion.ui(), label = "segNote") { note ->
-                        Text(note, color = KColors.Muted, fontSize = 12.sp)
+                        Text(note, color = KColors.Muted, fontSize = 12.sp, style = wordStyle())
                     }
                 }
             }
@@ -508,8 +510,8 @@ fun SheetOptions(title: String, items: List<SheetItem>, subtitle: String? = null
     val danger = items.filter { it.destructive }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
         Column(Modifier.padding(start = 22.dp, end = 22.dp, bottom = 12.dp)) {
-            Text(title, color = KColors.White, fontSize = 22.sp, fontWeight = FontWeight.Medium)
-            if (subtitle != null) Text(subtitle, color = KColors.Muted, fontSize = 13.sp)
+            Text(wordText(title), color = KColors.White, fontSize = 22.sp, fontWeight = FontWeight.Medium, style = wordStyle())
+            if (subtitle != null) Text(subtitle, color = KColors.Muted, fontSize = 13.sp, style = wordStyle())
         }
         if (featured.isNotEmpty()) {
             Row(Modifier.padding(horizontal = 22.dp).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -526,7 +528,7 @@ fun SheetOptions(title: String, items: List<SheetItem>, subtitle: String? = null
                     ) {
                         KIcon(item.icon, KColors.Accent, size = 24.dp)
                         Column {
-                            FitText(item.title, KColors.White, 15.sp, fontWeight = FontWeight.Medium, maxLines = 2)
+                            FitText(item.title, KColors.White, 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, style = wordStyle(), minScale = 0.7f)
                             // Always reserve the value line so titles sit at the same height across tiles.
                             FitText(item.value ?: " ", KColors.Muted, 12.sp)
                         }
@@ -537,7 +539,7 @@ fun SheetOptions(title: String, items: List<SheetItem>, subtitle: String? = null
         (plain + danger).forEach { item ->
             Box(Modifier.padding(horizontal = 22.dp).fillMaxWidth().height(0.5.dp).background(KColors.Hairline))
             Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).pressable(item.onClick).padding(horizontal = 22.dp, vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
-                Text(item.title, color = if (item.destructive) KColors.Red else KColors.Soft, fontSize = 15.sp)
+                Text(item.title, color = if (item.destructive) KColors.Red else KColors.Soft, fontSize = 15.sp, style = wordStyle())
             }
         }
     }
@@ -553,9 +555,11 @@ fun <T> KeyedChoiceSheet(
     selected: T? = null,
     onSelect: (T) -> Unit,
 ) {
-    val valueWidth = if (items.maxOfOrNull { it.label.length } ?: 0 > 3) 92.dp else 52.dp
+    // The label column follows an enlarged font; a list without descriptions gives the label the whole row.
+    val valueWidth = (if (items.maxOfOrNull { it.label.length } ?: 0 > 3) 92.dp else 52.dp) * LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val described = items.any { it.description.isNotBlank() }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-        Text(title, color = KColors.White, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 12.dp))
+        Text(wordText(title), color = KColors.White, fontSize = 22.sp, fontWeight = FontWeight.Medium, style = wordStyle(), modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 12.dp))
         items.forEach { item ->
             val chosen = item.key == selected
             val wash by animateColorAsState(if (chosen) KColors.Chosen else KColors.SurfaceRaised, Motion.ui(), label = "pickWash")
@@ -572,8 +576,8 @@ fun <T> KeyedChoiceSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 FitText(item.label, if (chosen) KColors.OnChosen else KColors.White, 16.sp,
-                    Modifier.width(valueWidth).padding(end = 6.dp), FontWeight.Medium, maxLines = 2)
-                if (item.description.isNotBlank()) Text(item.description, color = if (!chosen) KColors.Muted else if (KTheme.palette.isDark) KColors.Soft else KColors.OnAccent, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    (if (described) Modifier.width(valueWidth) else Modifier.weight(1f)).padding(end = 6.dp), FontWeight.Medium, maxLines = 2, style = wordStyle())
+                if (item.description.isNotBlank()) Text(item.description, color = if (!chosen) KColors.Muted else if (KTheme.palette.isDark) KColors.Soft else KColors.OnAccent, fontSize = 13.sp, style = wordStyle(), modifier = Modifier.weight(1f))
             }
         }
     }
@@ -615,9 +619,9 @@ fun ConfirmDialog(
     dismiss: () -> Unit,
     onPositive: () -> Unit,
 ) {
-    Text(title, color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+    Text(wordText(title), color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium, style = wordStyle())
     Spacer(Modifier.height(12.dp))
-    Text(message, color = KColors.Muted, fontSize = 15.sp)
+    Text(wordText(message), color = KColors.Muted, fontSize = 15.sp, style = wordStyle())
     DialogButtons {
         TextAction(negative, KColors.Muted, dismiss)
         TextAction(positive) {
@@ -640,9 +644,9 @@ internal fun DeleteRecordsDialog(
 ) {
     val locale = LocaleFormat.activeLocale(LocalContext.current)
     var deleteRaw by remember(rawSummary) { mutableStateOf(false) }
-    Text(title, color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+    Text(wordText(title), color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium, style = wordStyle())
     Spacer(Modifier.height(12.dp))
-    Text(message, color = KColors.Muted, fontSize = 15.sp, style = hyphenatedStyle())
+    Text(message, color = KColors.Muted, fontSize = 15.sp, style = if (DisplayLabels.isKorean(LocalContext.current)) wordStyle() else hyphenatedStyle())
     if (rawSummary.totalCount > 0) {
         Spacer(Modifier.height(14.dp))
         Column(
@@ -673,8 +677,8 @@ internal fun DeleteRecordsDialog(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(toggleLabel, color = KColors.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        Text(detail, color = if (deleteRaw) (if (KTheme.palette.isDark) KColors.DangerFill else KColors.Red) else KColors.Soft, fontSize = 12.5.sp)
+                        Text(toggleLabel, color = KColors.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, style = wordStyle())
+                        Text(detail, color = if (deleteRaw) (if (KTheme.palette.isDark) KColors.DangerFill else KColors.Red) else KColors.Soft, fontSize = 12.5.sp, style = wordStyle())
                     }
                     SquareSwitchVisual(deleteRaw)
                 }
@@ -683,12 +687,13 @@ internal fun DeleteRecordsDialog(
                 val protectedSize = LocaleFormat.formatStorageBytes(rawSummary.protectedBytes, locale)
                 Column(Modifier.fillMaxWidth().testTag("delete-raw-protected"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (rawSummary.removableCount == 0) {
-                        Text(stringResource(R.string.record_delete_raw_protected_title), color = KColors.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.record_delete_raw_protected_title), color = KColors.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, style = wordStyle())
                     }
                     Text(
                         stringResource(R.string.record_delete_raw_protected_note, rawSummary.protectedCount, protectedSize),
                         color = if (rawSummary.removableCount == 0) KColors.Soft else KColors.Accent,
                         fontSize = 12.5.sp,
+                        style = wordStyle(),
                     )
                 }
             }
@@ -712,9 +717,9 @@ fun StopWorkoutDialog(
     onSave: () -> Unit,
     onDiscard: () -> Unit,
 ) {
-    Text(title, color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+    Text(wordText(title), color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium, style = wordStyle())
     Spacer(Modifier.height(12.dp))
-    Text(message, color = KColors.Muted, fontSize = 15.sp)
+    Text(wordText(message), color = KColors.Muted, fontSize = 15.sp, style = wordStyle())
     Spacer(Modifier.height(20.dp))
     Box(
         Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(KShape.Control).background(KColors.AccentFill)
@@ -736,7 +741,7 @@ fun InputDialog(title: String, hint: String, dismiss: () -> Unit, initial: Strin
     var text by remember { mutableStateOf(initial) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    Text(title, color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+    Text(wordText(title), color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium, style = wordStyle())
     Spacer(Modifier.height(16.dp))
     Box(Modifier.fillMaxWidth().clip(KShape.Control).background(if (KTheme.palette.isDark) KColors.Surface else KColors.Selected).padding(16.dp)) {
         if (text.isEmpty()) Text(hint, color = KColors.Muted, fontSize = 16.sp)
@@ -760,12 +765,12 @@ fun InputDialog(title: String, hint: String, dismiss: () -> Unit, initial: Strin
 
 @Composable
 fun PickDialog(title: String, items: List<String>, dismiss: () -> Unit, onPick: (Int) -> Unit) {
-    Text(title, color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+    Text(wordText(title), color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium, style = wordStyle())
     Spacer(Modifier.height(8.dp))
     Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
         items.forEachIndexed { index, label ->
             Text(
-                label, color = KColors.White, fontSize = 15.sp,
+                wordText(label), color = KColors.White, fontSize = 15.sp, style = wordStyle(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp)

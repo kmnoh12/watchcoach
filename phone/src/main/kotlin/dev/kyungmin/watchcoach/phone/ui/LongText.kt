@@ -33,22 +33,34 @@ internal fun veryLargeText(): Boolean = LocalDensity.current.fontScale > 1.5f
 @Composable
 internal fun longTextLines(): Int = if (veryLargeText()) 3 else if (DisplayLabels.isKorean(LocalContext.current)) 1 else 2
 
+/** Text in a dialog or sheet: Korean wraps between words. The other languages hyphenate long words once the font is enlarged. */
+@Composable
+internal fun wordStyle(): TextStyle =
+    if (DisplayLabels.isKorean(LocalContext.current)) LocalTextStyle.current.copy(lineBreak = WholeWords)
+    else if (LocalDensity.current.fontScale > 1f) hyphenatedStyle() else LocalTextStyle.current
+
+/** A title that may carry a German exercise name: its parts can move to the next line whole. */
+@Composable
+internal fun wordText(text: String): String = softHyphenated(text, LocalContext.current.resources.configuration.locales[0].language)
+
 /**
  * A label in a fixed space. With an enlarged system font, one that would be cut off or broken inside a word steps down
  * until it fits, never below the size it has at the normal font. At the normal font it is a plain Text.
+ * [minScale] below 1 is for tiles too narrow for a long word even at the normal font.
  */
 @Composable
 internal fun FitText(
     text: String, color: Color, fontSize: TextUnit, modifier: Modifier = Modifier, fontWeight: FontWeight? = null,
     maxLines: Int = 1, textAlign: TextAlign? = null, lineHeight: TextUnit = TextUnit.Unspecified,
+    style: TextStyle = LocalTextStyle.current, minScale: Float = 1f,
 ) {
     val fontScale = LocalDensity.current.fontScale
     var shrink by remember(text, fontScale, maxLines) { mutableStateOf(1f) }
     Text(text, color = color, fontSize = fontSize * shrink, fontWeight = fontWeight, maxLines = maxLines, softWrap = maxLines > 1,
-        textAlign = textAlign, lineHeight = if (lineHeight.isSpecified) lineHeight * shrink else lineHeight, modifier = modifier,
+        textAlign = textAlign, style = style, lineHeight = if (lineHeight.isSpecified) lineHeight * shrink else lineHeight, modifier = modifier,
         onTextLayout = { layout ->
-            val floor = 1f / fontScale
-            if (fontScale > 1.15f && shrink > floor && (layout.hasVisualOverflow || layout.breaksInsideWord())) shrink = maxOf(floor, shrink - 0.05f)
+            val floor = minScale / fontScale
+            if ((fontScale > 1f || minScale < 1f) && shrink > floor && (layout.hasVisualOverflow || layout.breaksInsideWord())) shrink = maxOf(floor, shrink - 0.05f)
         })
 }
 
