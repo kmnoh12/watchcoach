@@ -194,13 +194,15 @@ class MachineBenchRealSetsTest {
         }
     }
 
-    @Test fun machineBenchHasItsOwnIdAndOtherPressesKeepTheSharedIds() {
+    @Test fun machineBenchHasItsOwnIdAndOtherPressesKeepTheirAssignedIds() {
         val machine = ExerciseTrackingProfiles.resolve("flat_machine_bench_press")
         assertEquals("machine-bench-press-v5", machine.id)
         assertEquals(machine, TrackingProfileSnapshot.decode(TrackingProfileSnapshot.encode(machine)))
-        for (id in listOf("flat_bench", "smith_flat_bench_press", "dumbbell_bench")) {
-            assertEquals(MotionFamily.TRANSLATION_PRESS_RETURN.sharedAlgorithmId, ExerciseTrackingProfiles.resolve(id).id, id)
+        for (id in listOf("flat_bench", "smith_flat_bench_press", "incline_bench")) {
+            assertEquals(ProfiledMotionRepDetector.SLOW_BENCH_RETURN, ExerciseTrackingProfiles.resolve(id).id, id)
         }
+        assertEquals(MotionFamily.TRANSLATION_PRESS_RETURN.sharedAlgorithmId,
+            ExerciseTrackingProfiles.resolve("dumbbell_bench").id)
         for (id in listOf("incline_machine_chest_press_plate", "incline_machine_chest_press_pin", "decline_machine_chest_press")) {
             assertEquals(MotionFamily.PRESS_RETURN.sharedAlgorithmId, ExerciseTrackingProfiles.resolve(id).id, id)
         }
