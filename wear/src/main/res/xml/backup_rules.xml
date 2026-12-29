@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 11, cloud and direct transfer alike. The watch keeps sensor captures loose in its files folder under changing names, so only what may leave is listed.
-     Left out besides them: the capture queue that points at those files, and the heart-rate state the phone sends or the next workout rebuilds. -->
+     Left out besides them: the queues and set counts still on their way to the phone, the workout plan it sent, and the heart-rate state the phone sends or the next workout rebuilds. -->
 <full-backup-content>
     <include domain="sharedpref" path="." />
     <include domain="file" path="pattern-runtime" />
@@ -9,4 +9,9 @@
     <exclude domain="sharedpref" path="cardio.xml" />
     <exclude domain="sharedpref" path="watch-session-tally.xml" />
     <exclude domain="sharedpref" path="workout-runtime.xml" />
+    <exclude domain="sharedpref" path="manual-set-outbox.xml" />
+    <exclude domain="sharedpref" path="manual-count-drafts.xml" />
+    <exclude domain="sharedpref" path="watch-record-state.xml" />
+    <exclude domain="sharedpref" path="away-workout.xml" />
+    <exclude domain="sharedpref" path="watch-workout-controls.xml" />
 </full-backup-content>
