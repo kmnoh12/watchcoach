@@ -671,18 +671,22 @@ private fun RoutineRow(row: RoutineRowUi2, onClick: () -> Unit, onMenu: () -> Un
                 Text(stringResource(R.string.routine_summary_line, summary, countText), color = KColors.Soft, fontSize = 12.sp, maxLines = longTextLines(), overflow = TextOverflow.Ellipsis)
                 // At the largest fonts the last-trained note moves under the name, which then gets the row's width.
                 if (veryLargeText()) Text(
-                    row.daysAgo?.let { "$it " + countLabel(R.plurals.home_days_ago_unit, it) } ?: stringResource(R.string.home_no_record),
+                    when (row.daysAgo) {
+                        null -> stringResource(R.string.home_no_record)
+                        0 -> stringResource(R.string.stats_today)
+                        else -> "${row.daysAgo} " + countLabel(R.plurals.home_days_ago_unit, row.daysAgo)
+                    },
                     color = KColors.Muted, fontSize = 12.sp,
                 )
             }
             Spacer(Modifier.width(10.dp))
-            if (veryLargeText()) Unit else if (row.daysAgo != null) {
-                Column(horizontalAlignment = Alignment.End) {
+            if (veryLargeText()) Unit else when (row.daysAgo) {
+                null -> Text(stringResource(R.string.home_no_record), color = KColors.Muted, fontSize = 12.sp)
+                0 -> Text(stringResource(R.string.stats_today), color = KColors.Soft, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                else -> Column(horizontalAlignment = Alignment.End) {
                     Text("${row.daysAgo}", color = KColors.White, fontSize = 24.sp, fontWeight = FontWeight.Medium, letterSpacing = (-1).sp)
                     Text(countLabel(R.plurals.home_days_ago_unit, row.daysAgo), color = KColors.Muted, fontSize = 10.sp)
                 }
-            } else {
-                Text(stringResource(R.string.home_no_record), color = KColors.Muted, fontSize = 12.sp)
             }
             onStart?.let { RoutineStartButton(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, row.routine.name), onStart = it) }
             Box(Modifier.size(48.dp).tapClickable(onClick = onMenu), contentAlignment = Alignment.Center) {

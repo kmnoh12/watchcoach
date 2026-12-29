@@ -656,7 +656,7 @@ class MainActivity : ComponentActivity() {
             weeksBack = weeks.weeksBack,
             earlierWeek = weeks::week,
             rows = rows,
-            longestRest = rows.filter { it.daysAgo != null }.maxByOrNull { it.daysAgo!! },
+            longestRest = rows.filter { (it.daysAgo ?: 0) > 0 }.maxByOrNull { it.daysAgo!! },
         )
         val actions = HomeActions(
             openRoutine = { routine ->

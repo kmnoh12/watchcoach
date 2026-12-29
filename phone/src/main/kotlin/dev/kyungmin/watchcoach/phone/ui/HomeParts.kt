@@ -97,7 +97,10 @@ internal fun HomeStartCard(row: RoutineRowUi2, onClick: () -> Unit, onStart: () 
         .kOutlinedCard(KShape.Control, KColors.OutlineQuiet).pressable(onClick).padding(12.dp)) {
         LeadRow({ modifier -> LeadButton(stringResource(R.string.home_start), stringResource(R.string.cd_start_routine, name), modifier, onStart) }) {
             Column {
-                Text(countLabel(R.plurals.home_rest_days, days), color = KColors.Muted, fontSize = 11.sp)
+                Text(
+                    if (days > 0) countLabel(R.plurals.home_rest_days, days) else stringResource(R.string.stats_today),
+                    color = KColors.Muted, fontSize = 11.sp,
+                )
                 Text(name, color = KColors.White, fontSize = 19.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(stringResource(R.string.routine_summary_line, summary, count), color = KColors.Soft, fontSize = 12.sp,
                     maxLines = longTextLines(), overflow = TextOverflow.Ellipsis)

@@ -78,4 +78,15 @@ class HomeRestHeroTest {
         compose.onNodeWithContentDescription("워치 연결 안 됨").assertIsDisplayed()
         assertEquals(1, free)
     }
+
+    @Test fun routineDoneTodayShowsTodayInsteadOfZeroDaysAgo() {
+        val todayRow = RoutineRowUi2(routine, 0)
+        compose.setContent {
+            HomeScreen(HomeUi(emptyList(), 1, listOf(todayRow), null), null,
+                HomeActions({}, {}, {}, {}, {}, {}, {}, {}, {}), watch = false)
+        }
+        compose.onNodeWithText("오늘").assertIsDisplayed()
+        compose.onNodeWithText("일 전").assertDoesNotExist()
+        compose.onNodeWithText("0일째 쉬는 루틴").assertDoesNotExist()
+    }
 }
