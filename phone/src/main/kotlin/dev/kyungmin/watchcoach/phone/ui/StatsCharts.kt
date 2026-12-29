@@ -238,12 +238,15 @@ internal fun StatsWeekChart(current: List<Double>, previous: List<Double>) {
     val unit = statsUnit()
     val context = androidx.compose.ui.platform.LocalContext.current
     val locale = dev.kyungmin.watchcoach.phone.LocaleFormat.activeLocale(context)
+    // Drawn in the unit the axis is read in, so its numbers stay round there too.
+    val shown = current.map(unit::fromKg)
+    val shownBefore = previous.map(unit::fromKg)
     val weekdays = remember(locale) { dev.kyungmin.watchcoach.phone.LocaleFormat.weekdayShorts(locale) }
     Canvas(Modifier.fillMaxWidth().aspectRatio(360f / 190).semantics {
-        contentDescription = context.getString(R.string.cd_stats_week, current.joinToString { statsNumber(kotlin.math.round(unit.fromKg(it)), locale) }, previous.joinToString { statsNumber(kotlin.math.round(unit.fromKg(it)), locale) }).inUnit(unit)
+        contentDescription = context.getString(R.string.cd_stats_week, shown.joinToString { statsNumber(kotlin.math.round(it), locale) }, shownBefore.joinToString { statsNumber(kotlin.math.round(it), locale) }).inUnit(unit)
     }) {
         scale(size.width / 360, size.height / 190, Offset.Zero) {
-            val max = niceMax(maxOf(current.last(), previous.last()) * 1.05)
+            val max = niceMax(maxOf(shown.last(), shownBefore.last()) * 1.05)
             fun x(i: Int) = 36f + 310f * i / 6
             fun y(v: Double) = (164 - 152 * v / max).toFloat()
             for (g in 0..3) {
@@ -254,8 +257,8 @@ internal fun StatsWeekChart(current: List<Double>, previous: List<Double>) {
             weekdays.forEachIndexed { i, day ->
                 label(day, x(i), 184f, if (i == current.lastIndex) KColors.White else KColors.Muted)
             }
-            val last = previous.mapIndexed { i, v -> Offset(x(i), y(v)) }
-            val now = current.mapIndexed { i, v -> Offset(x(i), y(v)) }
+            val last = shownBefore.mapIndexed { i, v -> Offset(x(i), y(v)) }
+            val now = shown.mapIndexed { i, v -> Offset(x(i), y(v)) }
             drawPath(smooth(last), KColors.Faint.copy(alpha = 0.65f), style = Stroke(2f, cap = StrokeCap.Round))
             val area = smooth(now).apply { lineTo(now.last().x, y(0.0)); lineTo(now.first().x, y(0.0)); close() }
             if (KTheme.palette.isDark) drawPath(area, Brush.verticalGradient(listOf(KColors.Accent.copy(alpha = 0.34f), Color.Transparent), 12f, 164f))
