@@ -291,7 +291,8 @@ private fun LibraryBody(
                 val bodyDisplay = if (body == LibraryState.MINE) stringResource(R.string.library_my_exercises)
                     else dev.kyungmin.watchcoach.phone.DisplayLabels.bodyPart(context, body)
                 Text(if (searching) stringResource(R.string.library_search_results) else bodyDisplay, color = KColors.White, fontSize = 26.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.alignByBaseline().semantics { heading() })
+                    style = hyphenatedStyle(),
+                    modifier = Modifier.weight(1f, fill = false).alignByBaseline().semantics { heading() })
                 Spacer(Modifier.width(8.dp))
                 Text("$count", color = KColors.Muted, fontSize = 15.sp, modifier = Modifier.alignByBaseline())
             }

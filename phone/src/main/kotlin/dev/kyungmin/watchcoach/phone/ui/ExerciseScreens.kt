@@ -71,7 +71,7 @@ fun ExerciseInfoScreen(
             Box(Modifier.size(54.dp, 58.dp).pressable(back), contentAlignment = Alignment.Center) {
                 KIcon(KIcon.Back, KColors.White, size = 28.dp)
             }
-            Text(info.name, color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Text(info.name, color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium, style = hyphenatedStyle(), modifier = Modifier.weight(1f))
             favorite?.let { (on, toggle) -> FavoriteHeart(on, toggle) }
         }
         if (variants.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
