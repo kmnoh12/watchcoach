@@ -325,7 +325,7 @@ class PhoneWorkoutService : Service() {
         .setContentText(getString(R.string.notif_workout_keeping_watch_connected))
         .setOngoing(true)
         .setCategory(NotificationCompat.CATEGORY_SERVICE)
-        .setContentIntent(openAppPendingIntent(this))
+        .setContentIntent(openWorkoutPendingIntent(this))
         .setOnlyAlertOnce(true)
         .apply { if (content != null) applyWorkoutContent(this@PhoneWorkoutService, content) }
         .build()

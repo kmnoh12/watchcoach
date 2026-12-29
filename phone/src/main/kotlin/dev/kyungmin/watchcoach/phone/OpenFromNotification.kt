@@ -10,19 +10,17 @@ import android.os.Build
 import androidx.activity.result.ActivityResultLauncher
 import androidx.core.content.ContextCompat
 
-/**
- * A notification tap opens the app the way the launcher icon does: the running task comes forward as it was,
- * and a fresh start happens only when the app is not running.
- */
-internal fun openAppIntent(context: Context): Intent =
-    Intent(context, MainActivity::class.java)
-        .setAction(Intent.ACTION_MAIN)
-        .addCategory(Intent.CATEGORY_LAUNCHER)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+internal const val EXTRA_OPEN_ACTIVE_WORKOUT = "dev.kyungmin.watchcoach.phone.OPEN_ACTIVE_WORKOUT"
 
-internal fun openAppPendingIntent(context: Context): PendingIntent =
+/** Reuse the workout activity if a settings screen is above it in the same task. */
+internal fun openWorkoutIntent(context: Context): Intent =
+    Intent(context, MainActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        .putExtra(EXTRA_OPEN_ACTIVE_WORKOUT, true)
+
+internal fun openWorkoutPendingIntent(context: Context): PendingIntent =
     PendingIntent.getActivity(
-        context, 0, openAppIntent(context),
+        context, 1, openWorkoutIntent(context),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 

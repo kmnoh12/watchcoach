@@ -397,6 +397,8 @@ class MainActivity : ComponentActivity() {
         restoreRoutineLibrary()
         lastWorkoutResult = restoreLastWorkoutResult()
         activeWorkout = restoreActiveWorkout()
+        val openWorkout = intent.getBooleanExtra(EXTRA_OPEN_ACTIVE_WORKOUT, false)
+        val restorationState = savedInstanceState.takeUnless { resetHome || openWorkout && activeWorkout != null }
         root = FrameLayout(this).apply { setBackgroundColor(bg) }
         AppTheme.addListener(themeListener)
         AppLanguage.addListener(languageListener)
@@ -465,7 +467,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         // onResume follows and closes a workout with no set left; with sets still open the reminder shows the workout.
-        if (intent.getBooleanExtra(WorkoutIdleReminder.EXTRA_OPEN_ACTIVE_WORKOUT, false)) {
+        if (intent.getBooleanExtra(EXTRA_OPEN_ACTIVE_WORKOUT, false)) {
             refreshActiveSession()
             if (activeWorkout != null) showActiveWorkout(forceRebuild = true)
             return

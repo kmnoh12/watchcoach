@@ -86,8 +86,8 @@ class ForgottenFinishTest {
     }
 
     @Test fun openingTheReminderTargetsTheWorkoutScreen() {
-        val intent = WorkoutIdleReminder.openWorkoutIntent(app)
+        val intent = openWorkoutIntent(app)
         assertEquals(MainActivity::class.java.name, intent.component?.className)
-        assertTrue(intent.getBooleanExtra(WorkoutIdleReminder.EXTRA_OPEN_ACTIVE_WORKOUT, false))
+        assertTrue(intent.getBooleanExtra(EXTRA_OPEN_ACTIVE_WORKOUT, false))
     }
 }

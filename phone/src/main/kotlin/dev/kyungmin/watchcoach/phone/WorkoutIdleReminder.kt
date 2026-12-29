@@ -1,9 +1,7 @@
 package dev.kyungmin.watchcoach.phone
 
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import dev.kyungmin.watchcoach.core.WorkoutSessionReducer
@@ -20,7 +18,6 @@ internal object WorkoutIdleReminder {
     private const val KEY_SESSION = "session"
     private const val KEY_LAST_ACTIVITY = "lastActivityMs"
     private const val KEY_NOTIFIED = "notified"
-    internal const val EXTRA_OPEN_ACTIVE_WORKOUT = "dev.kyungmin.watchcoach.phone.OPEN_ACTIVE_WORKOUT"
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -89,14 +86,6 @@ internal object WorkoutIdleReminder {
         return true
     }
 
-    fun openWorkoutIntent(context: Context): Intent = openAppIntent(context)
-        .putExtra(EXTRA_OPEN_ACTIVE_WORKOUT, true)
-
-    private fun workoutPendingIntent(context: Context): PendingIntent = PendingIntent.getActivity(
-        context, 1, openWorkoutIntent(context),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-    )
-
     private fun postNotification(context: Context) {
         val ctx = AppLanguage.wrap(context)
         val title = ctx.getString(R.string.notif_workout_idle_title)
@@ -110,7 +99,7 @@ internal object WorkoutIdleReminder {
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setContentIntent(workoutPendingIntent(context))
+            .setContentIntent(openWorkoutPendingIntent(context))
             .build()
         context.getSystemService(NotificationManager::class.java)?.notify(REMINDER_ID, notification)
     }

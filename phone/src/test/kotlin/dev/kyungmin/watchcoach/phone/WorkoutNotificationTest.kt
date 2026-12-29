@@ -192,10 +192,10 @@ class WorkoutNotificationControlsTest {
         val data = WorkoutControlState.from(rest, emptySet(), null).notification(app)!!
         val notification = NotificationCompat.Builder(app, "workout")
             .setSmallIcon(android.R.drawable.ic_media_play).setOngoing(true)
-            .setContentIntent(openAppPendingIntent(app)).applyWorkoutContent(app, data).build()
+            .setContentIntent(openWorkoutPendingIntent(app)).applyWorkoutContent(app, data).build()
         val tap = org.robolectric.Shadows.shadowOf(notification.contentIntent).savedIntent
-        assertEquals(android.content.Intent.ACTION_MAIN, tap.action)
-        assertTrue(tap.hasCategory(android.content.Intent.CATEGORY_LAUNCHER))
+        assertEquals(MainActivity::class.java.name, tap.component?.className)
+        assertTrue(tap.getBooleanExtra(EXTRA_OPEN_ACTIVE_WORKOUT, false))
         assertEquals(data.title, notification.extras.getCharSequence(Notification.EXTRA_TITLE))
         assertEquals(data.text, notification.extras.getCharSequence(Notification.EXTRA_TEXT))
         assertEquals(80_000L, notification.`when`)
