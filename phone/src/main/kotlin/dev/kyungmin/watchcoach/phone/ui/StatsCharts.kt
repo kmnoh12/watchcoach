@@ -183,13 +183,17 @@ internal fun StatsWeekSummary(current: List<Double>, previous: List<Double>) {
     val weekday = LocaleFormat.weekdayFull(day, locale)
     Text("${statsNumber(kotlin.math.round(unit.fromKg(current.last())), locale)} ${unit.label}", color = KColors.White, fontSize = 30.sp,
         fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
-    val comparison = when {
-        delta == 0.0 -> stringResource(R.string.stats_equal)
-        delta > 0 -> stringResource(R.string.stats_increase, statsNumber(delta, locale)).inUnit(unit)
-        else -> stringResource(R.string.stats_decrease, statsNumber(abs(delta), locale)).inUnit(unit)
+    if (current.last() > 0.0 || previous[day] > 0.0) {
+        val comparison = when {
+            delta == 0.0 -> stringResource(R.string.stats_equal)
+            delta > 0 -> stringResource(R.string.stats_increase, statsNumber(delta, locale)).inUnit(unit)
+            else -> stringResource(R.string.stats_decrease, statsNumber(abs(delta), locale)).inUnit(unit)
+        }
+        Text(stringResource(R.string.stats_week_compare, weekday, comparison), color = KColors.Accent, fontSize = 14.sp,
+            modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
+    } else {
+        Spacer(Modifier.height(10.dp))
     }
-    Text(stringResource(R.string.stats_week_compare, weekday, comparison), color = KColors.Accent, fontSize = 14.sp,
-        modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
 }
 
 private fun niceMax(value: Double): Double {

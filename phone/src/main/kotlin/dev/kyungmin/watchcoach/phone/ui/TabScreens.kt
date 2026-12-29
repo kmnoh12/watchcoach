@@ -671,9 +671,17 @@ private fun StatsPanel(title: String, heading: @Composable (String) -> Unit = { 
 
 @Composable
 fun StatsScreen(ui: StatsUi) {
+    val scroll = rememberScrollState()
+    if (ui.workouts.isEmpty() && ui.history.isEmpty()) {
+        TabPage(stringResource(R.string.stats_title), ui.monthLabel, scroll = scroll) {
+            Spacer(Modifier.height(12.dp))
+            HairlineRule()
+            Text(stringResource(R.string.records_empty), color = KColors.Muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 18.dp))
+        }
+        return
+    }
     val locale = LocaleFormat.activeLocale(LocalContext.current)
     val today = remember(ui) { java.time.Instant.ofEpochMilli(ui.nowMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay() }
-    val scroll = rememberScrollState()
     var radarDays by remember { mutableStateOf(7) }
     var cumulativeDays by remember { mutableStateOf(0) }
     val week = remember(ui, today) { dev.kyungmin.watchcoach.core.StatsAnalytics.weekVolumes(ui.workouts, today) }
@@ -727,13 +735,18 @@ fun StatsScreen(ui: StatsUi) {
                     HairlineRule()
                 },
                 {
+                    val byRoutine = remember(selected) { dev.kyungmin.watchcoach.core.WorkoutStats.byTitle(selected) }
                     StatsHeading(stringResource(R.string.stats_routine_sets), trailing = if (cumulativeDays == 0) stringResource(R.string.filter_all) else countLabel(R.plurals.stats_recent_days, cumulativeDays))
-                    remember(selected) { dev.kyungmin.watchcoach.core.WorkoutStats.byTitle(selected) }.forEach { (title, sets) ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(DisplayLabels.title(LocalContext.current, title), color = KColors.Soft, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                            Text(countLabel(R.plurals.stats_count_sets, if (sets.toLong() == 1L) 1 else 2, statsNumber(sets.toDouble(), locale)), color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    if (byRoutine.isEmpty()) {
+                        Text(stringResource(R.string.home_no_record), color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 14.dp))
+                    } else {
+                        byRoutine.forEach { (title, sets) ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(DisplayLabels.title(LocalContext.current, title), color = KColors.Soft, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                                Text(countLabel(R.plurals.stats_count_sets, if (sets.toLong() == 1L) 1 else 2, statsNumber(sets.toDouble(), locale)), color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            }
+                            HairlineRule()
                         }
-                        HairlineRule()
                     }
                 },
             ))
