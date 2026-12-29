@@ -68,6 +68,7 @@ internal object WearCommandContract {
         if (intent.hasExtra("lastSetReps")) boundFields = boundFields + intent.getIntExtra("lastSetReps", -1).toString()
         if (intent.hasExtra("repAdjustment")) boundFields = boundFields + intent.getIntExtra("repAdjustment", 0).toString()
         if (intent.getBooleanExtra("restSkipped", false)) boundFields = boundFields + "restSkipped"
+        intent.getStringArrayExtra("doneAttempts")?.let { boundFields = boundFields + ("done:" + it.sorted().joinToString(",")) }
         return SensorCaptureFormat.sha256(JSONArray(boundFields).toString().toByteArray(Charsets.UTF_8))
     }
 

@@ -90,6 +90,32 @@ internal class CardioStore(private val context: Context) {
 
     fun closed(id: String) = prefs.contains("closed:$id")
 
+    fun suspend(sessionId: String, setId: String, session: CardioSession) {
+        check(prefs.edit().putString("suspended:$sessionId:$setId:${session.id}", session.encode()).commit())
+    }
+
+    fun suspended(sessionId: String, setId: String, attemptId: String): CardioSession? =
+        prefs.getString("suspended:$sessionId:$setId:$attemptId", null)?.let(CardioSession::decode)
+
+    fun finishSuspensions(sessionId: String, doneAttempts: Set<String>, terminal: Boolean) {
+        if (!terminal && doneAttempts.isEmpty()) return
+        val prefix = "suspended:$sessionId:"
+        val finished = prefs.all.filterKeys { it.startsWith(prefix) && (terminal || it.substringAfterLast(':') in doneAttempts) }
+        if (finished.isEmpty()) return
+        val edit = prefs.edit()
+        for ((key, value) in finished) {
+            val (setId, attemptId) = key.removePrefix(prefix).split(':', limit = 2)
+            if (attemptId in doneAttempts) queue(sessionId, setId, CardioSession.decode(value as String))
+            edit.remove(key)
+        }
+        check(edit.commit())
+    }
+
+    fun queue(sessionId: String, setId: String, paused: CardioSession) {
+        val record = paused.record(0)
+        queue(CardioMeasurement(sessionId, setId, paused.id, record, measuredMs = paused.measuredMs.coerceIn(0, record.elapsedMs)))
+    }
+
     fun queue(measurement: CardioMeasurement) = synchronized(lock) {
         val id = measurement.attemptId
         if (!closed(id)) check(prefs.edit().putString("measurement:$id", measurement.encode())

@@ -171,6 +171,17 @@ class TwoDeviceSimulationTest {
         }
     }
 
+    @Test fun cardioReturnsAfterSwitchingExercises() {
+        val devices = TwoDevices(17, cardioMix = true)
+        try {
+            devices.runCardio(returnToCardio = true)
+        } catch (error: Throwable) {
+            throw AssertionError(devices.log.takeLast(25).joinToString("\n"), error)
+        } finally {
+            devices.close()
+        }
+    }
+
     private companion object { val SEEDS = (1..24) + listOf(98, 101, 205, 233, 2730, 2765) }
 }
 
@@ -546,9 +557,10 @@ private class TwoDevices(private val seed: Int, private val watchMix: Boolean = 
 
     // CardioStore uses the data layer directly. Drain its real durable queue into the
     // same link as the commands, with a second, late delivery of each measurement.
-    private fun deliverCardio(attempt: String): CardioRecord {
+    private fun deliverCardio(attempt: String, legacy: Boolean = false): CardioRecord {
         val queue = watchContext.getSharedPreferences("cardio", 0)
-        val raw = requireNotNull(queue.getString("measurement:$attempt", null))
+        val stored = requireNotNull(queue.getString("measurement:$attempt", null))
+        val raw = if (legacy) CardioMeasurement.decode(stored).encodeV1() else stored
         send(CardioMeasurement.PATH, raw)
         inFlight += Message(now + 500, order++, CardioMeasurement.PATH, raw, false)
         pass(600)
@@ -570,7 +582,7 @@ private class TwoDevices(private val seed: Int, private val watchMix: Boolean = 
         requireNotNull(watch).onSensorChanged(event)
     }
 
-    fun runCardio() {
+    fun runCardio(returnToCardio: Boolean = false) {
         NoWearable.offlineNodes = true
         val permissions = arrayOf(android.Manifest.permission.ACTIVITY_RECOGNITION, android.Manifest.permission.BODY_SENSORS)
         shadowOf(app).denyPermissions(*permissions)
@@ -593,7 +605,8 @@ private class TwoDevices(private val seed: Int, private val watchMix: Boolean = 
         val machines = listOf(CardioMachine.TREADMILL, CardioMachine.STAIRS, CardioMachine.STAIRWELL, CardioMachine.BIKE).shuffled(random)
         fun cardio(machine: CardioMachine) = ExerciseDefaults.newExercise(WorkoutData.catalog.single { it.id == machine.exerciseId })
         val strength = RoutineExercise(WorkoutData.catalog.single { it.id == "leg_press" }, mutableListOf(PlannedSet(20.0, 8)), 30)
-        val plan = WorkoutRoutine("sim", "혼합", "", "", machines.map(::cardio).toMutableList().apply { add(1, strength) })
+        val strengthIndex = if (returnToCardio) machines.size else 1
+        val plan = WorkoutRoutine("sim", "혼합", "", "", machines.map(::cardio).toMutableList().apply { add(strengthIndex, strength) })
         call("startWorkout", plan, 0, 0, null)
         actions.onSkipRest()
         pass(300)
@@ -602,6 +615,7 @@ private class TwoDevices(private val seed: Int, private val watchMix: Boolean = 
         for (index in plan.exercises.indices) {
             val machine = plan.exercises[index].exercise.cardioMachine
             if (machine == null) {
+                if (returnToCardio) actions.onPageSettled(index)
                 actions.onToggleSet(index, 0)
                 pass(200)
                 actions.onSkipRest()
@@ -645,7 +659,64 @@ private class TwoDevices(private val seed: Int, private val watchMix: Boolean = 
                 beats += bpm
                 verify()
             }
+            fun climbStairs() {
+                repeat(16) { second ->
+                    feed(pressure, 1000f - 0.036f * second)
+                    pass(1_000)
+                }
+                assertTrue(liveCardio().climbedM!! >= FLOOR_METERS)
+            }
             sample(120)
+            if (returnToCardio) {
+                if (machine == CardioMachine.STAIRWELL) climbStairs()
+                actions.onExerciseInfo(strengthIndex)
+                pass(1_000)
+                verify()
+                call("showActiveWorkout", null, false)
+                repeat(2) { trip ->
+                    val leftAt = System.currentTimeMillis()
+                    actions.onPageSettled(strengthIndex)
+                    pass(3_000)
+                    assertEquals("strength is actually running", "leg_press", field(requireNotNull(watch), "exerciseId"))
+                    feed(step, 1f)
+                    feed(pulse, 180f)
+                    if (trip == 0) {
+                        killPhone(); killWatch()
+                        openPhone(); startWatch(null)
+                        pass(300)
+                    } else linked = false
+                    val returnedAt = System.currentTimeMillis()
+                    actions.onPageSettled(index)
+                    pass(300)
+                    paused += returnedAt - leftAt
+                    assertEquals("same $machine attempt on return", earlier.id, saved()!!.plannedSets[index].attemptId)
+                    if (!linked) {
+                        assertEquals("leg_press", field(requireNotNull(watch), "exerciseId"))
+                        linked = true
+                        startWatchScreen()
+                        pass(400)
+                    }
+                    verify()
+                }
+                if (machine == CardioMachine.TREADMILL) {
+                    // Neither switch reaches the watch. Its mixed samples cannot be assigned to either exercise.
+                    val leftAt = System.currentTimeMillis()
+                    linked = false
+                    actions.onPageSettled(strengthIndex)
+                    pass(5_000)
+                    assertEquals(machine, liveCardio().settings.machine)
+                    repeat(3) { feed(step, 1f) }
+                    feed(pulse, 180f)
+                    val returnedAt = System.currentTimeMillis()
+                    actions.onPageSettled(index)
+                    pass(300)
+                    paused += returnedAt - leftAt
+                    linked = true
+                    startWatchScreen()
+                    pass(400)
+                    verify()
+                }
+            }
             val changes = listOf("setting", "pause", "link", "phone", "watch", "undo").shuffled(random)
             for (change in changes) {
                 note(change)
@@ -706,13 +777,7 @@ private class TwoDevices(private val seed: Int, private val watchMix: Boolean = 
                 }
                 verify()
             }
-            if (machine == CardioMachine.STAIRWELL) {
-                repeat(16) { second ->
-                    feed(pressure, 1000f - 0.036f * second)
-                    pass(1_000)
-                }
-                assertTrue(liveCardio().climbedM!! >= FLOOR_METERS)
-            }
+            if (!returnToCardio && machine == CardioMachine.STAIRWELL) climbStairs()
             sample(140)
             val end = System.currentTimeMillis()
             if (index == plan.exercises.lastIndex) finish() else actions.onToggleSet(index, 0)
@@ -753,11 +818,11 @@ private class TwoDevices(private val seed: Int, private val watchMix: Boolean = 
         val store = FinishedWorkoutStore(app)
         val evidence = store.allEvidence().single()
         assertEquals(session, evidence.snapshot.sessionId)
-        assertTrue(evidence.snapshot.plannedSets[1].completed)
+        assertTrue(evidence.snapshot.plannedSets[strengthIndex].completed)
         assertEquals(expected, CardioHistory(app).load().associateBy { it.id })
         assertTrue(evidence.finishedAtMs >= midnight && evidence.snapshot.startedAtMs < midnight)
-        assertTrue(store.editSets(session, mapOf((1 to 0) to RecordSetEdit(reps = 10))))
-        assertEquals(10, store.allEvidence().single().snapshot.plannedSets[1].performedReps)
+        assertTrue(store.editSets(session, mapOf((strengthIndex to 0) to RecordSetEdit(reps = 10))))
+        assertEquals(10, store.allEvidence().single().snapshot.plannedSets[strengthIndex].performedReps)
         assertEquals(expected, CardioHistory(app).load().associateBy { it.id })
         assertEquals(session, WorkoutLogStore(app).load().single().sessionId)
         val extra = expected.values.first().copy(id = java.util.UUID.randomUUID().toString(), startedMs = evidence.snapshot.startedAtMs)
@@ -767,6 +832,33 @@ private class TwoDevices(private val seed: Int, private val watchMix: Boolean = 
         assertFalse(CardioHistory(app).receive(extra))
         assertEquals(expected, CardioHistory(app).load().associateBy { it.id })
         assertEquals(session, WorkoutLogStore(app).load().single().sessionId)
+        if (returnToCardio) {
+            // A legacy-format result may arrive twice. Its elapsed time must not replace or add to the phone's clock.
+            expected.values.forEach { row ->
+                deliverCardio(row.id, legacy = true)
+                assertEquals(row.elapsedMs, CardioHistory(app).load().single { it.id == row.id }.elapsedMs)
+            }
+            val abandonPlan = plan.copy(exercises = mutableListOf(strength, cardio(CardioMachine.BIKE), strength))
+            call("startWorkout", abandonPlan, 0, 0, null)
+            actions.onSkipRest()
+            actions.onToggleSet(0, 0)
+            pass(300)
+            actions.onSkipRest()
+            pass(3_000)
+            val abandoned = requireNotNull(saved()).plannedSets[1]
+            actions.onPageSettled(2)
+            pass(300)
+            finish()
+            pass(300)
+            assertNull(saved())
+            val unfinished = store.allEvidence().single { it.snapshot.sessionId != session }.snapshot.plannedSets[1]
+            assertFalse(unfinished.completed)
+            assertNull(unfinished.cardioRecord)
+            assertTrue(CardioHistory(app).load().none { it.id == abandoned.attemptId })
+            val queue = watchContext.getSharedPreferences("cardio", 0)
+            assertFalse(queue.contains("measurement:${abandoned.attemptId}"))
+            assertFalse(queue.all.keys.any { it.startsWith("suspended:") })
+        }
     }
 
     /** Whether it was an action on the phone's workout. */

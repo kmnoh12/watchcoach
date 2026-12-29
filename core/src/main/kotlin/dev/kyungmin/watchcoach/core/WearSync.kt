@@ -268,7 +268,13 @@ object WearSync {
         val fields = parse(richCommand("COMPLETE", snapshot.sessionId, "", "", 0, 0, null, 0)).toMutableList()
         while (fields.size <= DONE_ATTEMPTS_INDEX) fields.add(when (fields.size) { 10, 12 -> "0"; else -> "" })
         if (mayGoOn) fields[MAY_GO_ON_INDEX] = "true"
-        fields[DONE_ATTEMPTS_INDEX] = "done:" + snapshot.plannedSets.filter { it.completed }.joinToString(",") { it.attemptId }
+        return withDoneAttempts(fields.joinToString("|"), snapshot.plannedSets)
+    }
+
+    private fun withDoneAttempts(payload: String, sets: List<PlannedSetSnapshot>): String {
+        val fields = parse(payload).toMutableList()
+        while (fields.size <= DONE_ATTEMPTS_INDEX) fields.add("")
+        fields[DONE_ATTEMPTS_INDEX] = "done:" + sets.filter { it.completed }.joinToString(",") { it.attemptId }
         return fields.joinToString("|")
     }
 
@@ -318,11 +324,14 @@ object WearSync {
     fun workoutCommand(snapshot: WorkoutSnapshot, type: String, restSeconds: Int?, nowMs: Long, manualAutoFinish: Boolean = true): String {
         val target = WorkoutSessionReducer.nextPendingSet(snapshot)
         if (target == null && type == "SET") return complete(snapshot, mayGoOn = true)
-        return withSetClock(withUnilateral(withRestVersion(richCommand(type, snapshot.sessionId, target?.exerciseId.orEmpty(),
+        val payload = withSetClock(withUnilateral(withRestVersion(richCommand(type, snapshot.sessionId, target?.exerciseId.orEmpty(),
             target?.exerciseName?.ifBlank { target.exerciseId } ?: "운동 완료", target?.setIndex ?: 0,
             target?.targetReps ?: 1, target?.weightKg, restSeconds ?: target?.let { Supersets.restSeconds(snapshot, it) } ?: 0,
             snapshot.restEndAtMs, target?.setId.orEmpty(), target?.attemptId.orEmpty()), snapshot.restRev, snapshot.watchRestSeq), target?.unilateral),
             snapshot, nowMs, manualAutoFinish)
+        // The same completed-attempt list used at workout end tells the watch whether a departing cardio is done.
+        val cardio = snapshot.plannedSets.filter { it.cardioSettings != null }
+        return if (cardio.isNotEmpty()) withDoneAttempts(payload, cardio) else payload
     }
 
     fun hello(device: String): String = listOf("1", device, System.currentTimeMillis()).joinToString("|")

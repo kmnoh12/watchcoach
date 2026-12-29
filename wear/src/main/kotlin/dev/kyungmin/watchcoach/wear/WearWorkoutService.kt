@@ -557,13 +557,27 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         val applied = runCatching {
         if (intent != null && type in MUTATING_COMMANDS) {
             val next = intent.getStringExtra("cardioSettings")?.let(dev.kyungmin.watchcoach.core.CardioSettings::decode)
-            val changing = intent.getStringExtra("session") != sessionId || !sameSet(intent)
-            if (type in setOf("COMPLETE", "END", "STOP", "REST") || type == "SYNC" && intent.getStringExtra("syncPhase") == "RESTING" ||
-                type in setOf("START", "SET", "SYNC") && changing) {
-                // STOP and END drop the workout; COMPLETE saves it and names the sets that were kept.
-                val kept = type != "STOP" && type != "END" &&
-                    (type != "COMPLETE" || intent.getStringArrayExtra("doneAttempts")?.contains(attemptId) != false)
-                cardio.finish(sessionId, setId, attemptId, kept)
+            val differentSession = intent.getStringExtra("session") != sessionId
+            val done = intent.getStringArrayExtra("doneAttempts")?.toSet()
+            val ending = type in setOf("COMPLETE", "END", "STOP")
+            val enteringRest = type == "REST" || type == "SYNC" && (intent.getStringExtra("syncPhase") == "RESTING" ||
+                intent.getLongExtra("pausedRestRemainingMs", 0L) > 0)
+            if (next != null && done != null && running && !differentSession && sameSet(intent) &&
+                type in setOf("SET", "SYNC") && !intent.getBooleanExtra("setClockPaused", false) &&
+                holdClockValue > 0 && intent.getLongExtra("restRev", 0L) - phoneRev >= 2 &&
+                intent.getLongExtra("holdClockValue", -1L) - holdClockValue >= 1_000L) {
+                val elapsed = (System.currentTimeMillis() - intent.getLongExtra("holdClockValue", -1L)).coerceAtLeast(0L)
+                cardio.resumeAfterMissedSwitch(next, sessionId, setId, attemptId, elapsed)
+            }
+            if (ending || enteringRest || type in setOf("START", "SET", "SYNC") && (differentSession || !sameSet(intent))) {
+                // Older phones do not send the completed-attempt list on a switch; keep their existing delivery behavior.
+                if (!ending && !differentSession && done != null && attemptId !in done) cardio.suspend(sessionId, setId, attemptId)
+                else cardio.finish(sessionId, setId, attemptId, type != "STOP" && type != "END" &&
+                    (differentSession || done == null || attemptId in done))
+            }
+            if (sessionId.isNotEmpty() && (done != null || ending || differentSession)) {
+                // Finish the live samples first, so a checkpoint from an earlier segment cannot replace them.
+                cardio.finishSuspensions(sessionId, if (differentSession) emptySet() else done.orEmpty(), ending || differentSession)
             }
             if (type in setOf("STOP", "END", "COMPLETE")) cardioSettings = null
             if (type in setOf("START", "SET", "SYNC", "REST")) {
@@ -2169,7 +2183,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private fun registerSensors() {
         cardioSettings?.let { settings ->
             registerHeartSensor()
-            cardio.start(settings, attemptId, setClock.holdElapsed().coerceAtLeast(0L))
+            cardio.start(settings, sessionId, setId, attemptId, setClock.holdElapsed().coerceAtLeast(0L))
             return
         }
         // Motion needs no permission: a refused heart rate must not stop the counting.

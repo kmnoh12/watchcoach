@@ -13,9 +13,11 @@ object SetClock {
     fun isManual(set: PlannedSetSnapshot) = isHold(set) || set.setType != "WARMUP" && set.unilateral == null &&
         ExerciseTrackingProfiles.resolve(set.exerciseId, set.exerciseName).mode == TrackingMode.MANUAL_REQUIRED
 
-    fun elapsed(snapshot: WorkoutSnapshot, set: PlannedSetSnapshot, nowMs: Long): Long =
-        ((if (snapshot.paused) snapshot.pausedSinceMs else nowMs) - set.workingStartedAtMs -
+    fun elapsed(snapshot: WorkoutSnapshot, set: PlannedSetSnapshot, nowMs: Long): Long {
+        if (!set.completed && set.cardioSettings != null) set.completedDurationMs?.let { return it }
+        return ((if (snapshot.paused) snapshot.pausedSinceMs else nowMs) - set.workingStartedAtMs -
             (snapshot.totalPausedMs - set.workingPausedAtStartMs).coerceAtLeast(0)).coerceAtLeast(0)
+    }
 
     fun defaultLimitMs(targetReps: Int): Long = ((targetReps.takeIf { it > 0 } ?: 10).toLong() * 3_000L + 5_000L)
         .coerceIn(20_000L, 90_000L)
@@ -27,6 +29,9 @@ object SetClock {
     fun prepare(snapshot: WorkoutSnapshot, old: WorkoutSnapshot?, nowMs: Long, enabled: Boolean,
         loadHistory: () -> ExerciseHistory): WorkoutSnapshot {
         val targetIndex = snapshot.plannedSets.indexOf(WorkoutSessionReducer.nextPendingSet(snapshot))
+        val leavingCardio = old?.takeIf { it.restEndAtMs <= 0 && it.pausedRestRemainingMs <= 0 &&
+            (it.phase == WorkoutPhase.WORKING || it.paused) }?.let(WorkoutSessionReducer::nextPendingSet)
+            ?.takeIf { it.cardioSettings != null && it.workingStartedAtMs > 0 }
         // UI plans omit clock metadata. Merge by attempt before deriving the preceding duration.
         val merged = snapshot.plannedSets.map { candidate ->
             val previous = old?.plannedSets?.singleOrNull { it.setId == candidate.setId && it.attemptId == candidate.attemptId &&
@@ -38,9 +43,20 @@ object SetClock {
         }
         val sets = merged.mapIndexed { index, candidate ->
             var set = candidate
+            // An open cardio uses the existing duration field only while its clock is stopped.
+            if ((index != targetIndex || snapshot.restEndAtMs > 0 || snapshot.pausedRestRemainingMs > 0) &&
+                !set.completed && set.cardioSettings != null && leavingCardio != null &&
+                set.setId == leavingCardio.setId && set.attemptId == leavingCardio.attemptId && set.exerciseId == leavingCardio.exerciseId) {
+                set = set.copy(completedDurationMs = elapsed(requireNotNull(old), leavingCardio, nowMs))
+            }
             if ((isManual(set) || set.unilateral != null) && index == targetIndex && snapshot.phase == WorkoutPhase.WORKING && !snapshot.paused) {
                 if (set.workingStartedAtMs == 0L) set = set.copy(workingStartedAtMs = nowMs,
                     workingPausedAtStartMs = snapshot.totalPausedMs, completedDurationMs = null, setTimerAdjustmentMs = 0)
+                if (set.cardioSettings != null) set.completedDurationMs?.let { carried ->
+                    // Keep the original start. The clock's pause offset now also excludes time spent on other exercises.
+                    set = set.copy(workingPausedAtStartMs = snapshot.totalPausedMs -
+                        (nowMs - set.workingStartedAtMs - carried).coerceAtLeast(0), completedDurationMs = null)
+                }
                 if (enabled && isManual(set) && !isHold(set) && set.setTimerLimitMs == null) {
                     val prior = merged.filter { it.exerciseIndex == set.exerciseIndex && it.exerciseId == set.exerciseId &&
                         it.setIndex < set.setIndex && it.completed && it.setType != "WARMUP" }.maxByOrNull { it.setIndex }

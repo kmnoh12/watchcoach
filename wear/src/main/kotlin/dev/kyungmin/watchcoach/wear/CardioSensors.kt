@@ -11,7 +11,6 @@ import dev.kyungmin.watchcoach.core.CardioIntervals
 import dev.kyungmin.watchcoach.core.CardioPace
 import dev.kyungmin.watchcoach.core.LiveCardioPace
 import dev.kyungmin.watchcoach.core.CardioMachine
-import dev.kyungmin.watchcoach.core.CardioMeasurement
 import dev.kyungmin.watchcoach.core.CardioSettings
 import dev.kyungmin.watchcoach.core.ClimbMeter
 import dev.kyungmin.watchcoach.core.LiveStairs
@@ -66,12 +65,13 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
         session = current.copy(elapsedMs = elapsedMs.coerceAtLeast(0L) - runningMs)
     }
 
-    fun start(settings: CardioSettings, attemptId: String, elapsedMs: Long) {
+    fun start(settings: CardioSettings, sessionId: String, setId: String, attemptId: String, elapsedMs: Long) {
         if (session?.runningSince != null && session?.id == attemptId) {
             syncElapsed(elapsedMs)
             return
         }
         if (runCatching { java.util.UUID.fromString(attemptId).toString() }.getOrNull() != attemptId) return
+        if (session?.id != attemptId) session = store.suspended(sessionId, setId, attemptId)
         val now = SystemClock.elapsedRealtime()
         val weight = WatchHomeStore(owner).overview()?.optDouble("weightKg")?.takeIf { it in 1.0..300.0 } ?: 70.0
         val prior = session?.takeIf { it.id == attemptId }
@@ -197,12 +197,29 @@ internal class CardioSensors(private val owner: WearWorkoutService, private val 
         val current = session ?: return
         pause()
         val paused = requireNotNull(session)
-        if (completed && current.id == attemptId && sessionId.isNotEmpty() && setId.isNotEmpty()) {
-            val record = paused.record(0)
-            store.queue(CardioMeasurement(sessionId, setId, attemptId, record, measuredMs = paused.measuredMs.coerceIn(0, record.elapsedMs)))
-        }
+        if (completed && current.id == attemptId && sessionId.isNotEmpty() && setId.isNotEmpty()) store.queue(sessionId, setId, paused)
         session = null
         pace = null
+    }
+
+    fun suspend(sessionId: String, setId: String, attemptId: String) {
+        if (session?.id != attemptId || sessionId.isEmpty() || setId.isEmpty()) return
+        pause()
+        store.suspend(sessionId, setId, requireNotNull(session))
+        session = null
+        pace = null
+    }
+
+    fun finishSuspensions(sessionId: String, doneAttempts: Set<String>, terminal: Boolean) =
+        store.finishSuspensions(sessionId, doneAttempts, terminal)
+
+    fun resumeAfterMissedSwitch(settings: CardioSettings, sessionId: String, setId: String, attemptId: String, elapsedMs: Long) {
+        // The latest command excludes a gap this watch did not see. Its aggregate cannot distinguish exercise from gap.
+        // Keep the last segment we actually saw end and let the phone fill in the unobserved active time.
+        pause()
+        session = null
+        pace = null
+        start(settings, sessionId, setId, attemptId, elapsedMs)
     }
 
     fun heart(timestampNs: Long, bpm: Int) {

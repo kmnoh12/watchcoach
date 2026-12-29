@@ -200,7 +200,7 @@ class CardioServiceTest {
         Shadows.shadowOf(manager).addSensor(detector)
         Shadows.shadowOf(app).grantPermissions(Manifest.permission.ACTIVITY_RECOGNITION)
         val sensors = CardioSensors(controller.get(), manager)
-        sensors.start(CardioSettings(CardioMachine.TREADMILL), attempt, 0)
+        sensors.start(CardioSettings(CardioMachine.TREADMILL), "run", "cardio", attempt, 0)
         org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
         val taken = SystemClock.elapsedRealtimeNanos()
         org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
@@ -322,7 +322,7 @@ class CardioServiceTest {
             .apply { isAccessible = true }.newInstance(1).apply {
                 sensor = counter; timestamp = SystemClock.elapsedRealtimeNanos(); values[0] = total.toFloat()
             })
-        sensors.start(stairs, attempt, 0L)
+        sensors.start(stairs, "run", "cardio", attempt, 0L)
         steps(100)
         org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMinutes(20))
         steps(1_300)

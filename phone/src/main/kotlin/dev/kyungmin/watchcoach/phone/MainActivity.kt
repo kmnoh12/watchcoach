@@ -2494,9 +2494,10 @@ class MainActivity : ComponentActivity() {
     private fun workoutExerciseKey(exercise: RoutineExercise): String =
         ActiveWorkoutSnapshotMapper.workoutExerciseKey(exercise)
 
-    /** The set being done is left for another one: coming back to it later is a new attempt with its own count and clock. */
+    /** Restart interrupted strength counts. Cardio keeps the same attempt across its timed segments. */
     private fun renewInterruptedAttempt(workout: ActiveWorkout) {
         val exercise = workout.routine.exercises.getOrNull(workout.exerciseIndex) ?: return
+        if (exercise.exercise.cardioMachine != null) return
         val set = exercise.sets.getOrNull(workout.setIndex)?.takeIf { !it.completed && it.unilateral?.holdsRest != true } ?: return
         workout.analyses.remove(SetIdentity.key(exercise.exercise.id, workout.setIndex, set.setId, set.attemptId))
         set.attemptId = java.util.UUID.randomUUID().toString()
