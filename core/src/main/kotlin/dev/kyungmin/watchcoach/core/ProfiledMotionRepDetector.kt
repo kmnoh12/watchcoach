@@ -253,7 +253,6 @@ class ProfiledMotionRepDetector(
             family == MotionFamily.PULL_RETURN && exerciseId in OPENING_TWITCH_PULLDOWNS -> "pull-return-family-v9"
             family == MotionFamily.PULL_RETURN && exerciseId in RETURN_POSE_PULLDOWNS -> "pull-return-family-v7"
             family == MotionFamily.TRANSLATION_PRESS_RETURN && exerciseId in SLOW_BENCHES -> SLOW_BENCH_RETURN
-            family == MotionFamily.TRANSLATION_PRESS_RETURN && exerciseId == "incline_bench" -> "translation-press-return-family-v9"
             family == MotionFamily.VERTICAL_PRESS_RETURN && exerciseId == "machine_shoulder_press_plate" ->
                 "vertical-press-return-family-v4"
             family == MotionFamily.VERTICAL_PRESS_RETURN && exerciseId in SHOULDER_PRESSES -> "vertical-press-return-family-v5"
@@ -273,7 +272,7 @@ class ProfiledMotionRepDetector(
 
         /** Translation press v11 ([AdaptivePressDetector]): the benches replayed with rests at eight phases of a rep. */
         private val RESTED_BENCHES = setOf("flat_bench", "smith_flat_bench_press", "smith_incline_bench_press")
-        private val SLOW_BENCHES = RESTED_BENCHES + "decline_barbell_bench_press"
+        private val SLOW_BENCHES = RESTED_BENCHES + setOf("decline_barbell_bench_press", "incline_bench")
 
         /** Press v10 ([AdaptivePressDetector]): the seated chest presses with recorded sets open with a push toward the hand. */
         private val FOREARM_CHEST_PRESSES = setOf("chest_press", "machine_chest_press_plate")
@@ -392,6 +391,8 @@ class ProfiledMotionRepDetector(
     private val cycleVersion = if (profile.family == MotionFamily.CYCLE_AXIS_RETURN && profile.family.supportsAlgorithm(algorithmId))
         algorithmId.substringAfterLast('v').toInt() else 0
     private val slowBenchReturn = algorithmId == SLOW_BENCH_RETURN && profile.exerciseId in SLOW_BENCHES
+    private val verifyInclineDescent = algorithmId == "translation-press-return-family-v9" ||
+        slowBenchReturn && profile.exerciseId == "incline_bench"
     private val restedBench = algorithmId == "translation-press-return-family-v11" ||
         slowBenchReturn && profile.exerciseId in RESTED_BENCHES
     private val legacyLobes = algorithmId == profile.family.legacyAlgorithmId
@@ -422,8 +423,8 @@ class ProfiledMotionRepDetector(
             restedBench && profile.exerciseId == "flat_bench",
         bridgeRests = restedBench,
         recoverSlowReturn = slowBenchReturn,
-        allowSoftLowering = barbellTopStartBench && algorithmId in setOf("translation-press-return-family-v8", "translation-press-return-family-v9"),
-        verifyFirstDescent = barbellTopStartBench && algorithmId == "translation-press-return-family-v9",
+        allowSoftLowering = barbellTopStartBench && (algorithmId == "translation-press-return-family-v8" || verifyInclineDescent),
+        verifyFirstDescent = barbellTopStartBench && verifyInclineDescent,
         openingDirection = if (barbellTopStartBench) AdaptivePressDetector.OpeningDirection.DOWN
             else AdaptivePressDetector.OpeningDirection.ANY,
         openingPushX = if (algorithmId == "press-return-family-v10") handwardX else 0,
