@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """구글 플레이 시안 C: 바닥과 기기는 앱 색 하나, 읽을 것(제목과 앱 화면)만 검게.
 
-  python3 promo/store/C/make.py                       # 네 장 전부 최종 품질
-  python3 promo/store/C/make.py --only 01 --draft     # 작은 크기로 구도만
+  python3 promo/store/C/make.py                       # 한국어·영어 전부 최종 품질
+  python3 promo/store/C/make.py --only 01_ko --draft  # 작은 크기로 구도만
   python3 promo/store/C/make.py --no-render           # 지난 렌더에 글자만 다시
 
 입력: raw/의 실제 앱 캡처, promo/models/galaxy_watch8.blend, galaxy_s25_ultra.blend. tmp/는 다시 만들어지는 중간 렌더.
@@ -25,10 +25,26 @@ SUB = 48
 AQUA, YELLOW, INK = "63d6de", "ffd75f", (8, 12, 14)
 MARGIN, TITLE, LEAD = 84, 160, 1.12          # 모든 폰 장이 같은 여백·글자 크기·줄 간격
 
-COUNT, REST = RAW / "wear/wear_ko_01_counting_hi.png", RAW / "wear/wear_ko_02_rest_hi.png"
-TABLE = (63, 1284, 1377, 2200)          # 세트 표 전체
-SETS = RAW / "phone/store_ko_06_watch_phone.png"
-
+WEAR, PHONE = RAW / "wear", RAW / "phone"
+# 언어마다 다른 것: 화면 캡처(pair는 워치 1장 화면과 운동·횟수가 같은 폰 화면), 세트 표의 자리, 통계 그래프의 자리, 문구
+LANG = {
+    "ko": dict(
+        count=WEAR / "wear_ko_01_counting_hi.png", rest=WEAR / "wear_ko_02_rest_hi.png", cardio=WEAR / "wear_ko_03_cardio_hi.png",
+        sets=PHONE / "store_ko_06_watch_phone.png", pair=PHONE / "store_ko_06_watch_phone.png", form=PHONE / "store_ko_02_workout_3d.png", stats=PHONE / "store_ko_05_stats.png",
+        table=(63, 1284, 1377, 2200), table_w=884, chart=1030,
+        text={"01": ("자동 횟수 측정", "손목 움직임 인식 · 실시간 심박"), "02": ("세트 기록", "무게 · 횟수 · 지난 기록 · 볼륨"),
+              "03": ("3D 자세 안내", "동작 순서 · 자극 부위 · 운동 기구"), "04": ("휴식 타이머", "남은 시간 · 다음 세트 · 10초 조절"),
+              "05": ("유산소", "시간 · 속도 · 경사 · 칼로리 · 심박"), "06": ("통계", "주간 볼륨 · 지난주 비교 · 근육 피로도")},
+        feature=(("워치코치", 56, 166, 96), ("워치가 세고\n폰에 기록", 59, 290, 40, 700, -.02))),
+    "en": dict(
+        count=WEAR / "wear_en_01_counting_hi.png", rest=WEAR / "wear_en_02_rest_hi.png", cardio=WEAR / "wear_en_03_cardio_hi.png",
+        sets=PHONE / "store_en_06_watch_phone.png", pair=PHONE / "store_en_02_workout_3d.png", form=PHONE / "store_en_02_workout_3d.png", stats=PHONE / "store_en_05_stats.png",
+        table=(63, 1307, 1377, 2223), table_w=846, chart=1090,
+        text={"01": ("Rep Counter", "Automatic · Wrist motion · Heart rate"), "02": ("Set Log", "Weight · Reps · Last time · Volume"),
+              "03": ("3D Form", "Motion · Target muscles · Equipment"), "04": ("Rest Timer", "Time left · Next set · ±10 seconds"),
+              "05": ("Cardio", "Time · Speed · Incline · Heart rate"), "06": ("Stats", "Weekly volume · Muscle fatigue")},
+        feature=(("WatchCoach", 56, 190, 61), ("Watch counts\nPhone logs", 58, 280, 40, 700, -.02))),
+}
 
 def piece(name, source, box, pad=(0, 0)):
     """앱 캡처에서 그대로 잘라 낸 조각. pad는 위아래에 같은 바탕색으로 두는 여백. 크기 비율(높이/폭)도 돌려준다."""
@@ -96,26 +112,84 @@ def on_phone(top, width, y):
     return top + (81.4 - (.5 - y / 3120) * 158.2) * width / 77.6
 
 
-def shots():
-    table = piece("table", SETS, TABLE)
-    page = [1080, 1920]
+def chart_lines(source, top):
+    """통계 화면의 이번 주 선과 지난주 선을 캡처에서 그대로 읽는다. 각각 [(x, y)] 캡처 px, 이번 주의 마지막은 오늘 점."""
+    img, now, last = Image.open(source).convert("RGB"), [], []
+    for x in [*range(268, 748, 6), 751, *range(754, 1258, 6)]:
+        column = [img.getpixel((x, y)) for y in range(top, top + 420)]
+        aqua = [i for i, c in enumerate(column) if c[1] > 180 and c[0] < 140]
+        gray = [i for i, c in enumerate(column) if 55 < c[0] < 72 and c[1] < 100]
+        gray = [i for i in gray if gray[-1] - i < 11]          # 이번 주 선의 번진 가장자리는 뺀다
+        if aqua and x < 754:
+            now.append((x, top + sum(aqua) / len(aqua)))
+        if len(gray) > 3:
+            last.append((x, top + sum(gray) / len(gray)))
+    return now, last
+
+
+def form(lang, code, text):
+    """폰의 3D 카드 아래로 한 동작이 시작, 중간, 끝 세 장으로 펼쳐진다."""
+    page, w, gap = Page([1080, 1920], AQUA, title=text[0], sub=text[1]), 300, 6
+    screen = Image.open(lang["form"]).convert("RGB")
+    x0, y0, x1, y1 = lang["table"]                               # 카드 뒤에 가려지는 세트 표. 카드 틈으로 글자 조각이 보이지 않게 비운다
+    screen.paste(screen.getpixel((720, y0 + 12)), (x0 + 30, y0 + 12, x1 - 30, y1 - 30))
+    screen.save(TMP / f"form_{code}.png")
+    page.phone(540, 440, 690, TMP / f"form_{code}.png")
+    for i, step in enumerate(("start", "middle", "end")):
+        cut = piece(f"form_{step}", RAW / f"3d/lat_pull_down_{step}.png", (0, 0, 920, 1600))
+        page.slab(MARGIN + w / 2 + i * (w + gap), on_phone(440, 690, y0) + 264, w, cut, 18, 32)
+    return page.done()
+
+
+def cardio(lang, text):
+    """워치를 운동장 한가운데 두고 트랙이 감싼다."""
+    page = Page([1080, 1920], AQUA, title=text[0], sub=text[1], deep="35b4be")
+    cy, lane, r, straight = 1146, 40, 456, 500
+    page.flat("band", 540, cy, 0, lambda k: dict(r=r / k, width=3 * lane / k, straight=straight / k, depth=2.5, tone="deep"))
+    for i in range(4):
+        page.flat("band", 540, cy, 0, lambda k: dict(r=(r - i * lane + 3) / k, width=7 / k, straight=straight / k, depth=2.9, edge=.1))
+    page.flat("tube", MARGIN + 1.5 * lane, cy, 2.9, lambda k: dict(pts=[[-1.5 * lane / k, 0], [1.5 * lane / k, 0]], radius=5 / k, tone="ink"))   # 출발선
+    return page.watch(540, cy, 610, lang["cardio"], .6).done()
+
+
+def stats(lang, text):
+    """그래프의 두 선이 폰 화면에서 굵은 줄로 솟아오른다. 이번 주는 앱 색, 지난주는 회색."""
+    page, top, w = Page([1080, 1920], AQUA, title=text[0], sub=text[1]), 440, 912
+    page.phone(540, top, w, lang["stats"])
+    s = w / 77.6 / page.ppm
+    glass = 8.5 * s                                              # 폰 화면의 높이
+    grow = (DIST - 4.3 * s) / (DIST - glass)
+    now, last = chart_lines(lang["stats"], lang["chart"])
+    for line, radius, lift, tone in ((last, 8, 0, "gray"), (now, 15, 1.5, "paint")):
+        z = glass + lift + radius / page.ppm
+        k = page.ppm * DIST / (DIST - z)
+        pts = [((x - 720) * 158.2 / 3120 * w / 77.6 * grow / k, (960 - on_phone(top, w, y)) * grow / k) for x, y in line]
+        page.items.append(dict(kind="tube", at=[0, 0, z], pts=pts, radius=radius / k, tone=tone))
+        if tone == "paint":
+            page.items.append(dict(kind="ball", at=[*pts[-1], z], radius=2.1 * radius / k))
+    return page.done()
+
+
+def shots(code):
+    lang = LANG[code]
+    table, middle = piece(f"table_{code}", lang["sets"], lang["table"]), (lang["table"][1] + lang["table"][3]) / 2 + 48
+    page, t = [1080, 1920], lang["text"]
     p2, w2 = 440, 690
-    return {
-        "phone_01_ko": Page(page, AQUA, title="자동 횟수 측정", sub="손목 움직임 인식 · 실시간 심박")
-            .reps(1694, 54, 180, 7, 10).watch(540, 960, 750, COUNT, .6).done(),
-        "phone_02_ko": Page(page, AQUA, title="세트 기록", sub="무게 · 횟수 · 지난 기록 · 볼륨")
-            .phone(540, p2, w2, SETS)
-            .slab(540, on_phone(p2, w2, 1790), 884, table, 18, 40).done(),
-        "phone_04_ko": Page(page, YELLOW, title="휴식 타이머", sub="남은 시간 · 다음 세트 · 10초 조절", ambient=.8, key=11, exposure=-.87, deep="f0a928")
-            .dial(540, 1150, 600, 70 / 90).watch(540, 1150, 740, REST, .6).done(),
-        "feature_ko": Page([1024, 500], AQUA, ppm=5, draw=feature_text)
-            .phone(858, 44, 280, SETS).watch(572, 250, 250, COUNT, .6).done(),
+    made = {
+        "phone_01": Page(page, AQUA, title=t["01"][0], sub=t["01"][1])
+            .reps(1694, 54, 180, 7, 10).watch(540, 960, 750, lang["count"], .6).done(),
+        "phone_02": Page(page, AQUA, title=t["02"][0], sub=t["02"][1])
+            .phone(540, p2, w2, lang["sets"])
+            .slab(540, on_phone(p2, w2, middle), lang["table_w"], table, 18, 40).done(),
+        "phone_03": form(lang, code, t["03"]),
+        "phone_04": Page(page, YELLOW, title=t["04"][0], sub=t["04"][1], ambient=.8, key=11, exposure=-.87, deep="f0a928")
+            .dial(540, 1150, 600, 70 / 90).watch(540, 1150, 740, lang["rest"], .6).done(),
+        "phone_05": cardio(lang, t["05"]),
+        "phone_06": stats(lang, t["06"]),
+        "feature": Page([1024, 500], AQUA, ppm=5, draw=lang["feature"])
+            .phone(858, 44, 280, lang["pair"]).watch(572, 250, 250, lang["count"], .6).done(),
     }
-
-
-def feature_text(img):
-    title(img, "워치코치", 56, 166, 96)
-    title(img, "워치가 세고\n폰에 기록", 59, 290, 40, 700, -.02)
+    return {f"{n}_{code}": s for n, s in made.items()}
 
 
 def tracked(draw, xy, text, font, fill, tracking):
@@ -146,28 +220,33 @@ def compose(name, shot):
     if img.size != tuple(shot["size"]):
         img = img.resize(shot["size"], Image.LANCZOS)
     if "title" in shot:
-        title(img, shot["title"], MARGIN, 104, TITLE)
+        size, room = TITLE, img.width - 2 * MARGIN
+        while black(size).getlength(shot["title"]) - .045 * size * len(shot["title"]) > room:
+            size -= 1
+        title(img, shot["title"], MARGIN, 104, size)
         title(img, shot["sub"], MARGIN + 4, 296, SUB, 700, -.02)
     if "draw" in shot:
-        shot["draw"](img)
+        for line in shot["draw"]:
+            title(img, *line)
     OUT.mkdir(parents=True, exist_ok=True)
     img.save(OUT / f"{name}.png", optimize=True)
 
 
-def sheet(names):
-    gap, h = 40, 1120
+def sheet(code, names):
+    """폰 장은 한 줄에 셋, 맨 아래에 대표 그림."""
+    gap, w, h = 40, 630, 1120
     ims = [Image.open(OUT / f"{n}.png") for n in names]
-    phones = [i.resize((630, h), Image.LANCZOS) for i in ims if i.height == 1920]
-    width = gap + len(phones) * (630 + gap)
+    phones = [i.resize((w, h), Image.LANCZOS) for i in ims if i.height == 1920]
+    width, rows = gap + 3 * (w + gap), -(-len(phones) // 3)
     fw = width - 2 * gap
     fh = round(fw * 500 / 1024)
-    out = Image.new("RGB", (width, h + fh + 3 * gap), (250, 250, 250))
+    out = Image.new("RGB", (width, gap + rows * (h + gap) + fh + gap), (250, 250, 250))
     for i, p in enumerate(phones):
-        out.paste(p, (gap + i * (630 + gap), gap))
+        out.paste(p, (gap + i % 3 * (w + gap), gap + i // 3 * (h + gap)))
     for i in ims:
         if i.height == 500:
-            out.paste(i.resize((fw, fh), Image.LANCZOS), (gap, h + 2 * gap))
-    out.save(OUT / "sheet_C.png", optimize=True)
+            out.paste(i.resize((fw, fh), Image.LANCZOS), (gap, gap + rows * (h + gap)))
+    out.save(OUT / f"sheet_C_{code}.png", optimize=True)
 
 
 def main():
@@ -177,7 +256,7 @@ def main():
     ap.add_argument("--no-render", action="store_true")
     ap.add_argument("--scale", type=float, default=1.5)
     a = ap.parse_args()
-    every = shots()
+    every = {n: s for code in LANG for n, s in shots(code).items()}
     todo = {n: s for n, s in every.items() if not a.only or any(o in n for o in a.only)}
     if not a.no_render:
         TMP.mkdir(parents=True, exist_ok=True)
@@ -191,8 +270,10 @@ def main():
     for n, s in todo.items():
         compose(n, s)
         print(OUT / f"{n}.png")
-    if all((OUT / f"{n}.png").is_file() for n in every):
-        sheet(every)
+    for code in LANG:
+        names = [n for n in every if n.endswith(code)]
+        if all((OUT / f"{n}.png").is_file() for n in names):
+            sheet(code, names)
 
 
 if __name__ == "__main__":

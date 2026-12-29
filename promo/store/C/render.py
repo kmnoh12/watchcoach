@@ -74,6 +74,7 @@ class Stage:
         self.black = principled("black", (.004, .005, .006, 1), .3, spec=.08)
         self.ink = principled("ink", linear("080c0e"), .42, spec=.4)
         self.deep = principled("deep", linear(job.get("deep", job["color"])), .8, spec=.1)
+        self.gray = principled("gray", linear("70787c"), .5, spec=.3)
         s.render.engine = "CYCLES"
         prefs = bpy.context.preferences.addons["cycles"].preferences
         prefs.compute_device_type = "METAL"
@@ -217,8 +218,8 @@ class Stage:
         o.matrix_world = self.place(item)
 
     def tone(self, item):
-        """ink는 제목과 같은 검정, deep은 바닥색의 짙은 단계, 나머지는 바닥과 같은 색."""
-        return {"ink": self.ink, "deep": self.deep}.get(item.get("tone"), self.paint)
+        """ink는 제목과 같은 검정, deep은 바닥색의 짙은 단계, gray는 앱의 지난 기록 회색, 나머지는 바닥과 같은 색."""
+        return {"ink": self.ink, "deep": self.deep, "gray": self.gray}.get(item.get("tone"), self.paint)
 
     def tube(self, item):
         """바닥에 놓인 둥근 줄. pts는 at을 기준으로 한 [x, y]."""
@@ -236,6 +237,28 @@ class Stage:
             ball = bpy.context.object
             ball.data.materials.append(self.tone(item))
             bpy.ops.object.shade_smooth()
+
+    def ball(self, item):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=item["radius"] * MM, location=Vector(item["at"]) * MM)
+        bpy.context.object.data.materials.append(self.tone(item))
+        bpy.ops.object.shade_smooth()
+
+    def band(self, item):
+        """운동장 트랙처럼 가운데가 빈 띠. 가운데 직선 길이 straight, 바깥 반지름 r, 띠 폭 width."""
+        def ring(r):
+            half = item["straight"] / 2
+            return [(r * math.cos(a), r * math.sin(a) + (half if i <= 96 else -half))
+                    for i, a in ((i, math.pi * (i if i <= 96 else i - 1) / 96) for i in range(194))]
+        outer, inner, d = ring(item["r"]), ring(item["r"] - item["width"]), item["depth"]
+        n = len(outer)
+        verts = [(x * MM, y * MM, z * MM) for pts, z in ((outer, 0), (outer, d), (inner, d), (inner, 0)) for x, y in pts]
+        faces = [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for k in range(3) for i in range(n)]
+        me = bpy.data.meshes.new("band")
+        me.from_pydata(verts, [], faces)
+        o = self.link(bpy.data.objects.new("band", me), self.tone(item))
+        o.location = Vector(item["at"]) * MM
+        b = o.modifiers.new("edge", "BEVEL")
+        b.width, b.segments, b.limit_method, b.angle_limit = item.get("edge", .8) * MM, 4, "ANGLE", math.radians(40)
 
     def pie(self, item):
         """두께가 있는 부채꼴 판. from/to는 12시에서 시계 방향으로 잰 각도."""
