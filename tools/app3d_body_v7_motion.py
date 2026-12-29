@@ -2625,6 +2625,7 @@ def decline_bench_rollers(rig, c, acts, P, S, info):
 
 MOTIONS = {
     "decline_barbell_bench_press": decline_bench_rollers,
+    "decline_dumbbell_bench_press": decline_bench_rollers,
     "cable_overhead_extension": cable_overhead_extension,
     "shrug_machine": shrug_machine,
     "sissy_squat": sissy_squat,
