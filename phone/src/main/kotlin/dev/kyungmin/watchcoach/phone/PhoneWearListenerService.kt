@@ -706,6 +706,12 @@ class PhoneWearListenerService : WearableListenerService() {
             WearSync.PATH_DIAGNOSTICS -> LocalExitDiagnostics.storeWatchReports(payload)
             WearSync.PATH_CLOCK_REPLY -> runCatching {
                 val reply = WireCodec.decode(payload)
+                if (reply.sessionId == WatchAppConnection.PROBE_SESSION) {
+                    if (sourceNodeId != null && reply.source == WireSource.WATCH && reply.payload["clockProbe"] == "REPLY") {
+                        sendBroadcast(Intent(ACTION_WATCH_PRESENCE).setPackage(packageName).putExtra("nodeId", sourceNodeId))
+                    }
+                    return
+                }
                 CaptureClockStore(this).acceptReply(reply, receivedNs, PhoneClockEpoch.current(this).id).getOrThrow()
                 sendBroadcast(Intent(ACTION_CAPTURE_CLOCK).setPackage(packageName).putExtra("captureId", reply.sessionId))
             }.onFailure { Log.w(EVENT_TAG, "clock reply rejected: ${it.message}") }
@@ -757,7 +763,7 @@ class PhoneWearListenerService : WearableListenerService() {
                 prefs.edit().putLong("pairedAt", System.currentTimeMillis()).apply()
                 sessionController.resync().onFailure { Log.e(EVENT_TAG, "paired watch resync failed", it) }
                 PhoneWorkoutService.retryPending(this)
-                sendBroadcast(Intent(ACTION_PAIR).setPackage(packageName).putExtra("payload", payload))
+                sendBroadcast(Intent(ACTION_PAIR).setPackage(packageName).putExtra("payload", payload).putExtra("nodeId", sourceNodeId))
                 runCatching { syncPersonalProfiles() }.onFailure { Log.w(EVENT_TAG, "personal profile transfer retained", it) }
             }
             dev.kyungmin.watchcoach.core.WallClockProbe.PATH_REQUEST -> {
@@ -775,7 +781,7 @@ class PhoneWearListenerService : WearableListenerService() {
                 sessionController.resync().onFailure { Log.e(EVENT_TAG, "ready watch resync failed", it) }
                 WatchWorkoutController(this) { outPath, value -> PhoneWorkoutService.send(this, outPath, value) }.sendOffer(System.currentTimeMillis())
                 if (!stopClosedWatchSession(watchSession, sourceNodeId)) PhoneWorkoutService.retryPending(this)
-                sendBroadcast(Intent(ACTION_WATCH_UI_READY).setPackage(packageName).putExtra("payload", payload))
+                sendBroadcast(Intent(ACTION_WATCH_UI_READY).setPackage(packageName).putExtra("payload", payload).putExtra("nodeId", sourceNodeId))
                 runCatching { syncPersonalProfiles() }.onFailure { Log.w(EVENT_TAG, "personal profile transfer retained", it) }
             }
             WearSync.PATH_STATE, WearSync.PATH_LIVE -> {
@@ -897,6 +903,7 @@ class PhoneWearListenerService : WearableListenerService() {
         const val ACTION_PAIR = "dev.kyungmin.watchcoach.WEAR_PAIR"
         const val ACTION_COMMAND_REJECTED = "dev.kyungmin.watchcoach.WEAR_COMMAND_REJECTED"
         const val ACTION_WATCH_UI_READY = "dev.kyungmin.watchcoach.WATCH_UI_READY"
+        const val ACTION_WATCH_PRESENCE = "dev.kyungmin.watchcoach.WATCH_PRESENCE"
         const val ACTION_STATE = "dev.kyungmin.watchcoach.WEAR_STATE"
         const val ACTION_LIVE = "dev.kyungmin.watchcoach.WEAR_LIVE"
         const val ACTION_SAMPLE = "dev.kyungmin.watchcoach.WEAR_SAMPLE"

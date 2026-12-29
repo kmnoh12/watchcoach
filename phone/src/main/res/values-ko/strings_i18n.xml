@@ -257,6 +257,7 @@
     <string name="home_this_week">이번 주</string>
     <string name="home_watch_cd">워치 %1$s</string>
     <string name="home_watch_off">연결 안 됨</string>
+    <string name="watch_app_missing">워치 앱 없음</string>
     <string name="home_watch_on">연결됨</string>
     <string name="home_watch_working">운동 중</string>
     <string name="home_week_cd">%1$s %2$s</string>

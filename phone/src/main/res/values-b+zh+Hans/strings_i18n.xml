@@ -257,6 +257,7 @@
     <string name="home_this_week">本周</string>
     <string name="home_watch_cd">手表 %1$s</string>
     <string name="home_watch_off">未连接</string>
+    <string name="watch_app_missing">未安装手表应用</string>
     <string name="home_watch_on">已连接</string>
     <string name="home_watch_working">训练中</string>
     <string name="home_week_cd">%1$s %2$s</string>

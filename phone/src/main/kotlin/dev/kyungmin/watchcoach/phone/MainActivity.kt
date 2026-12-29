@@ -5,7 +5,9 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -233,11 +235,7 @@ class MainActivity : ComponentActivity() {
             override fun onWatchUiReady() { watchUiReady = true }
             override fun workoutSnapshot(workout: ActiveWorkout): WorkoutSnapshot = this@MainActivity.workoutSnapshot(workout)
             override fun nextWorkoutTarget(workout: ActiveWorkout): PlannedSetSnapshot? = this@MainActivity.nextWorkoutTarget(workout)
-            override fun onWatchConnectionChanged(connected: Boolean?) {
-                val prefs = getSharedPreferences("wear-sync", MODE_PRIVATE)
-                val hasUsedWatchApp = prefs.contains("pairedAt") || prefs.contains("watchUiReadyAt")
-                homeWatch = connected?.takeIf { it || hasUsedWatchApp }
-            }
+            override fun onWatchConnectionChanged(status: WatchAppStatus?) { homeWatch = status }
             override fun updateCalibrationButton(override: CalibrationButtonUi) { calibrationButtonOverride.value = override }
             override fun cancelCalibrationSaveTimeout() = this@MainActivity.cancelCalibrationSaveTimeout()
 
@@ -372,6 +370,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         onBackPressedDispatcher.addCallback(screenBack)
         lifecycleScope.launch { followFold(this@MainActivity) }
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { wearEventHandler.monitorConnection() } }
         // Give the first start after an update a longer icon splash, then show the completion notice in the menu.
         // OEM update overlays have their own timing; this does not guarantee that they expose our splash.
         val startupUpdates = dev.kyungmin.watchcoach.updates.OtaCoordinator.get(this)
@@ -508,7 +507,6 @@ class MainActivity : ComponentActivity() {
         }
         refreshVisibleWorkoutResult()
         refreshActiveSession()
-        updateWearConnectionStatus()
         WatchOverviewPublisher.publish(this)
     }
 
@@ -558,7 +556,6 @@ class MainActivity : ComponentActivity() {
             restoreRoutineLibrary()
             showHome()
         }
-        updateWearConnectionStatus()
     }
 
     override fun onTrimMemory(level: Int) {
@@ -684,9 +681,19 @@ class MainActivity : ComponentActivity() {
             },
         )
         val home = ComposeView(this).apply {
-            setContent { HomeScreen(homeUi, runningUi, actions, homeWatch) }
+            setContent {
+                val status = homeWatch
+                HomeScreen(homeUi, runningUi, actions,
+                    watch = when (status) {
+                        WatchAppStatus.Connected -> true
+                        WatchAppStatus.Disconnected -> false
+                        else -> null
+                    },
+                    watchAppMissing = status is WatchAppStatus.Missing,
+                    openWatchStore = watchStoreAction(status),
+                )
+            }
         }
-        updateWearConnectionStatus()
         showScaffold(home, null, RootTab.HOME)
     }
 
@@ -710,7 +717,6 @@ class MainActivity : ComponentActivity() {
         currentScreen = Screen.ROUTINE
         selectedRoutine = routine
         restorablePlace = if (active != null) PLACE_RUNNING else PLACE_ROUTINE + routine.id
-        updateWearConnectionStatus()
         if (active == null && activeWorkout == null) prepareRoutineForWatch(routine)
 
         val reload = { showRoutine(routine, reorderMode, active, onExit) }
@@ -845,7 +851,6 @@ class MainActivity : ComponentActivity() {
         stopTicker()
         currentScreen = Screen.FREE
         restorablePlace = PLACE_FREE
-        updateWearConnectionStatus()
         val reload = { showFreeWorkout() }
         val rows = freeExercises.mapIndexed { index, item ->
             RoutineRowUi(
@@ -1348,12 +1353,17 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun RoutinePreparation() {
-        val connected = homeWatch ?: return
+        val status = homeWatch ?: return
         WorkoutPreparationPanel(
             wearing = defaultWorkoutWearing,
-            connection = getString(if (connected) R.string.workout_watch_connected else R.string.workout_watch8_disconnected),
+            connection = getString(when (status) {
+                WatchAppStatus.Connected -> R.string.workout_watch_connected
+                WatchAppStatus.Disconnected -> R.string.workout_watch8_disconnected
+                is WatchAppStatus.Missing -> R.string.watch_app_missing
+            }),
             wearingReadFailed = workoutWearingReadFailed,
             openProfile = { startActivity(Intent(this, WorkoutProfileActivity::class.java)) },
+            openWatchStore = watchStoreAction(status),
         )
     }
 
@@ -1519,7 +1529,6 @@ class MainActivity : ComponentActivity() {
             navVisible.value = false
             root.removeAllViews()
             root.addView(composeView, FrameLayout.LayoutParams(-1, -1))
-            updateWearConnectionStatus()
         }
         val isPreview = activeWorkout == null
         if (isPreview || ticker != null) return
@@ -2352,9 +2361,12 @@ class MainActivity : ComponentActivity() {
     private fun handleLivePayload(payload: String) = wearEventHandler.handleLivePayload(payload)
 
     /** Null when there is no watch status to show on home or in preparation. */
-    private var homeWatch by mutableStateOf<Boolean?>(null)
+    private var homeWatch by mutableStateOf<WatchAppStatus?>(null)
 
-    private fun updateWearConnectionStatus() = wearEventHandler.updateConnectionStatus()
+    private fun watchStoreAction(status: WatchAppStatus?): (() -> Unit)? =
+        if (BuildConfig.STORE_BUILD && status is WatchAppStatus.Missing) {
+            { wearEventHandler.openWatchStore(status.nodeId) }
+        } else null
 
     private fun workoutElapsedSeconds(workout: ActiveWorkout, now: Long = System.currentTimeMillis()): Long {
         sessionStore.endOf(workout.sessionId)?.let { return it.activeMs(workout.startedAtMs, now) / 1000 }

@@ -257,6 +257,7 @@
     <string name="home_this_week">今週</string>
     <string name="home_watch_cd">ウォッチ %1$s</string>
     <string name="home_watch_off">未接続</string>
+    <string name="watch_app_missing">ウォッチアプリなし</string>
     <string name="home_watch_on">接続中</string>
     <string name="home_watch_working">運動中</string>
     <string name="home_week_cd">%1$s %2$s</string>

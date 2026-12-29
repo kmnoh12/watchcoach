@@ -10,16 +10,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.kyungmin.watchcoach.phone.BuildConfig
 import dev.kyungmin.watchcoach.phone.R
 import dev.kyungmin.watchcoach.phone.WorkoutWearingSelection
 
 @Composable
 internal fun WorkoutPreparationPanel(wearing: WorkoutWearingSelection?,
-    connection: String, wearingReadFailed: Boolean, openProfile: () -> Unit) {
+    connection: String, wearingReadFailed: Boolean, openWatchStore: (() -> Unit)? = null, openProfile: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.prep_panel_title), color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium)
-        Text(connection, color = KColors.Soft, fontSize = 14.sp)
+        val action = if (openWatchStore != null) Modifier.pressable(openWatchStore) else Modifier
+        Text(connection, modifier = action, color = if (openWatchStore != null) KColors.Accent else KColors.Soft, fontSize = 14.sp)
         val summary = when {
             wearingReadFailed -> stringResource(R.string.prep_read_failed)
             wearing == null -> stringResource(R.string.store_wearing_unset)

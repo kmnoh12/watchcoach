@@ -35,11 +35,13 @@ class RunningNow(val exercise: String, val set: Int, val exerciseNumber: Int, va
 /** "Home", the watch beside it, and how often this week. The watch is shown only once the phone has answered. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun HomeHeader(ui: HomeUi, weeks: PagerState, watch: Boolean?, running: Boolean, startPadding: Dp = 16.dp, endPadding: Dp = 16.dp) {
+internal fun HomeHeader(ui: HomeUi, weeks: PagerState, watch: Boolean?, running: Boolean,
+    startPadding: Dp = 16.dp, endPadding: Dp = 16.dp,
+    watchAppMissing: Boolean = false, openWatchStore: (() -> Unit)? = null) {
     FlowRow(Modifier.fillMaxWidth().padding(start = startPadding, end = endPadding), horizontalArrangement = Arrangement.SpaceBetween) {
         Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.tab_home), color = KColors.White, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Medium)
-            if (watch != null) WatchState(watch, running)
+            if (watch != null || watchAppMissing) WatchState(watch == true, running, watchAppMissing, openWatchStore)
         }
         // Takes the rest of the line, or a line of its own at large text.
         Row(Modifier.weight(1f).align(Alignment.Bottom).padding(start = 8.dp), horizontalArrangement = Arrangement.End) { WeekCount(ui, weeks) }
@@ -47,18 +49,21 @@ internal fun HomeHeader(ui: HomeUi, weeks: PagerState, watch: Boolean?, running:
 }
 
 @Composable
-private fun WatchState(connected: Boolean, running: Boolean) {
+private fun WatchState(connected: Boolean, running: Boolean, appMissing: Boolean, openWatchStore: (() -> Unit)?) {
     val label = stringResource(when {
+        appMissing -> R.string.watch_app_missing
         !connected -> R.string.home_watch_off
         running -> R.string.home_watch_working
         else -> R.string.home_watch_on
     })
-    val spoken = stringResource(R.string.home_watch_cd, label)
-    Row(Modifier.padding(start = 14.dp).semantics(mergeDescendants = true) { contentDescription = spoken },
+    val spoken = if (appMissing) label else stringResource(R.string.home_watch_cd, label)
+    val action = if (openWatchStore != null) Modifier.pressable(openWatchStore) else Modifier
+    Row(Modifier.padding(start = 14.dp).then(action)
+        .semantics(mergeDescendants = true) { contentDescription = spoken },
         verticalAlignment = Alignment.CenterVertically) {
         KIcon(KIcon.Watch, KColors.Muted, size = 16.dp)
         Spacer(Modifier.width(4.dp))
-        Text(label, color = KColors.Muted, fontSize = 12.sp)
+        Text(label, color = if (openWatchStore != null) KColors.Accent else KColors.Muted, fontSize = 12.sp)
         if (connected) Box(Modifier.padding(start = 5.dp).size(6.dp).clip(CircleShape).background(KColors.Accent))
     }
 }

@@ -257,6 +257,7 @@
     <string name="home_this_week">Diese Woche</string>
     <string name="home_watch_cd">Uhr: %1$s</string>
     <string name="home_watch_off">Nicht verbunden</string>
+    <string name="watch_app_missing">Keine Uhren-App</string>
     <string name="home_watch_on">Verbunden</string>
     <string name="home_watch_working">Im Training</string>
     <string name="home_week_cd">%1$s %2$s</string>

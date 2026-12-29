@@ -275,6 +275,8 @@ dependencies {
     }
     implementation("com.google.mediapipe:tasks-vision:0.10.35")
     implementation("com.google.android.gms:play-services-wearable:20.0.1")
+    implementation("androidx.wear:wear-remote-interactions:1.1.0")
+    implementation("com.google.guava:guava:32.0.1-android")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.32.0")

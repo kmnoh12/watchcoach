@@ -440,7 +440,8 @@ class HomeUi(
 }
 
 @Composable
-fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions, watch: Boolean? = null) {
+fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions, watch: Boolean? = null,
+    watchAppMissing: Boolean = false, openWatchStore: (() -> Unit)? = null) {
     // Not saveable on purpose: a fresh home screen always starts on the current week.
     val weeks = remember(ui) { PagerState(currentPage = 0) { ui.weeksBack + 1 } }
     // One scroll position for single column and one per pane, kept while the window changes shape.
@@ -485,7 +486,7 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions, watch: Boo
                                 .verticalScroll(leftScroll)
                                 .padding(top = 18.dp),
                         ) {
-                            HomeHeader(ui, weeks, watch, running != null, PaneEdge, PaneInner)
+                            HomeHeader(ui, weeks, watch, running != null, PaneEdge, PaneInner, watchAppMissing, openWatchStore)
                             Spacer(Modifier.height(10.dp))
                             WeekStrip(ui, weeks, PaneEdge, PaneInner)
                             Spacer(Modifier.height(14.dp))
@@ -533,7 +534,8 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions, watch: Boo
                         .verticalScroll(columnScroll)
                         .padding(top = 18.dp),
                 ) {
-                    HomeHeader(ui, weeks, watch, running != null)
+                    HomeHeader(ui, weeks, watch, running != null,
+                        watchAppMissing = watchAppMissing, openWatchStore = openWatchStore)
                     Spacer(Modifier.height(10.dp))
                     WeekStrip(ui, weeks)
                     Spacer(Modifier.height(14.dp))

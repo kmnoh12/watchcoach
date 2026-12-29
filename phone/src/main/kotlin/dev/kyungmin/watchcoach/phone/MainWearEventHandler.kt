@@ -8,7 +8,6 @@ import android.util.Log
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import com.google.android.gms.wearable.Wearable
 import dev.kyungmin.watchcoach.core.CaptureState
 import dev.kyungmin.watchcoach.core.PlannedSetSnapshot
 import dev.kyungmin.watchcoach.core.SetIdentity
@@ -49,7 +48,7 @@ internal class MainWearEventHandler(
         fun onWatchUiReady()
         fun workoutSnapshot(workout: MainActivity.ActiveWorkout): dev.kyungmin.watchcoach.core.WorkoutSnapshot
         fun nextWorkoutTarget(workout: MainActivity.ActiveWorkout): PlannedSetSnapshot?
-        fun onWatchConnectionChanged(connected: Boolean?)
+        fun onWatchConnectionChanged(status: WatchAppStatus?)
         fun updateCalibrationButton(override: CalibrationButtonUi)
         fun cancelCalibrationSaveTimeout()
         fun onCalibrationFinished()
@@ -66,8 +65,20 @@ internal class MainWearEventHandler(
     private var telemetrySessionId = ""
     private var telemetrySequence = 0L
 
+    private val watchConnection = WatchAppConnection(activity) { status ->
+        host.onWatchConnectionChanged(status)
+        if (status != WatchAppStatus.Connected) {
+            host.wearLiveStatus?.takeIf { it.tag == WATCH_PANEL_CONNECTION }?.text = ""
+        }
+    }
+
+    suspend fun monitorConnection() = watchConnection.monitor()
+
+    fun openWatchStore(nodeId: String) = watchConnection.openStore(nodeId)
+
     fun buildIntentFilter(): IntentFilter = IntentFilter().apply {
         addAction(PhoneWearListenerService.ACTION_PAIR)
+        addAction(PhoneWearListenerService.ACTION_WATCH_PRESENCE)
         addAction(PhoneWearListenerService.ACTION_COMMAND_REJECTED)
         addAction(PhoneWorkoutService.ACTION_SESSION_CHANGED)
         addAction(PhoneWearListenerService.ACTION_WATCH_UI_READY)
@@ -114,7 +125,7 @@ internal class MainWearEventHandler(
                     Toast.makeText(activity, message, Toast.LENGTH_SHORT).show()
                 }
                 PhoneWearListenerService.ACTION_PAIR -> {
-                    updateConnectionStatus()
+                    intent.getStringExtra("nodeId")?.let(watchConnection::onReply)
                     host.wearLiveStatus?.apply {
                         if (tag != WATCH_PANEL_TELEMETRY) {
                             text = activity.getString(R.string.workout_watch8_connected)
@@ -124,7 +135,7 @@ internal class MainWearEventHandler(
                 }
                 PhoneWearListenerService.ACTION_WATCH_UI_READY -> {
                     host.onWatchUiReady()
-                    updateConnectionStatus()
+                    intent.getStringExtra("nodeId")?.let(watchConnection::onReply)
                     host.wearLiveStatus?.apply {
                         if (tag != WATCH_PANEL_TELEMETRY) {
                             text = activity.getString(R.string.workout_watch8_ready)
@@ -134,6 +145,8 @@ internal class MainWearEventHandler(
                     // The set checked off to start the workout is over by now, so send where the workout stands.
                     if (host.activeWorkout != null) host.resyncActiveWorkoutToWatch()
                 }
+                PhoneWearListenerService.ACTION_WATCH_PRESENCE ->
+                    intent.getStringExtra("nodeId")?.let(watchConnection::onReply)
                 PhoneWearListenerService.ACTION_LIVE -> {
                     val fields = WearSync.parse(payload)
                     if (fields.getOrNull(1) == host.calibrationSessionId) {
@@ -355,21 +368,6 @@ internal class MainWearEventHandler(
         // Completion and rest progression are committed by the background service.
         // This screen only reads the durable result, including when the notification arrived first.
         if (phase == "SET_COMPLETE") host.refreshActiveSession()
-    }
-
-    fun updateConnectionStatus() {
-        runCatching {
-            Wearable.getNodeClient(activity).connectedNodes
-                .addOnSuccessListener { nodes -> showConnection(nodes.isNotEmpty()) }
-                .addOnFailureListener { showConnection(null) }
-        }.onFailure { showConnection(null) }
-    }
-
-    private fun showConnection(connected: Boolean?) {
-        host.onWatchConnectionChanged(connected)
-        if (connected != true) {
-            host.wearLiveStatus?.takeIf { it.tag == WATCH_PANEL_CONNECTION }?.text = ""
-        }
     }
 
     companion object {
