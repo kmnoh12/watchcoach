@@ -7,15 +7,15 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import dev.kyungmin.watchcoach.core.ProgressionSettings
 import dev.kyungmin.watchcoach.phone.ui.ChoiceSheet
 import dev.kyungmin.watchcoach.phone.ui.Overlay
@@ -26,33 +26,11 @@ import dev.kyungmin.watchcoach.phone.ui.SettingsScreen
 
 class SettingsActivity : ComponentActivity() {
     private val saveDiagnostics = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        if (uri != null) lifecycleScope.launch {
-            val saved = withContext(Dispatchers.IO) {
-                runCatching {
-                    val output = contentResolver.openOutputStream(uri, "wt") ?: error("Cannot open selected document")
-                    output.use { DiagnosticsExport.write(applicationContext, it) }
-                }
-            }
-            Toast.makeText(this@SettingsActivity,
-                if (saved.isSuccess) getString(R.string.settings_error_saved)
-                else getString(R.string.settings_error_save_failed), Toast.LENGTH_LONG).show()
-        }
+        if (uri != null) BackupWork.exportErrors(application, uri)
     }
 
     private val saveSensorLogs = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        if (uri != null) lifecycleScope.launch {
-            val saved = withContext(Dispatchers.IO) {
-                runCatching {
-                    val output = contentResolver.openOutputStream(uri, "wt") ?: error("Cannot open selected document")
-                    output.use {
-                        CaptureInbox(applicationContext, applicationContext.getSharedPreferences("wear-sync", MODE_PRIVATE)).exportAll(it)
-                    }
-                }
-            }
-            Toast.makeText(this@SettingsActivity,
-                saved.getOrNull()?.let { countText(R.plurals.settings_sensor_saved, it) }
-                    ?: getString(R.string.settings_sensor_save_failed), Toast.LENGTH_LONG).show()
-        }
+        if (uri != null) BackupWork.exportSensorLogs(application, uri)
     }
 
     private val overlays = OverlayState()
@@ -61,16 +39,10 @@ class SettingsActivity : ComponentActivity() {
         if (uri != null) BackupWork.export(application, uri)
     }
 
+    private val backupPick: BackupPick by viewModels()
+
     private val openBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) lifecycleScope.launch {
-            val read = withContext(Dispatchers.IO) {
-                runCatching {
-                    val input = contentResolver.openInputStream(uri) ?: error("Cannot open selected document")
-                    input.use { UserBackup(applicationContext).read(it) }
-                }.onFailure { Log.w("WatchCoachEvent", "backup refused", it) }
-            }
-            read.getOrNull()?.let(::askToReplace) ?: toast(R.string.backup_import_failed)
-        }
+        if (uri != null) backupPick.read(uri)
     }
 
     private fun askToReplace(contents: UserBackup.Contents) {
@@ -88,8 +60,6 @@ class SettingsActivity : ComponentActivity() {
             }
         })
     }
-
-    private fun toast(message: Int) = Toast.makeText(this, getString(message), Toast.LENGTH_LONG).show()
 
     private fun saveFailed() = Toast.makeText(this, getString(R.string.settings_save_failed), Toast.LENGTH_LONG).show()
 
@@ -182,6 +152,14 @@ class SettingsActivity : ComponentActivity() {
                     },
                 )
                 OverlayHost(overlays)
+                val picked = backupPick.contents
+                LaunchedEffect(picked) {
+                    if (picked == null) return@LaunchedEffect
+                    askToReplace(picked)
+                    // Answered or closed. A rebuilt screen cancels this first, and the new one asks again.
+                    snapshotFlow { overlays.current }.first { it == null }
+                    backupPick.contents = null
+                }
             }
         }
     }

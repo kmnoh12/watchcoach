@@ -104,6 +104,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
     var detailed by remember { mutableStateOf(false) }
     var cameraOpen by remember { mutableStateOf(false) }
     var camera by remember { mutableStateOf<ResultCameraView?>(null) }
+    var permission by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             val bitmap = withContext(Dispatchers.IO) { runCatching {
@@ -113,15 +114,21 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                     if (longest > 2048) decoder.setTargetSize(info.size.width*2048/longest,info.size.height*2048/longest)
                 }
             }.getOrNull() }
-            if (bitmap != null) camera?.importPhoto(bitmap)
+            if (bitmap == null) return@launch
+            if (permission) camera?.importPhoto(bitmap)
+            // Camera refused: the picker opened from the result screen, so the photo card has to open for it.
+            else { scroll.scrollTo(0); androidx.compose.runtime.withFrameNanos { }; cameraOpen = true; camera?.openPhoto(bitmap) }
         }
     }
-    var permission by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
+    fun pickPhoto() = gallery.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     var openAfterPermission by remember { mutableStateOf(false) }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         permission = granted
         if (granted) { camera?.bind(); if (openAfterPermission) { cameraOpen = true; camera?.open() } }
-        else Toast.makeText(context, context.getString(R.string.result_camera_permission), Toast.LENGTH_LONG).show()
+        else {
+            Toast.makeText(context, context.getString(R.string.result_camera_permission), Toast.LENGTH_LONG).show()
+            pickPhoto()
+        }
         openAfterPermission = false
     }
     fun openCamera() {
@@ -165,7 +172,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
     BoxWithConstraints(Modifier.fillMaxSize().background(KColors.Bg).centeredContent().onGloballyPositioned { origin = it.positionInRoot() }) {
         val photoCardWidth = minOf(maxWidth - 22.dp, maxOf(240.dp,
             (maxHeight - (ResultCameraTop + ResultCameraControls).dp) * (9f / 16f))).coerceAtLeast(1.dp)
-        AndroidView(factory = { ResultCameraView(it, owner).also { v -> camera = v; v.onClosed = { cameraOpen = false; scope.launch { scroll.scrollTo(0) }; pull = 0f; armed = false; released = false }; v.onGallery = { gallery.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }; if (permission) v.bind() } },
+        AndroidView(factory = { ResultCameraView(it, owner).also { v -> camera = v; v.onClosed = { cameraOpen = false; scope.launch { scroll.scrollTo(0) }; pull = 0f; armed = false; released = false }; v.onGallery = { pickPhoto() }; if (permission) v.bind() } },
             update = { it.presentation = read }, modifier = Modifier.fillMaxSize().zIndex(if (cameraOpen) 2f else 0f))
         Column(Modifier.fillMaxSize().zIndex(1f).nestedScroll(pullConnection)) {
             // The list stays put while the camera is up, so closing returns to the untouched top.

@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Looper
 import dev.kyungmin.watchcoach.phone.ui.KPalette
 import dev.kyungmin.watchcoach.phone.ui.KTheme
+import dev.kyungmin.watchcoach.phone.ui.OverlayState
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -42,7 +43,12 @@ class BackupScreenChangeTest {
         while (shadowOf(app).nextStartedActivity != null) Unit
     }
 
-    @After fun close() { AppTheme.choose(app, ThemeChoice.DARK) }
+    @After fun close() {
+        AppTheme.choose(app, ThemeChoice.DARK)
+        // Compose keeps one main-thread dispatcher for every test here: leave nothing queued on it.
+        runCatching { screen.pause().stop().destroy() }
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1))
+    }
 
     private fun configured(change: Configuration.() -> Unit) = Configuration(app.resources.configuration).apply(change)
 
@@ -126,5 +132,75 @@ class BackupScreenChangeTest {
         (field.get(screen.get()) as androidx.activity.result.ActivityResultLauncher<String>).launch("backup.zip")
         val asked = shadowOf(screen.get()).nextStartedActivityForResult
         shadowOf(screen.get()).receiveResult(asked.intent, android.app.Activity.RESULT_OK, android.content.Intent().setData(file))
+    }
+
+    private fun <T> field(name: String): T {
+        val field = SettingsActivity::class.java.getDeclaredField(name).apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        return field.get(screen.get()) as T
+    }
+
+    /** What the system file picker answers. */
+    private fun <I> pick(launcher: String, input: I, file: Uri) {
+        field<androidx.activity.result.ActivityResultLauncher<I>>(launcher).launch(input)
+        val asked = shadowOf(screen.get()).nextStartedActivityForResult
+        shadowOf(screen.get()).receiveResult(asked.intent, android.app.Activity.RESULT_OK, android.content.Intent().setData(file))
+    }
+
+    private fun asking() = field<OverlayState>("overlays").current != null
+
+    private fun settle(until: () -> Boolean = { false }) {
+        val end = System.nanoTime() + 2_000_000_000L
+        do { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50)); Thread.sleep(10) }
+        while (!until() && System.nanoTime() < end)
+    }
+
+    private fun chooseBackup() {
+        val file = Uri.parse("content://documents/chosen.zip")
+        val bytes = ByteArrayOutputStream().also { UserBackup(app).export(it) }.toByteArray()
+        shadowOf(app.contentResolver).registerInputStream(file, ByteArrayInputStream(bytes))
+        pick("openBackup", arrayOf("*/*"), file)
+    }
+
+    @Test fun theReplaceQuestionComesBackOnARebuiltScreen() {
+        chooseBackup()
+        settle(::asking)
+        assertTrue(asking())
+        val before = screen.get()
+        screen.configurationChange(configured { fontScale = 1.5f })
+        assertNotSame(before, screen.get())
+        screen.visible() // the rebuilt window composes only once it is shown
+        settle(::asking)
+        assertTrue(asking())
+    }
+
+    @Test fun aClosedReplaceQuestionStaysClosed() {
+        chooseBackup()
+        settle(::asking)
+        field<OverlayState>("overlays").dismiss()
+        settle()
+        screen.configurationChange(configured { fontScale = 1.5f })
+        screen.visible()
+        settle()
+        assertFalse(asking())
+    }
+
+    private fun exportAndLeave(launcher: String): Uri {
+        val file = Uri.parse("content://documents/$launcher.zip")
+        shadowOf(app.contentResolver).registerOutputStream(file, ByteArrayOutputStream())
+        pick(launcher, "$launcher.zip", file)
+        screen.pause().stop().destroy()
+        waitForToast()
+        return file
+    }
+
+    @Test fun savedErrorRecordsAreReportedAfterTheScreenIsGone() {
+        exportAndLeave("saveDiagnostics")
+        assertEquals(AppLanguage.wrap(app).getString(R.string.settings_error_saved), ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test fun savedSensorRecordsAreReportedAfterTheScreenIsGone() {
+        exportAndLeave("saveSensorLogs")
+        assertEquals(AppLanguage.wrap(app).countText(R.plurals.settings_sensor_saved, 0), ShadowToast.getTextOfLatestToast())
     }
 }

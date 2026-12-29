@@ -8,11 +8,17 @@ import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import android.widget.Toast
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.OutputStream
 
 /**
  * Saving and restoring a backup outlives the settings screen that started it: leaving the screen or a new font size
@@ -22,15 +28,29 @@ internal object BackupWork {
     private const val TAG = "WatchCoachEvent"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    fun export(app: Application, uri: Uri) {
+    fun export(app: Application, uri: Uri) = save(app, uri, { UserBackup(app).export(it) }) {
+        getString(if (it.isSuccess) R.string.backup_exported else R.string.backup_export_failed)
+    }
+
+    fun exportErrors(app: Application, uri: Uri) = save(app, uri, { DiagnosticsExport.write(app, it) }) {
+        getString(if (it.isSuccess) R.string.settings_error_saved else R.string.settings_error_save_failed)
+    }
+
+    fun exportSensorLogs(app: Application, uri: Uri) = save(app, uri, {
+        CaptureInbox(app, app.getSharedPreferences("wear-sync", Context.MODE_PRIVATE)).exportAll(it)
+    }) { saved ->
+        saved.getOrNull()?.let { countText(R.plurals.settings_sensor_saved, it) } ?: getString(R.string.settings_sensor_save_failed)
+    }
+
+    private fun <T> save(app: Application, uri: Uri, write: (OutputStream) -> T, message: Context.(Result<T>) -> String) {
         scope.launch {
             val saved = withContext(Dispatchers.IO) {
                 runCatching {
                     val output = app.contentResolver.openOutputStream(uri, "wt") ?: error("Cannot open selected document")
-                    output.use { UserBackup(app).export(it) }
-                }.onFailure { Log.e(TAG, "backup not saved", it) }
+                    output.use(write)
+                }.onFailure { Log.e(TAG, "file not saved", it) }
             }
-            toast(app, if (saved.isSuccess) R.string.backup_exported else R.string.backup_export_failed)
+            Toast.makeText(app, AppLanguage.wrap(app).message(saved), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -79,5 +99,24 @@ internal object BackupWork {
         override fun onActivityStopped(activity: Activity) = Unit
         override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
         override fun onActivityDestroyed(activity: Activity) = Unit
+    }
+}
+
+/** The backup waiting for "replace?": it survives the screen being rebuilt, so the question comes back. */
+internal class BackupPick(app: Application) : AndroidViewModel(app) {
+    var contents by mutableStateOf<UserBackup.Contents?>(null)
+
+    fun read(uri: Uri) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val read = withContext(Dispatchers.IO) {
+                runCatching {
+                    val input = app.contentResolver.openInputStream(uri) ?: error("Cannot open selected document")
+                    input.use { UserBackup(app).read(it) }
+                }.onFailure { Log.w("WatchCoachEvent", "backup refused", it) }
+            }
+            contents = read.getOrNull()
+            if (read.isFailure) Toast.makeText(app, AppLanguage.wrap(app).getString(R.string.backup_import_failed), Toast.LENGTH_LONG).show()
+        }
     }
 }

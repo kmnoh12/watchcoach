@@ -82,6 +82,8 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
     private var photoSaved = false
     private var exporting = false
     private var photo: Bitmap? = null
+    /** A picked photo without camera permission: no camera behind it, so there is nothing to retake with. */
+    private var photoOnly = false
     private var sample: Bitmap? = null
     private var sampleAt = 0L
     private var toneSampleAt = 0L
@@ -528,7 +530,7 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
         val transition = coordinator.requestOpen()
         if (!transition.accepted) return
         limitFps(false)
-        if (transition.needsBind) bindInternal(force = false)
+        if (transition.needsBind && !photoOnly) bindInternal(force = false)
         if (transition.resetRatio) {
             resetRatioImmediate()
         }
@@ -624,6 +626,7 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
         resetRatioImmediate()
         photo?.recycle(); photo = null
         photoSaved = false
+        photoOnly = false
         val settled = coordinator.onCloseAnimationSettled()
         if (settled.shouldRebindToBack) {
             bindInternal(force = false)
@@ -994,9 +997,12 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
         paint.color = Color.WHITE; paint.alpha = (255 * controls).toInt(); paint.strokeWidth = 2 * d; paint.strokeCap = Paint.Cap.ROUND
         val cc = closeRect.centerX(); val yy = closeRect.centerY()
         var animating = false
-        if (photo == null) {
+        fun drawCross() {
             val a = 17.6f * d * 9 / 32
             c.drawLine(cc - a, yy - a, cc + a, yy + a, paint); c.drawLine(cc + a, yy - a, cc - a, yy + a, paint)
+        }
+        if (photo == null) {
+            drawCross()
             taps += closeRect to { performTapHaptic(); close() }
             circle(center, 35f, Color.WHITE); circle(center, 31f, Color.BLACK); circle(center, 28f, Color.WHITE)
             taps += RectF(center - 40 * d, cy - 40 * d, center + 40 * d, cy + 40 * d) to { shoot() }
@@ -1016,18 +1022,23 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
             c.restoreToCount(flipSave)
             taps += RectF(right - 25 * d, cy - 25 * d, right + 25 * d, cy + 25 * d) to { switchCamera() }
         } else {
-            val r = 9f * d; val oldCap = paint.strokeCap; val oldW = paint.strokeWidth
-            paint.style = Paint.Style.STROKE; paint.strokeWidth = 3.6f * d; paint.strokeCap = Paint.Cap.BUTT
-            c.drawArc(RectF(cc - r, yy - r, cc + r, yy + r), -51f, -294f, false, paint)
-            paint.strokeWidth = oldW; paint.strokeCap = oldCap
-            val endA = Math.toRadians(19.0)
-            val ex = cc + r * cos(endA).toFloat(); val ey = yy + r * sin(endA).toFloat()
-            clipPath.reset(); clipPath.moveTo(ex, ey - 8f * d); clipPath.lineTo(ex - 4.5f * d, ey); clipPath.lineTo(ex + 4.5f * d, ey); clipPath.close()
-            paint.style = Paint.Style.FILL; c.drawPath(clipPath, paint)
-            taps += closeRect to {
-                if (!exporting) {
-                    performTapHaptic()
-                    photo?.recycle(); photo = null; photoSaved = false; sampleAt = 0; invalidate()
+            if (photoOnly) {
+                drawCross()
+                taps += closeRect to { if (!exporting) { performTapHaptic(); close() } }
+            } else {
+                val r = 9f * d; val oldCap = paint.strokeCap; val oldW = paint.strokeWidth
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = 3.6f * d; paint.strokeCap = Paint.Cap.BUTT
+                c.drawArc(RectF(cc - r, yy - r, cc + r, yy + r), -51f, -294f, false, paint)
+                paint.strokeWidth = oldW; paint.strokeCap = oldCap
+                val endA = Math.toRadians(19.0)
+                val ex = cc + r * cos(endA).toFloat(); val ey = yy + r * sin(endA).toFloat()
+                clipPath.reset(); clipPath.moveTo(ex, ey - 8f * d); clipPath.lineTo(ex - 4.5f * d, ey); clipPath.lineTo(ex + 4.5f * d, ey); clipPath.close()
+                paint.style = Paint.Style.FILL; c.drawPath(clipPath, paint)
+                taps += closeRect to {
+                    if (!exporting) {
+                        performTapHaptic()
+                        photo?.recycle(); photo = null; photoSaved = false; sampleAt = 0; invalidate()
+                    }
                 }
             }
             listOf(
@@ -1333,6 +1344,13 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
                 main.execute { taking = false; toast(context.getString(R.string.result_camera_shot_failed)) }
             }
         })
+    }
+
+    /** Opens the stage straight on a picked photo, for a phone that may not use the camera. */
+    fun openPhoto(bitmap: Bitmap) {
+        photoOnly = true
+        importPhoto(bitmap)
+        open()
     }
 
     fun importPhoto(bitmap: Bitmap) {
