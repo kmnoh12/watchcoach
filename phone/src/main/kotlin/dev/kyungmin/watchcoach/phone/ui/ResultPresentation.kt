@@ -327,41 +327,21 @@ internal data class ResultPresentation(val title: String, val date: String, val 
     val sessionDelta: ResultSessionDelta? = null,
     val nextGoals: List<ResultNextGoal> = emptyList(),
     val volumeUnit: String = "kg",
-    val cardio: CardioRecord? = null,
 ) {
     val volumeWithUnit get() = volume + volumeUnit
     val setCount get() = exercises.filter { it.cardio == null }.sumOf { it.sets.size }
     val hasHeart get() = heartPoints.isNotEmpty() || avgHeart != "—"
-    /** Every record of a workout that was only cardio; empty once it has a strength set. */
-    val cardioOnly: List<CardioRecord> get() = cardio?.let(::listOf) ?: exercises.takeIf { setCount == 0 }.orEmpty().mapNotNull { it.cardio }
-}
-
-private fun cardioPresentation(context: Context, record: CardioRecord, heart: WorkoutHeartSummary): ResultPresentation {
-    val locale = LocaleFormat.activeLocale(context)
-    val date = Instant.ofEpochMilli(record.startedMs).atZone(ZoneId.systemDefault())
-    return ResultPresentation(
-        title = record.title(context),
-        date = LocaleFormat.formatFullDateTime(date, locale),
-        photoDate = date.format(DateTimeFormatter.ofPattern("MM.dd EEE", locale)).uppercase(locale),
-        shortDate = LocaleFormat.formatShortDateTime(date, locale),
-        minutes = (record.elapsedMs / 60000).toInt(),
-        volume = "", exercises = emptyList(), recordCount = 0,
-        vitals = record.summary(context, withUnits = true),
-        avgHeart = (record.averageBpm ?: heart.average?.toInt())?.toString() ?: "—",
-        maxHeart = heart.maximum?.toString() ?: "—",
-        heartPoints = heart.points.map { it.receivedAtMs to it.bpm },
-        kcal = record.kcal.toString(),
-        cardio = record,
-    )
+    val cardioRows get() = exercises.mapNotNull { it.cardio }
+    val cardioOnly get() = if (setCount == 0) cardioRows else emptyList()
 }
 
 internal fun ResultPresentation.headline(context: Context): List<Triple<String, String, String>> {
     val duration = context.getString(R.string.result_duration)
     val rows = cardioOnly
     if (rows.isNotEmpty()) return buildList {
-        add(Triple(cardioTime(rows.sumOf { it.elapsedMs }), "", duration))
-        add(Triple("${rows.sumOf { it.kcal }}", "kcal", context.getString(R.string.result_calories)))
-        if (avgHeart != "—") add(Triple(avgHeart, "bpm", context.getString(R.string.result_avg_hr)))
+        if (minutes > 0) add(Triple("$minutes", context.getString(R.string.unit_min_short), duration))
+        rows.cardioStats(context).forEach { add(Triple(it.value, it.unit, it.label)) }
+        if (size < 3 && !hasHeart && kcal != "—") add(Triple(kcal, "kcal", context.getString(R.string.result_calories)))
     }
     return listOf(
         Triple("$minutes", context.getString(R.string.unit_min_short), duration),
@@ -379,7 +359,24 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
     val current = evidence.snapshot
     val done = current.plannedSets.filter { it.completed }
     val heart = WorkoutVitalsStore(context).summary(sessionId, current.startedAtMs, evidence.finishedAtMs)
-    if (done.size == 1) done.single().cardioRecord?.let { return cardioPresentation(context, it, heart) }
+    val cardio = done.mapNotNull { it.cardioRecord }
+    val onlyCardio = cardio.isNotEmpty() && cardio.size == done.size
+    val single = cardio.singleOrNull().takeIf { onlyCardio }
+    val history = if (cardio.isEmpty()) emptyMap() else all.flatMap { item ->
+        item.snapshot.plannedSets.filter { it.completed }.mapNotNull { it.cardioRecord }
+    }.groupBy { it.settings.machine }
+    fun cardioExercise(record: CardioRecord): ResultExercise {
+        val previous = history[record.settings.machine].orEmpty().filter { it.startedMs < record.startedMs }
+            .maxByOrNull { it.startedMs }
+        val difference = previous?.let { cardioMinutes(record.elapsedMs) - cardioMinutes(it.elapsedMs) }
+        val delta = when {
+            difference == null -> context.getString(R.string.result_first)
+            difference == 0L -> context.getString(R.string.result_same_as_last)
+            else -> (if (difference > 0) "+" else "−") + context.cardioDuration(kotlin.math.abs(difference))
+        }
+        return ResultExercise(record.title(context), record.details(context), delta, difference?.compareTo(0L), emptyList(),
+            exerciseId = record.settings.machine.exerciseId, changed = difference != null && difference != 0L, cardio = record)
+    }
     val records = all.map { it.snapshot }
     val comparisons = WorkoutComparison.compare(current, records)
     val rawHits = store.recordHits(sessionId)
@@ -391,13 +388,10 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
     val sessionDelta = resultSessionDelta(context, current, comparisons, locale, volumeUnit)
     val analyses = runCatching { SetAnalysisStore(context).loadForSession(sessionId) }.getOrDefault(emptyMap())
     // Per exercise row: assistance went up or down, where more of it is the easier set.
-    val exercises = current.plannedSets.filter { it.completed }.groupBy { it.exerciseIndex }.values.map { group ->
+    val exercises = done.groupBy { it.exerciseIndex }.values.flatMap { group ->
         val sets = group.sortedBy { it.setIndex }
         val first = sets.first()
-        first.cardioRecord?.let { record ->
-            return@map ResultExercise(record.title(context), record.summary(context, true), "", null, emptyList(),
-                exerciseId = first.exerciseId, cardio = record)
-        }
+        if (first.cardioRecord != null) return@flatMap sets.mapNotNull { it.cardioRecord }.map(::cardioExercise)
         val unit = resultWeightUnit(first.exerciseId, pounds, poundExercises)
         fun weight(kg: Double) = resultNumber(unit.fromKg(kg), locale)
         fun value(s: PlannedSetSnapshot): String {
@@ -495,19 +489,23 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
             if (previous == latest) context.getString(R.string.result_1rm, latest + unit.label)
             else context.getString(R.string.result_1rm_change, previous, latest + unit.label)
         } else null
-        ResultExercise(DisplayLabels.exerciseName(context, first.exerciseId, first.exerciseName.ifBlank { first.exerciseId }), value(best), label, direction, sets.map { s ->
+        listOf(ResultExercise(DisplayLabels.exerciseName(context, first.exerciseId, first.exerciseName.ifBlank { first.exerciseId }), value(best), label, direction, sets.map { s ->
             val isRecord = s === recordSet
             ResultSet(s.setIndex + 1, value(s), before.singleOrNull { it.setIndex == s.setIndex && it.setType == s.setType &&
                 it.exerciseId == s.exerciseId && it.gripType == s.gripType }?.let(::value) ?: "—", isRecord)
         }, tempo, growth, first.exerciseId,
-            baselines.any { it.third.otherRoutine }, plain || percent)
+            baselines.any { it.third.otherRoutine }, plain || percent))
     }
-    val date = Instant.ofEpochMilli(current.startedAtMs).atZone(ZoneId.systemDefault())
+    val date = Instant.ofEpochMilli(single?.startedMs ?: current.startedAtMs).atZone(ZoneId.systemDefault())
     val kcal = runCatching {
         val fallback = UserProfileStore(context).profileForSession(sessionId)
         val profile = WorkoutWearingStore(context).frozenBodyProfile(sessionId, fallback).getOrThrow()
         (WorkoutEnergyStore(context).estimate(evidence, profile).opt("active_kcal") as? Number)?.toInt()
-    }.getOrNull()
+    }.getOrNull() ?: cardio.takeIf { it.isNotEmpty() }?.sumOf { it.kcal }
+    val recordedHeart = cardio.filter { it.averageBpm != null && it.elapsedMs > 0 }
+    val recordedAverage = if (recordedHeart.isEmpty()) null else
+        (recordedHeart.sumOf { it.averageBpm!! * it.elapsedMs.toDouble() } / recordedHeart.sumOf { it.elapsedMs }).toInt()
+    val avgHeart = (single?.averageBpm ?: heart.average?.toInt() ?: recordedAverage)?.toString() ?: "—"
     val wearing = WorkoutWearingStore(context)
     val catalog = WorkoutData.catalog.associateBy { it.id }
     val progress = muscleProgress(current, records, catalog,
@@ -524,11 +522,12 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
         resultNextGoals(context, current, currentLogs, earlierHistory, progressionSettings, catalog, locale, pounds, poundExercises,
             RoutineLibraryStore(context).load().getOrNull()?.routines?.firstOrNull { it.id == current.routineId })
     } else emptyList()
-    return ResultPresentation(DisplayLabels.title(context, evidence.title), LocaleFormat.formatFullDateTime(date, locale),
-        date.format(DateTimeFormatter.ofPattern("MM.dd EEE", locale)).uppercase(locale), evidence.minutes,
-        finishedVolume(current).totalKg.let { volumeText(volumeUnit.fromKg(it ?: 0.0), it != null, locale) }, exercises,
-        context.getString(R.string.result_vitals, heart.average?.toInt()?.toString() ?: "—", heart.maximum?.toString() ?: "—", kcal?.let { context.getString(R.string.result_approx_kcal, it) } ?: "—kcal"), hits.size,
-        heart.average?.toInt()?.toString() ?: "—", heart.maximum?.toString() ?: "—", kcal?.toString() ?: "—", heart.points.map { it.receivedAtMs to it.bpm }, muscleLines,
+    return ResultPresentation(single?.title(context) ?: DisplayLabels.title(context, evidence.title), LocaleFormat.formatFullDateTime(date, locale),
+        date.format(DateTimeFormatter.ofPattern("MM.dd EEE", locale)).uppercase(locale),
+        if (onlyCardio) cardioMinutes(cardio.sumOf { it.elapsedMs }).toInt() else evidence.minutes,
+        if (onlyCardio) "" else finishedVolume(current).totalKg.let { volumeText(volumeUnit.fromKg(it ?: 0.0), it != null, locale) }, exercises,
+        context.getString(R.string.result_vitals, avgHeart, heart.maximum?.toString() ?: "—", kcal?.let { context.getString(R.string.result_approx_kcal, it) } ?: "—kcal"), hits.size,
+        avgHeart, heart.maximum?.toString() ?: "—", kcal?.toString() ?: "—", heart.points.map { it.receivedAtMs to it.bpm }, muscleLines,
         shortDate = LocaleFormat.formatShortDateTime(date, locale),
         muscleLevels = muscleLevels(current, catalog),
         records = recordItems,

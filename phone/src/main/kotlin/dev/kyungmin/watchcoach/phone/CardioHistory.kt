@@ -110,16 +110,16 @@ internal fun CardioSettings.metrics(context: Context, withUnits: Boolean = true)
     if (machine == CardioMachine.BIKE && watts > 0) add(context.getString(R.string.cardio_watts) to if (withUnits) "$watts W" else watts.toString())
 }
 
-internal fun CardioRecord.metrics(context: Context, withUnits: Boolean = true): List<Pair<String, String>> {
-    val inputs = settings.metrics(context, withUnits)
+private fun CardioRecord.metrics(context: Context): List<Pair<String, String>> {
+    val inputs = settings.metrics(context)
     val locale = context.resources.configuration.locales[0]
     val decimal = NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 2 }
     if (settings.treadmill) {
         val speed = (decimal.clone() as NumberFormat).apply { minimumFractionDigits = 1 }.format(averagePace / 10)
         val distance = decimal.format(requireNotNull(distanceKm))
         return listOf(
-            context.getString(R.string.cardio_avg_speed) to if (withUnits) context.getString(R.string.cardio_speed_value, speed) else speed,
-            context.getString(R.string.cardio_distance) to if (withUnits) "$distance km" else distance,
+            context.getString(R.string.cardio_avg_speed) to context.getString(R.string.cardio_speed_value, speed),
+            context.getString(R.string.cardio_distance) to "$distance km",
         ) + inputs.drop(1)
     }
     if (settings.machine == CardioMachine.STAIRS && pace != null) {
@@ -129,21 +129,79 @@ internal fun CardioRecord.metrics(context: Context, withUnits: Boolean = true): 
 }
 
 /** Steps, and on real stairs the floors gone up and down. */
-internal fun CardioRecord.stepText(context: Context): String? = listOfNotNull(
-    steps?.let {
+private fun CardioRecord.stepText(context: Context): String? = listOfNotNull(
+    steps?.takeIf { it > 0 }?.let {
         val label = if (settings.machine == CardioMachine.STAIRS) R.string.cardio_flights else R.string.cardio_steps
         context.getString(label, NumberFormat.getIntegerInstance().format(it))
     },
-    climbedM?.let { context.getString(R.string.cardio_floors, floors(it), floors(descendedM ?: 0)) },
+    climbedM?.takeIf { it > 0 || descendedM!! > 0 }?.let { context.getString(R.string.cardio_floors, floors(it), floors(descendedM!!)) },
 ).joinToString(" · ").ifEmpty { null }
 
 private fun floors(meters: Int) = NumberFormat.getIntegerInstance().format(Math.round(meters / dev.kyungmin.watchcoach.core.FLOOR_METERS))
 
-internal fun CardioRecord.summary(context: Context, withUnits: Boolean = false): String {
-    val fields = metrics(context, withUnits).map { (label, value) -> "$label $value" }
+internal fun cardioMinutes(elapsedMs: Long) = Math.round(elapsedMs / 60_000.0)
+    .coerceAtLeast(if (elapsedMs > 0) 1 else 0)
+
+internal fun Context.cardioDuration(minutes: Long) = getString(R.string.stats_count_minutes, minutes.toString())
+
+internal data class CardioStat(val value: String, val unit: String, val label: String, val primary: Boolean = false)
+
+internal fun List<CardioRecord>.cardioStats(context: Context): List<CardioStat> {
+    val locale = context.resources.configuration.locales[0]
+    val decimal = NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 2 }
+    fun stat(value: String, unit: String, label: Int) = CardioStat(value, unit, context.getString(label),
+        label == R.string.cardio_distance || label == R.string.cardio_stair_count || label == R.string.cardio_floors_up)
+    fun count(value: Long, unit: Int, label: Int) = stat(NumberFormat.getIntegerInstance(locale).format(value), context.getString(unit), label)
+    val elapsed = sumOf { it.elapsedMs }
+    val machine = first().settings.machine
+    val rows = this
+    val same = rows.all { it.settings.machine == machine }
+    return buildList {
+        when {
+            rows.all { it.settings.treadmill } && elapsed > 0 -> {
+                val distance = rows.sumOf { it.distanceKm!! }
+                add(stat(decimal.format(distance), "km", R.string.cardio_distance))
+                decimal.minimumFractionDigits = 1
+                add(stat(decimal.format(distance * 3_600_000 / elapsed), "km/h", R.string.cardio_avg_speed))
+            }
+            same && machine == CardioMachine.STAIRS -> {
+                if (rows.all { it.steps != null }) rows.sumOf { it.steps!!.toLong() }.takeIf { it > 0 }?.let {
+                    add(count(it, R.string.cardio_stair_unit, R.string.cardio_stair_count))
+                }
+                if (elapsed > 0) {
+                    val level = rows.sumOf { it.averagePace * it.elapsedMs } / elapsed
+                    add(stat(decimal.format(level), "", R.string.cardio_avg_level))
+                }
+            }
+            same && machine == CardioMachine.STAIRWELL && rows.all { it.climbedM != null } -> {
+                val up = rows.sumOf { Math.round(it.climbedM!! / dev.kyungmin.watchcoach.core.FLOOR_METERS) }
+                val down = rows.sumOf { Math.round(it.descendedM!! / dev.kyungmin.watchcoach.core.FLOOR_METERS) }
+                if (up > 0) add(count(up, R.string.cardio_floor_unit, R.string.cardio_floors_up))
+                if (down > 0) add(count(down, R.string.cardio_floor_unit, R.string.cardio_floors_down))
+            }
+            same && machine == CardioMachine.BIKE -> {
+                val settings = rows.first().settings
+                if (rows.all { it.settings.level == settings.level }) add(stat(settings.primary, "", R.string.cardio_intensity))
+                if (settings.watts > 0 && rows.all { it.settings.watts == settings.watts }) add(stat(settings.watts.toString(), "W", R.string.cardio_watts))
+            }
+        }
+    }
+}
+
+internal fun CardioRecord.details(context: Context): String = buildList {
+    if (elapsedMs > 0) add(context.cardioDuration(cardioMinutes(elapsedMs)))
+    if (settings.treadmill) {
+        if (elapsedMs > 0) add("${listOf(this@details).cardioStats(context).first().value} km")
+        if (settings.gradeHalves > 0) add("${context.getString(R.string.cardio_grade)} ${context.getString(R.string.cardio_grade_value, settings.secondary)}")
+    } else metrics(context).forEach { (name, value) -> add("$name $value") }
+    stepText(context)?.let(::add)
+}.joinToString(" · ")
+
+internal fun CardioRecord.summary(context: Context): String {
+    val fields = metrics(context).map { (label, value) -> "$label $value" }
     val measures = buildList {
         add("${kcal}kcal")
-        averageBpm?.let { add("♥ $it") }
+        averageBpm?.let { add("${context.getString(R.string.result_avg_hr)} $it bpm") }
         stepText(context)?.let(::add)
     }
     return listOf(cardioTime(elapsedMs), fields.joinToString(" · "), measures.joinToString(" · ")).filter { it.isNotEmpty() }.joinToString("\n")

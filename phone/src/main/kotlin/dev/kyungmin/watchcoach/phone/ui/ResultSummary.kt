@@ -1,8 +1,5 @@
 package dev.kyungmin.watchcoach.phone.ui
 
-import dev.kyungmin.watchcoach.phone.metrics
-import dev.kyungmin.watchcoach.phone.stepText
-
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -35,17 +32,6 @@ import dev.kyungmin.watchcoach.phone.R
 @Composable
 internal fun ResultBody(data: ResultPresentation, growth: Boolean = true) {
     Column(Modifier.fillMaxWidth()) {
-        data.cardio?.let { record ->
-            val context = LocalContext.current
-            Column(Modifier.fillMaxWidth().kPanel(KShape.Panel).padding(horizontal = 16.dp)) {
-                val metrics = record.metrics(context)
-                if (metrics.isNotEmpty()) MetricGrid(metrics.map { (label, value) -> value to label })
-                else Spacer(Modifier.height(16.dp))
-                record.stepText(context)?.let {
-                    Text(it, color = ResultBone, fontSize = 18.sp, modifier = Modifier.padding(bottom = 16.dp))
-                }
-            }
-        }
         if (data.muscleLevels.isNotEmpty()) BodyMapCard(data.muscleLevels)
         if (growth && data.muscleLines.isNotEmpty()) MuscleProgressCard(data)
     }
@@ -95,6 +81,10 @@ internal fun ResultSharePicture(data: ResultPresentation, modifier: Modifier) {
                 ResultHeadlineStats(data)
                 Spacer(Modifier.height(8.dp))
                 ResultBody(data, growth = false)
+                if (data.cardioRows.isNotEmpty()) {
+                    data.exercises.filter { it.cardio != null }.forEach { ExerciseResultCard(it) }
+                    ResultVitals(data)
+                }
                 data.exercises.firstOrNull { e -> e.sets.any { it.record } }?.let { record ->
                     Column(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(KTheme.palette.accentCard).padding(11.dp, 9.dp)) {
                         Text(stringResource(R.string.result_pr), color = ResultMint, fontSize = 12.sp)

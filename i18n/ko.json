@@ -6916,6 +6916,31 @@
       "context": "Cardio flights",
       "maxChars": 30
     },
+    "cardio_stair_count": {
+      "text": "계단 수",
+      "scope": "phone",
+      "context": "Cardio result label or unit"
+    },
+    "cardio_floors_up": {
+      "text": "오른 층수",
+      "scope": "phone",
+      "context": "Cardio result label or unit"
+    },
+    "cardio_floors_down": {
+      "text": "내려간 층수",
+      "scope": "phone",
+      "context": "Cardio result label or unit"
+    },
+    "cardio_stair_unit": {
+      "text": "계단",
+      "scope": "phone",
+      "context": "Cardio result label or unit"
+    },
+    "cardio_floor_unit": {
+      "text": "층",
+      "scope": "phone",
+      "context": "Cardio result label or unit"
+    },
     "cardio_floors": {
       "text": "↑ %1$s층 · ↓ %2$s층",
       "scope": "common",

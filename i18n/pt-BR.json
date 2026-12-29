@@ -5005,6 +5005,26 @@
    "text": "%1$s degraus",
    "srcHash": "8b715905"
   },
+  "cardio_stair_count": {
+   "text": "Degraus",
+   "srcHash": "28004c7f"
+  },
+  "cardio_floors_up": {
+   "text": "Andares subidos",
+   "srcHash": "b4a219c6"
+  },
+  "cardio_floors_down": {
+   "text": "Andares descidos",
+   "srcHash": "a0c118b3"
+  },
+  "cardio_stair_unit": {
+   "text": "degraus",
+   "srcHash": "cbd5d64a"
+  },
+  "cardio_floor_unit": {
+   "text": "andares",
+   "srcHash": "5987e716"
+  },
   "cardio_floors": {
    "text": "↑ %1$s · ↓ %2$s andares",
    "srcHash": "0a1a3bfa"

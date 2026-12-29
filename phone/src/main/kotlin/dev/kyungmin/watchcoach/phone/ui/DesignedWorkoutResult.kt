@@ -2,6 +2,7 @@ package dev.kyungmin.watchcoach.phone.ui
 
 import dev.kyungmin.watchcoach.phone.R
 import dev.kyungmin.watchcoach.phone.countText
+import dev.kyungmin.watchcoach.phone.summary
 import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.content.ClipData
@@ -205,8 +206,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                         ResultBody(data)
                         Spacer(Modifier.height(6.dp))
                         data.exercises.forEach { ExerciseResultCard(it) }
-                        // No watch heart data, no heart card.
-                        if (data.hasHeart) { Spacer(Modifier.height(10.dp)); ResultHeartCard(data) }
+                        ResultVitals(data)
                         Spacer(Modifier.height(12.dp))
                     } ?: Text(if (readFailed) stringResource(R.string.result_load_failed) else stringResource(R.string.result_loading), color = ResultMuted)
                     if (readFailed) TextButton(onClick = tapAction { retry++ }) { Text(stringResource(R.string.action_retry), color = ResultMint) }
@@ -250,11 +250,12 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                 else Column(picture.fillMaxWidth().background(resultPalette.resultCard).padding(16.dp, 18.dp)) {
                     Text(data.date, color = ResultMuted, fontSize = 12.sp)
                     Text(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, data.title), color = ResultBone, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(12.dp)); ResultNumbers(data, true)
+                    Spacer(Modifier.height(12.dp))
+                    if (data.cardioRows.isEmpty()) ResultNumbers(data, true) else ResultHeadlineStats(data)
                     data.exercises.forEach { ExerciseResultCard(it, export = true) }
-                    if (data.cardio != null) ResultBody(data)
+                    if (data.cardioRows.isNotEmpty()) ResultVitals(data)
                     Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        if (data.cardio == null) Text(data.vitals, color = ResultMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                        if (data.cardioRows.isEmpty()) Text(data.vitals, color = ResultMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
                         else Spacer(Modifier.weight(1f))
                         Text("WatchCoach", color = ResultBone, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
@@ -268,8 +269,8 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                     read?.let { data ->
                         val title = dev.kyungmin.watchcoach.phone.DisplayLabels.title(context, data.title)
                         (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(title,
-                            if (data.cardioOnly.isNotEmpty()) "${data.date}\n$title\n" + (data.cardio?.let { data.vitals } ?: data.exercises.joinToString("\n\n") { "${it.name}\n${it.best}" })
-                            else "${data.date}\n$title\n${context.countText(R.plurals.result_export_overview, data.setCount, data.minutes, data.volumeWithUnit, data.setCount)}\n" + data.exercises.joinToString("\n") { e -> e.name + " · " + if (detailed && e.cardio == null) e.sets.joinToString(" / ") { it.today } else e.best }))
+                            if (data.cardioOnly.isNotEmpty()) "${data.date}\n$title\n" + data.exercises.joinToString("\n\n") { "${it.name}\n${it.cardio!!.summary(context)}" }
+                            else "${data.date}\n$title\n${context.countText(R.plurals.result_export_overview, data.setCount, data.minutes, data.volumeWithUnit, data.setCount)}\n" + data.exercises.joinToString("\n") { e -> e.name + " · " + (e.cardio?.summary(context) ?: if (detailed) e.sets.joinToString(" / ") { it.today } else e.best) }))
                     }
                 }
             }
@@ -472,15 +473,15 @@ internal fun ResultHeadlineStats(data: ResultPresentation) {
         val valueSp = (30f * minOf(1f, 1.25f / fontScale) * widthCap).sp
         val unitSp = (14f * minOf(1f, 1.25f / fontScale) * widthCap).sp
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            // The heart card below already has the calories and heart rate.
-            val stats = data.headline(LocalContext.current).let { if (data.cardioOnly.isNotEmpty() && data.hasHeart) it.take(1) else it }
+            val stats = data.headline(LocalContext.current)
+            val cardio = data.cardioOnly.isNotEmpty()
             stats.forEachIndexed { i, (value, unit, label) ->
-                Column(Modifier.weight(if (data.cardioOnly.isNotEmpty()) 1f else if (i == 1) 1.4f else 1f)) {
+                Column(Modifier.weight(if (cardio) 1f else if (i == 1) 1.4f else 1f)) {
                     Text(androidx.compose.ui.text.buildAnnotatedString {
                         append(value)
                         if (unit.isNotEmpty()) { pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = unitSp, color = ResultMuted, fontWeight = FontWeight.Normal)); append(" $unit"); pop() }
-                    }, color = ResultMint, fontSize = if (data.cardioOnly.isNotEmpty()) valueSp * .8f else valueSp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    FitText(label, ResultMuted, 12.sp, maxLines = 2)
+                    }, color = ResultMint, fontSize = if (cardio && value.length + unit.length > 7) valueSp * .8f else valueSp, fontWeight = FontWeight.SemiBold, maxLines = if (cardio) 2 else 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    FitText(label, ResultMuted, 12.sp, maxLines = if (cardio) 3 else 2)
                 }
             }
         }
@@ -528,6 +529,16 @@ private fun BeatingHeart(bpm: Int?, size: androidx.compose.ui.unit.Dp) {
 }
 
 @Composable
+internal fun ResultVitals(data: ResultPresentation) {
+    if (data.hasHeart) {
+        Spacer(Modifier.height(10.dp))
+        ResultHeartCard(data)
+    } else if (data.cardioRows.isNotEmpty() && data.headline(LocalContext.current).none { it.second == "kcal" } && data.kcal != "—") {
+        Text("${stringResource(R.string.result_calories)} ${data.kcal} kcal", color = ResultMuted, fontSize = 13.sp)
+    }
+}
+
+@Composable
 private fun ResultHeartCard(data: ResultPresentation) {
     val fontScale = LocalDensity.current.fontScale
     val avgSp = (28f * minOf(1f, 1.25f / fontScale)).sp
@@ -548,7 +559,8 @@ private fun ResultHeartCard(data: ResultPresentation) {
             }
             Spacer(Modifier.height(6.dp))
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf(Triple(stringResource(R.string.result_max_hr), data.maxHeart, "bpm"), Triple(stringResource(R.string.result_calories), data.kcal, "kcal")).forEach { (label, value, unit) ->
+                listOf(Triple(stringResource(R.string.result_max_hr), data.maxHeart, "bpm"), Triple(stringResource(R.string.result_calories), data.kcal, "kcal"))
+                    .filter { data.cardioRows.isEmpty() || it.second != "—" }.forEach { (label, value, unit) ->
                     Row(verticalAlignment = Alignment.Bottom) {
                         FitText(label, ResultMuted, 10.5.sp * detailScale, Modifier.widthIn(min = 54.dp).padding(end = 4.dp))
                         if (unit == "bpm") BeatingHeart(value.toIntOrNull(), 12.dp) else Spacer(Modifier.width(12.dp))   // same slot, so the numbers line up
@@ -621,25 +633,16 @@ private fun ResultExercisePreview(id: String) {
 
 @Composable
 internal fun ExerciseResultCard(exercise: ResultExercise, export: Boolean = false, initiallyExpanded: Boolean = false) {
-    if (exercise.cardio != null) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (!export) ResultExercisePreview(exercise.exerciseId)
-            Column(Modifier.weight(1f)) {
-                Text(exercise.name, color = ResultBone, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                Text(exercise.best, color = ResultMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
-            }
-        }
-        return
-    }
+    val cardio = exercise.cardio != null
     var expanded by remember(exercise) { mutableStateOf(initiallyExpanded) }
     Column(Modifier.fillMaxWidth().then(if (export) Modifier.padding(top = 6.dp).clip(RoundedCornerShape(8.dp)).background(ResultRaised) else Modifier)) {
         val side = if (export) 11.dp else 0.dp
-        BoxWithConstraints(Modifier.fillMaxWidth().then(if (export) Modifier else Modifier.tapClickable { expanded = !expanded })) {
+        BoxWithConstraints(Modifier.fillMaxWidth().then(if (export || cardio) Modifier else Modifier.tapClickable { expanded = !expanded })) {
             // Large text on a narrow screen: the change goes under the name so the name keeps its room.
             val stacked = !export && maxWidth.value / LocalDensity.current.fontScale < 270f
             val change: @Composable (Alignment.Horizontal) -> Unit = { align ->
                 Column(horizontalAlignment = align) {
-                    if (exercise.changed && !export) Text(stringResource(R.string.result_since_last), color = ResultMuted, fontSize = 11.sp)
+                    if (exercise.changed && (!export || cardio)) Text(stringResource(R.string.result_since_last), color = ResultMuted, fontSize = 11.sp)
                     Text(exercise.delta, color = if (exercise.direction == 1) ResultMint else if (exercise.direction == -1) ResultBone else ResultMuted, fontSize = (if (export) 12 else if (exercise.changed) 16 else 13).sp,
                         fontWeight = if (exercise.changed) FontWeight.SemiBold else FontWeight.Normal)
                 }
@@ -661,11 +664,12 @@ internal fun ExerciseResultCard(exercise: ResultExercise, export: Boolean = fals
                             }
                         }
                     }
-                    if (!export) Text(countLabel(R.plurals.result_exercise_best, exercise.sets.size, exercise.sets.size, exercise.best), color = ResultMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+                    if (cardio) Text(exercise.best, color = ResultMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
+                    else if (!export) Text(countLabel(R.plurals.result_exercise_best, exercise.sets.size, exercise.sets.size, exercise.best), color = ResultMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
                     if (stacked) Box(Modifier.padding(top = 3.dp)) { change(Alignment.Start) }
                 }
                 if (!stacked) Box(Modifier.padding(start = 8.dp)) { change(Alignment.End) }
-                if (!export) {
+                if (!export && !cardio) {
                     val turn by animateFloatAsState(if (expanded) 180f else 0f, tween(240, easing = FastOutSlowInEasing), label = "chev")
                     val chevron = ResultMuted
                     Canvas(Modifier.padding(start = 10.dp).size(14.dp, 8.dp).graphicsLayer { rotationZ = turn }) {
@@ -675,7 +679,7 @@ internal fun ExerciseResultCard(exercise: ResultExercise, export: Boolean = fals
                 }
             }
         }
-        androidx.compose.animation.AnimatedVisibility(visible = expanded || export,
+        androidx.compose.animation.AnimatedVisibility(visible = !cardio && (expanded || export),
             enter = androidx.compose.animation.expandVertically(tween(240, easing = FastOutSlowInEasing)) + androidx.compose.animation.fadeIn(tween(200)),
             exit = androidx.compose.animation.shrinkVertically(tween(220, easing = FastOutSlowInEasing)) + androidx.compose.animation.fadeOut(tween(120))) {
         Column(Modifier.padding(horizontal = if (export) 11.dp else 0.dp).padding(bottom = if (export) 9.dp else 10.dp)) {

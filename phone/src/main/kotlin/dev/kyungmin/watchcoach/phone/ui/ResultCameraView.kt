@@ -1,8 +1,5 @@
 package dev.kyungmin.watchcoach.phone.ui
 
-import dev.kyungmin.watchcoach.phone.cardioTime
-import dev.kyungmin.watchcoach.phone.metrics
-import dev.kyungmin.watchcoach.phone.stepText
 
 import dev.kyungmin.watchcoach.phone.R
 import dev.kyungmin.watchcoach.phone.countText
@@ -1420,21 +1417,21 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
     ) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private fun photoStats(data: ResultPresentation): String {
-            val rows = data.cardioOnly
-            if (rows.isEmpty()) return context.countText(
+            val stats = if (data.cardioOnly.isEmpty()) listOf(context.countText(
                 R.plurals.result_photo_volume_sets, data.setCount, data.volumeWithUnit, data.setCount,
-            )
-            return listOfNotNull("${rows.sumOf { it.kcal }} kcal", data.avgHeart.takeIf { it != "—" }?.let { "$it bpm" }, data.cardio?.stepText(context))
-                .joinToString(" · ")
+            )) else data.headline(context).drop(1).map { (value, unit, _) -> "$value $unit".trim() }
+            if (data.cardioRows.isEmpty()) return stats.single()
+            return (stats + listOfNotNull(
+                "${data.kcal} kcal".takeIf { data.kcal != "—" && stats.none { it.endsWith("kcal") } },
+                "${data.avgHeart} bpm".takeIf { data.avgHeart != "—" },
+            )).joinToString(" · ")
         }
 
         private fun photoLines(data: ResultPresentation): List<String> =
-            data.cardio?.metrics(context)?.map { (label, value) -> "$label $value" }
-                ?.ifEmpty { listOf(dev.kyungmin.watchcoach.phone.DisplayLabels.title(context, data.title)) }
-                ?: data.exercises.map {
-                    if (it.cardio != null) "${it.name} · ${cardioTime(it.cardio.elapsedMs)}"
-                    else context.countText(R.plurals.result_photo_exercise_sets, it.sets.size, it.name, it.sets.size)
-                }
+            data.exercises.flatMap {
+                if (it.cardio != null) listOf("${it.name} · ${it.delta}", it.best)
+                else listOf(context.countText(R.plurals.result_photo_exercise_sets, it.sets.size, it.name, it.sets.size))
+            }
 
         fun regions(safe: RectF, data: ResultPresentation): List<RectF> {
             val u = safe.width() / 100
@@ -1442,8 +1439,8 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
                 paint.textSize = size * u; paint.typeface = typefaceBold
                 return paint.measureText(value)
             }
-            val duration = data.cardio?.let { cardioTime(it.elapsedMs) } ?: data.minutes.toString()
-            val unit = if (data.cardio == null) context.getString(R.string.unit_min_short) else ""
+            val duration = data.minutes.toString()
+            val unit = context.getString(R.string.unit_min_short)
             val title = dev.kyungmin.watchcoach.phone.DisplayLabels.title(context, data.title)
             val headWidth = maxOf(
                 width("${data.photoDate} · $title", 2.8f),
@@ -1481,8 +1478,8 @@ internal class ResultCameraView(context: Context, private val owner: LifecycleOw
             val x = safe.left + 4.2f * u; val y = safe.top + 4 * u
             val title = dev.kyungmin.watchcoach.phone.DisplayLabels.title(context, data.title)
             text(c, "${data.photoDate} · $title", x, y, 2.8f * u, ink(colors[0]), true, opacity = opacity)
-            val duration = data.cardio?.let { cardioTime(it.elapsedMs) } ?: data.minutes.toString()
-            val unit = if (data.cardio == null) context.getString(R.string.unit_min_short) else ""
+            val duration = data.minutes.toString()
+            val unit = context.getString(R.string.unit_min_short)
             text(c, duration, x, y + 4.92f * u, 11.8f * u, ink(colors[0]), true, opacity = opacity)
             paint.textSize = 11.8f * u; paint.typeface = typefaceBold
             val numWidth = paint.measureText(duration)

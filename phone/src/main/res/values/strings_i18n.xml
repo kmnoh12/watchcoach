@@ -116,7 +116,10 @@
     <string name="capture_status_received">Detailed analysis available</string>
     <string name="cardio_end">End</string>
     <string name="cardio_flights">%1$s stairs</string>
+    <string name="cardio_floor_unit">floors</string>
     <string name="cardio_floors">↑ %1$s · ↓ %2$s floors</string>
+    <string name="cardio_floors_down">Floors down</string>
+    <string name="cardio_floors_up">Floors up</string>
     <string name="cardio_grade">Incline</string>
     <string name="cardio_grade_value">%1$s%%</string>
     <string name="cardio_home">Cardio</string>
@@ -129,6 +132,8 @@
     <string name="cardio_match_machine">Match the machine</string>
     <string name="cardio_speed">Speed</string>
     <string name="cardio_speed_value">%1$s km/h</string>
+    <string name="cardio_stair_count">Stairs</string>
+    <string name="cardio_stair_unit">steps</string>
     <string name="cardio_start">Start</string>
     <string name="cardio_start_speed">Start speed</string>
     <string name="cardio_steps">%1$s steps</string>

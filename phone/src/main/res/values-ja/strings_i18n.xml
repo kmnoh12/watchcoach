@@ -116,7 +116,10 @@
     <string name="capture_status_received">受信データの詳細分析を確認できます</string>
     <string name="cardio_end">終了</string>
     <string name="cardio_flights">%1$s段</string>
+    <string name="cardio_floor_unit">階</string>
     <string name="cardio_floors">↑ %1$s階 · ↓ %2$s階</string>
+    <string name="cardio_floors_down">下りた階数</string>
+    <string name="cardio_floors_up">上った階数</string>
     <string name="cardio_grade">傾斜</string>
     <string name="cardio_grade_value">%1$s%%</string>
     <string name="cardio_home">有酸素</string>
@@ -129,6 +132,8 @@
     <string name="cardio_match_machine">マシンと同じに</string>
     <string name="cardio_speed">速度</string>
     <string name="cardio_speed_value">%1$s km/h</string>
+    <string name="cardio_stair_count">段数</string>
+    <string name="cardio_stair_unit">段</string>
     <string name="cardio_start">開始</string>
     <string name="cardio_start_speed">開始速度</string>
     <string name="cardio_steps">%1$s歩</string>

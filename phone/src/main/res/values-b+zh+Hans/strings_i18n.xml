@@ -116,7 +116,10 @@
     <string name="capture_status_received">可查看已接收数据的详细分析</string>
     <string name="cardio_end">结束</string>
     <string name="cardio_flights">%1$s阶</string>
+    <string name="cardio_floor_unit">层</string>
     <string name="cardio_floors">↑ %1$s层 · ↓ %2$s层</string>
+    <string name="cardio_floors_down">下楼层数</string>
+    <string name="cardio_floors_up">上楼层数</string>
     <string name="cardio_grade">坡度</string>
     <string name="cardio_grade_value">%1$s%%</string>
     <string name="cardio_home">有氧</string>
@@ -129,6 +132,8 @@
     <string name="cardio_match_machine">与器械保持一致</string>
     <string name="cardio_speed">速度</string>
     <string name="cardio_speed_value">%1$s km/h</string>
+    <string name="cardio_stair_count">台阶数</string>
+    <string name="cardio_stair_unit">阶</string>
     <string name="cardio_start">开始</string>
     <string name="cardio_start_speed">起始速度</string>
     <string name="cardio_steps">%1$s步</string>

@@ -5005,6 +5005,26 @@
    "text": "%1$s Stufen",
    "srcHash": "8b715905"
   },
+  "cardio_stair_count": {
+   "text": "Stufen",
+   "srcHash": "28004c7f"
+  },
+  "cardio_floors_up": {
+   "text": "Etagen aufwärts",
+   "srcHash": "b4a219c6"
+  },
+  "cardio_floors_down": {
+   "text": "Etagen abwärts",
+   "srcHash": "a0c118b3"
+  },
+  "cardio_stair_unit": {
+   "text": "Stufen",
+   "srcHash": "cbd5d64a"
+  },
+  "cardio_floor_unit": {
+   "text": "Etagen",
+   "srcHash": "5987e716"
+  },
   "cardio_floors": {
    "text": "↑ %1$s · ↓ %2$s Etagen",
    "srcHash": "0a1a3bfa"

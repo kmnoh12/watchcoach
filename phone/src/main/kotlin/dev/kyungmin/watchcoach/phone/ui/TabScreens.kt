@@ -2,8 +2,10 @@ package dev.kyungmin.watchcoach.phone.ui
 
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
-import dev.kyungmin.watchcoach.phone.summary
-import dev.kyungmin.watchcoach.phone.day
+import dev.kyungmin.watchcoach.phone.cardioDuration
+import dev.kyungmin.watchcoach.phone.cardioMinutes
+import dev.kyungmin.watchcoach.phone.cardioStats
+import dev.kyungmin.watchcoach.phone.CardioStat
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.Role
@@ -589,14 +591,21 @@ private fun RecordCard(record: WorkoutRecord, selecting: Boolean, checked: Boole
         val veryLarge = veryLargeText()
         val stackVolume = veryLarge || (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f &&
             !dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(androidx.compose.ui.platform.LocalContext.current))
+        val context = LocalContext.current
+        val calories = record.cardio.sumOf { it.kcal }
+        val primary = if (record.cardioOnly) record.cardio.cardioStats(context).firstOrNull { it.primary } else null
+        val metric = primary ?: if (record.cardioOnly && calories > 0)
+            CardioStat(calories.toString(), "kcal", context.getString(R.string.result_calories)) else null
         val volume: @Composable (Alignment.Horizontal) -> Unit = { side ->
             Column(horizontalAlignment = side, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(androidx.compose.ui.text.buildAnnotatedString {
                     val unit = statsUnit()
-                    append(volumeText(kotlin.math.round(unit.fromKg(record.volumeKg)), record.volumeKnown, locale))
-                    withStyle(androidx.compose.ui.text.SpanStyle(color = KColors.Muted, fontSize = 12.sp, fontWeight = FontWeight.Normal)) { append(" ${unit.label}") }
+                    append(metric?.value ?: volumeText(kotlin.math.round(unit.fromKg(record.volumeKg)), record.volumeKnown, locale))
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = KColors.Muted, fontSize = 12.sp, fontWeight = FontWeight.Normal)) {
+                        append(" ${metric?.unit ?: unit.label}")
+                    }
                 }, color = KColors.White, fontSize = 17.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.2).sp, style = RecordNumerals)
-                Text(stringResource(R.string.stats_volume), color = KColors.Muted, fontSize = 12.sp)
+                Text(metric?.label ?: stringResource(R.string.stats_volume), color = KColors.Muted, fontSize = 12.sp)
             }
         }
         Column(Modifier.size(if (veryLarge) 60.dp else 48.dp, if (veryLarge) 84.dp else 52.dp).clip(RoundedCornerShape(10.dp)).background(KColors.RecordTile),
@@ -608,15 +617,28 @@ private fun RecordCard(record: WorkoutRecord, selecting: Boolean, checked: Boole
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, record.title), color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp,
                 maxLines = if (stackVolume) 3 else longTextLines(), overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            if (!record.cardioOnly) {
-                Text(countLabel(R.plurals.records_duration_sets, record.sets, record.minutes, record.sets), color = KColors.Soft, fontSize = 13.sp, maxLines = if (veryLarge) 3 else 2, style = RecordNumerals)
-                if (stackVolume) volume(Alignment.Start)
+            val minutes = cardioMinutes(record.cardio.sumOf { it.elapsedMs })
+            val subtitle = if (record.cardioOnly) {
+                listOfNotNull(
+                    context.cardioDuration(minutes).takeIf { minutes > 0 },
+                    "$calories kcal".takeIf { primary != null && calories > 0 },
+                ).joinToString(" · ")
+            } else {
+                val strength = countLabel(R.plurals.records_duration_sets, record.sets, record.minutes, record.sets)
+                if (minutes > 0) "$strength · ${stringResource(R.string.cardio_home)} ${context.cardioDuration(minutes)}" else strength
             }
-            record.cardio.forEach { row ->
-                Text(row.summary(LocalContext.current), color = KColors.Soft, fontSize = 13.sp, style = RecordNumerals)
+            if (subtitle.isNotEmpty()) {
+                val mixed = !record.cardioOnly && record.cardio.isNotEmpty()
+                var size by remember(subtitle, stackVolume) { mutableStateOf(13f) }
+                Text(subtitle, color = KColors.Soft, fontSize = size.sp,
+                    maxLines = if (record.cardio.isNotEmpty()) Int.MAX_VALUE else if (veryLarge) 3 else 2, style = RecordNumerals,
+                    onTextLayout = { layout ->
+                        if (mixed && !stackVolume && layout.lineCount > 1 && size > 11f) size -= 0.5f
+                    })
             }
+            if (stackVolume && (!record.cardioOnly || metric != null)) volume(Alignment.Start)
         }
-        if (!stackVolume && !record.cardioOnly) volume(Alignment.End)
+        if (!stackVolume && (!record.cardioOnly || metric != null)) volume(Alignment.End)
         if (!selecting) Box(Modifier.size(30.dp, 40.dp).semantics { contentDescription = menuDescription }.pressable(onMenu),
             contentAlignment = Alignment.Center) { KIcon(KIcon.Dots, KColors.Muted, size = 20.dp) }
     }

@@ -2790,7 +2790,7 @@ class MainActivity : ComponentActivity() {
                                 if (exercise.cardioMachine != null) {
                                     val rows = CardioHistory(this@MainActivity).load().filter { it.settings.machine == exercise.cardioMachine }
                                     ExerciseRecordOverview(rows.take(4).map { row ->
-                                        row.day.toString() to row.summary(this@MainActivity, true)
+                                        row.day.toString() to row.summary(this@MainActivity)
                                     }, emptyList())
                                 } else ExerciseRecordOverview.from(this@MainActivity, FinishedWorkoutStore(this@MainActivity).historyForRecords(), exercise.id, exercise.kind == ExerciseKind.HOLD) }
                                 .getOrElse {

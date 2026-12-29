@@ -19,6 +19,7 @@ import dev.kyungmin.watchcoach.phone.LiveCardioPaceState
 import dev.kyungmin.watchcoach.core.CardioSettings
 import dev.kyungmin.watchcoach.core.CardioRecord
 import dev.kyungmin.watchcoach.phone.CardioHistory
+import dev.kyungmin.watchcoach.phone.details
 import org.robolectric.RuntimeEnvironment
 import dev.kyungmin.watchcoach.phone.WorkoutData
 import org.junit.Assert.assertEquals
@@ -134,8 +135,12 @@ class CardioScreenTest {
                 ActiveWorkoutScreen(runningCardio(CardioSettings(machine.value), attempt, now), noCardioActions,
                     LiveLine("", "t"), LiveLine("", "t")) { android.view.View(appContext()) }
             } else {
-                val data = ResultPresentation(record.settings.machine.name, "", "", 10, "", emptyList(), "", 0, cardio = record)
-                ResultBody(data)
+                val row = ResultExercise(record.settings.machine.name, record.details(appContext()), "", null, emptyList(), cardio = record)
+                val data = ResultPresentation(record.settings.machine.name, "", "", 10, "", listOf(row), "", 0)
+                androidx.compose.foundation.layout.Column {
+                    ResultHeadlineStats(data)
+                    ExerciseResultCard(row)
+                }
             }
         }
         for (kind in CardioMachine.entries) {
@@ -161,10 +166,10 @@ class CardioScreenTest {
                 120, 135, climbedM = 30.takeIf { realStairs }, descendedM = 12.takeIf { realStairs }, pace = pace)
             compose.waitForIdle()
             if (settings.treadmill) {
-                compose.onNodeWithText("5.25 km/h").assertExists()
+                compose.onNodeWithText("5.25 km/h", substring = true).assertExists()
                 compose.onNodeWithText("0.88 km").assertExists()
             } else if (realStairs) {
-                compose.onNodeWithText("650걸음 · ↑ 10층 · ↓ 4층").assertExists()
+                compose.onNodeWithText("650걸음 · ↑ 10층 · ↓ 4층", substring = true).assertExists()
             }
             compose.onRoot().captureRoboImage("build/outputs/roborazzi/cardio_result_${kind.name}.png")
         }
@@ -318,16 +323,38 @@ class CardioScreenTest {
 
     private fun appContext() = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
 
+    @Test
+    @Config(qualifiers = "ko-rKR-w320dp-h800dp-xhdpi")
+    fun largeTextCardioResultKeepsCaloriesWithoutHeartData() {
+        RuntimeEnvironment.setFontScale(2f)
+        val context = appContext()
+        val record = CardioRecord(java.util.UUID.randomUUID().toString(), 1700000000000, 1606000,
+            CardioSettings(CardioMachine.INCLINE), 183, 216, null)
+        CardioHistory(context).receive(record)
+        val data = loadResultPresentation(context, record.id)
+        compose.setContent {
+            androidx.compose.foundation.layout.Column {
+                ResultHeadlineStats(data)
+                data.exercises.forEach { ExerciseResultCard(it) }
+                ResultVitals(data)
+            }
+        }
+        compose.onNodeWithText("216 kcal", substring = true).assertExists()
+        compose.onNodeWithText("183걸음", substring = true).assertExists()
+        compose.onNodeWithText("평균 심박수").assertDoesNotExist()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/record-large.png")
+    }
+
     @Test fun runningAndFinishedCardioUseTheSameSession() {
         val context = RuntimeEnvironment.getApplication()
         val history = CardioHistory(context)
         val settings = CardioSettings(CardioMachine.INCLINE)
         val start = CardioRecord(java.util.UUID.randomUUID().toString(), System.currentTimeMillis(), 1_606_000, settings, null, 100, null)
         assertEquals(true, dev.kyungmin.watchcoach.phone.FinishedWorkoutStore(context).importCardio(start, true))
-        assertEquals(start, loadResultPresentation(context, start.id).cardio)
+        assertEquals(start, loadResultPresentation(context, start.id).exercises.single().cardio)
         val edited = CardioRecord(start.id, start.startedMs, 1_606_000, settings, 183, 216, 125)
         history.receive(edited)
-        assertEquals(edited, loadResultPresentation(context, start.id).cardio)
+        assertEquals(edited, loadResultPresentation(context, start.id).exercises.single().cardio)
         repeat(26) { i ->
             dev.kyungmin.watchcoach.phone.WorkoutVitalsStore(context)
                 .receive("1|${start.id}|${i + 1}000|${105 + i * 2 % 40}|0|3|WORKING", start.startedMs + i * 60_000L)
@@ -344,11 +371,11 @@ class CardioScreenTest {
                 )
             }
         }
-        compose.waitUntil(15000) { compose.onAllNodesWithText("183걸음").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("26:46").assertExists()
+        compose.waitUntil(15000) { compose.onAllNodesWithText("183걸음", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("27 분").assertExists()
         compose.onNodeWithText("143", substring = true).assertExists()
-        compose.onNodeWithText("4.0 km/h").assertExists()
-        compose.onNodeWithText("15%").assertExists()
+        compose.onNodeWithText("4.0 km/h", substring = true).assertExists()
+        compose.onNodeWithText("15%", substring = true).assertExists()
         compose.onNodeWithText("125", substring = true).assertExists()
         compose.onNodeWithText("216", substring = true).assertExists()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/cardioui-result.png")
@@ -358,7 +385,7 @@ class CardioScreenTest {
         compose.onNodeWithText("공유").assertExists()
         // The next result opened in the same app: real stairs have no machine values, but steps and floors.
         open.value = stairs.id
-        compose.waitUntil(15000) { compose.onAllNodesWithText("1,100걸음 · ↑ 20층 · ↓ 20층").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(15000) { compose.onAllNodesWithText("1,100걸음 · ↑ 20층 · ↓ 20층", substring = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("속도 단계", substring = true).assertDoesNotExist()
     }
 }

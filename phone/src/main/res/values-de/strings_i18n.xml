@@ -116,7 +116,10 @@
     <string name="capture_status_received">Detailanalyse verfügbar</string>
     <string name="cardio_end">Beenden</string>
     <string name="cardio_flights">%1$s Stufen</string>
+    <string name="cardio_floor_unit">Etagen</string>
     <string name="cardio_floors">↑ %1$s · ↓ %2$s Etagen</string>
+    <string name="cardio_floors_down">Etagen abwärts</string>
+    <string name="cardio_floors_up">Etagen aufwärts</string>
     <string name="cardio_grade">Steigung</string>
     <string name="cardio_grade_value">%1$s %%</string>
     <string name="cardio_home">Cardio</string>
@@ -129,6 +132,8 @@
     <string name="cardio_match_machine">Wie am Gerät einstellen</string>
     <string name="cardio_speed">Tempo</string>
     <string name="cardio_speed_value">%1$s km/h</string>
+    <string name="cardio_stair_count">Stufen</string>
+    <string name="cardio_stair_unit">Stufen</string>
     <string name="cardio_start">Start</string>
     <string name="cardio_start_speed">Startgeschwindigkeit</string>
     <string name="cardio_steps">%1$s Schritte</string>

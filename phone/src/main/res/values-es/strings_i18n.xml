@@ -116,7 +116,10 @@
     <string name="capture_status_received">Análisis detallado disponible</string>
     <string name="cardio_end">Terminar</string>
     <string name="cardio_flights">%1$s escalones</string>
+    <string name="cardio_floor_unit">pisos</string>
     <string name="cardio_floors">↑ %1$s · ↓ %2$s pisos</string>
+    <string name="cardio_floors_down">Pisos bajados</string>
+    <string name="cardio_floors_up">Pisos subidos</string>
     <string name="cardio_grade">Pendiente</string>
     <string name="cardio_grade_value">%1$s%%</string>
     <string name="cardio_home">Cardio</string>
@@ -129,6 +132,8 @@
     <string name="cardio_match_machine">Igual que la máquina</string>
     <string name="cardio_speed">Velocidad</string>
     <string name="cardio_speed_value">%1$s km/h</string>
+    <string name="cardio_stair_count">Escalones</string>
+    <string name="cardio_stair_unit">escalones</string>
     <string name="cardio_start">Iniciar</string>
     <string name="cardio_start_speed">Velocidad inicial</string>
     <string name="cardio_steps">%1$s pasos</string>

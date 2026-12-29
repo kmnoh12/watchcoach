@@ -25,7 +25,8 @@ import org.json.JSONObject
 
 internal data class WorkoutSummaryRead(val record: FinishedWorkoutStore.Evidence, val previous: FinishedWorkoutStore.Evidence?,
     val heart: WorkoutHeartSummary, val times: JSONObject?, val energy: JSONObject, val captures: JSONObject,
-    val comparisons: List<dev.kyungmin.watchcoach.core.WorkoutConditionComparison> = WorkoutComparison.compare(record.snapshot, previous?.snapshot))
+    val comparisons: List<dev.kyungmin.watchcoach.core.WorkoutConditionComparison> = WorkoutComparison.compare(record.snapshot, previous?.snapshot),
+    val result: ResultPresentation? = null)
 
 @Composable
 internal fun WorkoutSummaryPanel(sessionId: String) {
@@ -41,7 +42,8 @@ internal fun WorkoutSummaryPanel(sessionId: String) {
             WorkoutSummaryRead(record, records.firstOrNull { it.snapshot.sessionId == previousId },
                 WorkoutVitalsStore(app).summary(sessionId, record.snapshot.startedAtMs, record.finishedAtMs), WorkoutTimeStore(app).read(sessionId),
                 WorkoutEnergyStore(app).estimate(record, profile), WorkoutCaptureStatus(app).read(record.snapshot),
-                WorkoutComparison.compare(record.snapshot, snapshots))
+                WorkoutComparison.compare(record.snapshot, snapshots),
+                if (record.snapshot.plannedSets.any { it.completed && it.cardioRecord != null }) loadResultPresentation(app, sessionId) else null)
         }.getOrNull() }
     }
     loaded?.let { WorkoutSummaryContent(it) }
@@ -52,6 +54,14 @@ internal fun WorkoutSummaryContent(read: WorkoutSummaryRead) {
     val context = LocalContext.current
     val locale = LocaleFormat.activeLocale(context)
     val done = read.record.snapshot.plannedSets.filter { it.completed }
+    read.result?.let { data ->
+        Column(Modifier.fillMaxWidth()) {
+            ResultHeadlineStats(data)
+            data.exercises.forEach { ExerciseResultCard(it) }
+            ResultVitals(data)
+        }
+        return
+    }
     val total = finishedVolume(read.record.snapshot)
     val sessionId = read.record.snapshot.sessionId
     val pounds = remember(sessionId) { FinishedWorkoutStore(context).usePounds(sessionId) }
@@ -99,11 +109,7 @@ internal fun WorkoutSummaryContent(read: WorkoutSummaryRead) {
                     }
                     val volume = WorkoutComparison.totals(sets).volumeKgReps
                     val setsLabel = context.countText(R.plurals.count_sets, sets.size)
-                    if (sets.first().cardioSettings != null) {
-                        sets.mapNotNull { it.cardioRecord }.forEach { row ->
-                            Text(row.summary(context, true), color = KColors.Muted, fontSize = 13.sp)
-                        }
-                    } else if (sets.first().exerciseKind == dev.kyungmin.watchcoach.core.ExerciseKind.HOLD) {
+                    if (sets.first().exerciseKind == dev.kyungmin.watchcoach.core.ExerciseKind.HOLD) {
                         Text("$setsLabel · ${dev.kyungmin.watchcoach.core.HoldExercise.time(sets.sumOf { it.durationSeconds ?: 0 })}", color = KColors.Muted, fontSize = 13.sp)
                     } else Text("$setsLabel · ${volume?.let { weight(it, unit) } ?: context.getString(R.string.summary_volume_unknown)}", color = KColors.Muted, fontSize = 13.sp)
                     if (expanded == id) {

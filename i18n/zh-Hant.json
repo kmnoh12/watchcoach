@@ -4960,6 +4960,26 @@
    "text": "%1$s階",
    "srcHash": "8b715905"
   },
+  "cardio_stair_count": {
+   "text": "階梯數",
+   "srcHash": "28004c7f"
+  },
+  "cardio_floors_up": {
+   "text": "上樓層數",
+   "srcHash": "b4a219c6"
+  },
+  "cardio_floors_down": {
+   "text": "下樓層數",
+   "srcHash": "a0c118b3"
+  },
+  "cardio_stair_unit": {
+   "text": "階",
+   "srcHash": "cbd5d64a"
+  },
+  "cardio_floor_unit": {
+   "text": "層",
+   "srcHash": "5987e716"
+  },
   "cardio_floors": {
    "text": "↑ %1$s層 · ↓ %2$s層",
    "srcHash": "0a1a3bfa"

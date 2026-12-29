@@ -94,7 +94,55 @@ class CardioHistoryTest {
         })
         FinishedWorkoutStore(context).finish(both, "유산소", 15)
         val result = loadResultPresentation(context, "two")
-        assertEquals(listOf("15:00", "101"), result.headline(context).map { it.first })
+        assertEquals(listOf("15", "101"), result.headline(context).map { it.first })
+    }
+
+    @Test fun cardioComparesOnlyEarlierRecordsOfTheSameMachine() {
+        val context = RuntimeEnvironment.getApplication()
+        val store = FinishedWorkoutStore(context)
+        val rows = listOf(24, 27, 27, 20).mapIndexed { index, minutes ->
+            CardioRecord(UUID.randomUUID().toString(), 1700000000000 + index * 3600000L, minutes * 60000L,
+                CardioSettings(CardioMachine.INCLINE), null, 100, null)
+        }
+        rows.reversed().forEach { store.importCardio(it, false) }
+        store.importCardio(rows[0].copy(id = UUID.randomUUID().toString(), startedMs = rows[1].startedMs - 1,
+            settings = CardioSettings(CardioMachine.BIKE)), false)
+        val results = rows.map { loadResultPresentation(context, it.id) }
+        assertEquals(listOf(null, 1, 0, -1), results.map { it.exercises.single().direction })
+        assertEquals("+" + context.cardioDuration(3), results[1].exercises.single().delta)
+        assertFalse(results[1].hasHeart)
+        assertEquals(listOf(context.getString(R.string.unit_min_short), "km", "km/h"), results[1].headline(context).map { it.second })
+    }
+
+    @Test fun missingStairMeasurementsLeaveOnlyTimeAndCalories() {
+        val context = RuntimeEnvironment.getApplication()
+        val record = CardioRecord(UUID.randomUUID().toString(), 1700000000000, 600000,
+            CardioSettings(CardioMachine.STAIRWELL), null, 64, null)
+        FinishedWorkoutStore(context).importCardio(record, false)
+        val result = loadResultPresentation(context, record.id)
+        assertEquals(listOf("10", "64"), result.headline(context).map { it.first })
+        assertEquals(context.cardioDuration(10), result.exercises.single().best)
+        assertFalse(result.hasHeart)
+    }
+
+    @Test fun mixedWorkoutCountsCardioCaloriesOnceAndKeepsStrengthUnits() {
+        val context = RuntimeEnvironment.getApplication()
+        val record = CardioRecord(UUID.randomUUID().toString(), 1700000000000, 600000,
+            CardioSettings(CardioMachine.BIKE), null, 100, 128)
+        val snapshot = record.asSnapshot()
+        val strength = PlannedSetSnapshot(0, "lat_pull_down", 0, 10, 50.0, true,
+            exerciseName = "랫풀다운", performedReps = 10, repSource = SetRepSource.MANUAL)
+        val mixed = snapshot.copy(sessionId = "mixed", plannedSets = listOf(strength, snapshot.plannedSets.single().copy(exerciseIndex = 1)))
+        UserProfileStore(context).saveDeviceProfile(DeviceWorkoutProfile(WorkoutProfile(
+            weightKg = 80.0, ageYears = 30, weightMeasuredOn = record.day.toString(), calorieBasis = "RESISTANCE_MULTIPLE_8_15")))
+        WorkoutWearingStore(context).beginSession("mixed", null).getOrThrow()
+        FinishedWorkoutStore(context).finish(mixed, "등", 30, usePounds = true)
+        val result = loadResultPresentation(context, "mixed")
+        assertEquals(30, result.minutes)
+        assertEquals(1, result.setCount)
+        assertEquals("lb", result.volumeUnit)
+        assertEquals("170", result.kcal)
+        assertEquals(listOf("lat_pull_down", record.settings.machine.exerciseId), result.exercises.map { it.exerciseId })
     }
 
     @Test fun theCardioAnOlderVersionWasRunningIsSavedAndTheWatchResultReplacesIt() {
@@ -129,8 +177,9 @@ class CardioHistoryTest {
         assertEquals(listOf(row), history.load())
         val summary = row.summary(context)
         assertTrue(summary.contains("10:00"))
-        assertFalse(summary.contains("km/h"))
-        assertFalse(summary.contains("%"))
+        assertTrue(summary.contains("km/h"))
+        assertTrue(summary.contains("15%"))
+        assertTrue(summary.contains(context.getString(R.string.result_avg_hr) + " 130 bpm"))
         assertEquals(1, WatchOverviewPublisher.snapshot(context).getInt("weekWorkoutCount"))
         assertEquals(row.id, WorkoutLogStore(context).load().single().sessionId)
         assertEquals(row, FinishedWorkoutStore(context).allEvidence().single().snapshot.plannedSets.single().cardioRecord)

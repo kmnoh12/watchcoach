@@ -116,7 +116,10 @@
     <string name="capture_status_received">Análise detalhada disponível</string>
     <string name="cardio_end">Encerrar</string>
     <string name="cardio_flights">%1$s degraus</string>
+    <string name="cardio_floor_unit">andares</string>
     <string name="cardio_floors">↑ %1$s · ↓ %2$s andares</string>
+    <string name="cardio_floors_down">Andares descidos</string>
+    <string name="cardio_floors_up">Andares subidos</string>
     <string name="cardio_grade">Inclinação</string>
     <string name="cardio_grade_value">%1$s%%</string>
     <string name="cardio_home">Cardio</string>
@@ -129,6 +132,8 @@
     <string name="cardio_match_machine">Igual à do aparelho</string>
     <string name="cardio_speed">Velocidade</string>
     <string name="cardio_speed_value">%1$s km/h</string>
+    <string name="cardio_stair_count">Degraus</string>
+    <string name="cardio_stair_unit">degraus</string>
     <string name="cardio_start">Iniciar</string>
     <string name="cardio_start_speed">Velocidade inicial</string>
     <string name="cardio_steps">%1$s passos</string>

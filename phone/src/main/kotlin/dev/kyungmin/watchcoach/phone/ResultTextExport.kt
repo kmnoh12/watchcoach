@@ -50,7 +50,7 @@ internal object ResultTextExport {
             appendLine(DisplayLabels.exerciseName(context, sets.first().exerciseId, sets.first().exerciseName.ifBlank { context.getString(R.string.stats_workouts) }))
             sets.sortedBy { it.setIndex }.forEachIndexed { index, set ->
                 set.cardioRecord?.let {
-                    appendLine(it.summary(context, withUnits = true))
+                    appendLine(it.summary(context))
                     return@forEachIndexed
                 }
                 val type = SetType.entries.firstOrNull { it.storageValue == set.setType }
