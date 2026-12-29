@@ -2372,6 +2372,66 @@ def inverted_row(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def spider_arms(rig, c, acts, P, S, info):
+    """keep both upper arms hanging nearly vertically and curl purely at the elbows"""
+    F = len(S)
+    t = acts
+    ref = F // 2
+    ref_c = int(round(np.interp(acts[ref], c.acts, np.arange(c.n))))
+    idx = np.interp(c.acts, acts, np.arange(F)).round().astype(int)
+    bx = c.boxes()
+
+    for s, sg in (("l", 1.0), ("r", -1.0)):
+        sh = joint(rig, S, "upperarm_" + s)
+        u, l, h = (rig.ni[n + s] for n in ("upperarm_", "lowerarm_", "hand_"))
+        Lu = np.linalg.norm(rig.P[l] - rig.P[u])
+        Lf = np.linalg.norm(rig.P[h] - rig.P[l])
+        # Lock upper arm nearly straight down, just clear of the incline bench pad (|x| <= 0.135).
+        u_arm = nrm(np.array([.20 * sg, -.05, -.98]))
+        elbow = sh + u_arm * Lu
+        # Pure elbow curl from hanging straight down (-80 deg) to peak flexion (+48 deg) in front of the bench.
+        phi = np.radians(-80.0 + 128.0 * t)
+        # Keep wrist slightly wider than elbow so inner dumbbell heads clear the bench pad throughout the curl.
+        fx = np.full(F, .29 * sg)
+        fyz = np.sqrt(1.0 - fx ** 2)
+        fore = np.stack([fx, -fyz * np.cos(phi), fyz * np.sin(phi)], 1)
+        wrist = elbow + fore * Lf
+
+        # Carry the mid-rep fitted hand + dumbbell rigidly with the forearm rotation.
+        w_ref = joint(rig, S, "hand_" + s)[ref]
+        el_ref = info[s]["elbow"][ref]
+        f_ref = nrm(w_ref - el_ref)
+        # Align forearm axis and keep palm facing upward/toward the curl direction (supinated).
+        T = swing(np.repeat(f_ref[None], F, 0), fore, np.broadcast_to([sg, 0., 0.], fore.shape))
+        D = about(T, np.repeat(w_ref[None], F, 0))
+        D[:, :3, 3] += wrist - w_ref
+        hand_bones = [j for j in rig.hand if rig.names[j].endswith("_" + s)]
+        H_ref = S[ref:ref + 1, hand_bones].copy()
+        for i, j in enumerate(hand_bones):
+            S[:, j] = D @ H_ref[:, i]
+        ids = rig.OW[:, hand_bones].sum(1) > .3
+        P[:, ids] = P[ref:ref + 1, ids]
+        info["hand0"][:, 0 if s == "l" else 1] = info["hand0"][ref:ref + 1, 0 if s == "l" else 1]
+        info[s]["elbow"] = elbow
+        place_arm(rig, S, info, s, wrist=wrist)
+
+        # Apply the same rigid transform to this side's moving dumbbell parts.
+        Dc = D[idx]
+        side_recs = [i for i, r in enumerate(c.recs) if len(r["pos"]) > 1 and ((bx[i][0][0] + bx[i][1][0]) * sg > 0)]
+        side_objs = [i for i, (_, v, m) in enumerate(c.objs) if len(m) > 1 and
+                     ((v @ m[0, :3, :3] + m[0, 3, :3])[:, 0].mean() * sg > 0)]
+        for i in side_recs:
+            c.recs[i]["pos"] = np.repeat(c.recs[i]["pos"][ref_c:ref_c + 1], c.n, 0)
+            c.recs[i]["q"] = np.repeat(c.recs[i]["q"][ref_c:ref_c + 1], c.n, 0)
+            c.recs[i]["s"] = np.repeat(c.recs[i]["s"][ref_c:ref_c + 1], c.n, 0)
+            c.recs[i]["edited"] = True
+        for i in side_objs:
+            o, v, m = c.objs[i]
+            c.objs[i] = (o, v, np.repeat(m[ref_c:ref_c + 1], c.n, 0))
+        c.rigid(side_recs, side_objs, Dc[:, :3, :3], Dc[:, :3, 3])
+    return P, S, info
+
+
 MOTIONS = {
     "sissy_squat": sissy_squat,
     "concentration_curl": concentration_curl,
@@ -2395,7 +2455,7 @@ MOTIONS = {
     "pec_deck~m=reverse": start_late(.08),                                 # the arms start just clear of the chest pad
     "snatch": snatch_past_knees,
     "tate_press": tate_press,
-    "spider_curl": spider_legs,
+    "spider_curl": both(spider_legs, spider_arms),
     "single_arm_dumbbell_kickback": both(kneeling_foot, neutral_grip("r"), arm_clear_of_flank("r", .08),
                                          bench_rear_foot),
     "cable_tower~h=low~g=d~p=kick": both(kickback_cable, free_hand_on_thigh),
