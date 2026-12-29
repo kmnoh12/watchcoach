@@ -198,7 +198,7 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                 Column(Modifier.fillMaxWidth().background(KColors.Bg).padding(horizontal = 16.dp)) {
                     Spacer(Modifier.height(12.dp))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.result_title_done, dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, result.title)), color = ResultBone, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text(wordText(stringResource(R.string.result_title_done, dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, result.title))), color = ResultBone, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, style = wordStyle(), modifier = Modifier.weight(1f))
                         if (result.carryOver != null) {
                             Column(Modifier.padding(start = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(stringResource(R.string.result_carry_routine), color = KColors.Soft, fontSize = 12.sp)
