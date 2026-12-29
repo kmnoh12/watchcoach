@@ -29,7 +29,6 @@ internal object ActiveWorkoutSnapshotMapper {
         val restStartAtMs: Long,
         val restEndAtMs: Long,
         val pausedRestRemainingMs: Long,
-        val missedZeroCue: Int?,
         val restEndChanged: Boolean,
     )
 
@@ -152,7 +151,6 @@ internal object ActiveWorkoutSnapshotMapper {
             snapshot.phase,
             snapshot.paused,
             snapshot.restEndAtMs,
-            System.currentTimeMillis(),
         )
         val restStartAtMs = if (snapshot.phase == WorkoutPhase.RESTING && snapshot.restEndAtMs > 0L) {
             val restSeconds = if (StartCountdown.isRunning(snapshot)) StartCountdown.SECONDS
@@ -266,19 +264,17 @@ internal object ActiveWorkoutSnapshotMapper {
         workout.lastCompletedSetKey = snapshot.lastCompletedSetKey
         workout.captureStates.clear()
         workout.captureStates.putAll(snapshot.captureStates)
-        val missedZeroCue = restCueTracker.onRestState(
+        restCueTracker.onRestState(
             snapshot.sessionId,
             snapshot.lastCompletedSetKey,
             snapshot.phase,
             snapshot.paused,
             snapshot.restEndAtMs,
-            System.currentTimeMillis(),
         )
         return AppliedSnapshot(
             restStartAtMs = restStartAtMs,
             restEndAtMs = snapshot.restEndAtMs,
             pausedRestRemainingMs = snapshot.pausedRestRemainingMs,
-            missedZeroCue = missedZeroCue,
             restEndChanged = currentRestEndAtMs != snapshot.restEndAtMs,
         )
     }

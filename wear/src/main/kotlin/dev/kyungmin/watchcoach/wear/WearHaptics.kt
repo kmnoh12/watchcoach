@@ -1,6 +1,9 @@
 package dev.kyungmin.watchcoach.wear
 
 import android.content.Context
+import android.media.AudioAttributes
+import android.os.Build
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 
@@ -17,7 +20,7 @@ internal class WearHaptics(private val context: Context) {
     fun restCountdown() {
         val vibrator = vibrator() ?: return
         val amplitude = if (vibrator.hasAmplitudeControl()) 255 else VibrationEffect.DEFAULT_AMPLITUDE
-        vibrator.vibrate(VibrationEffect.createOneShot(70L, amplitude))
+        vibrateRest(vibrator, VibrationEffect.createOneShot(70L, amplitude))
     }
 
     /** Three short pulses then one long pulse: stronger and longer than a rep tick. */
@@ -25,10 +28,19 @@ internal class WearHaptics(private val context: Context) {
         val vibrator = vibrator() ?: return
         val timings = longArrayOf(0L, 100L, 70L, 100L, 70L, 200L)
         val amplitudes = intArrayOf(0, 255, 0, 255, 0, 255)
-        vibrator.vibrate(
+        vibrateRest(vibrator,
             if (vibrator.hasAmplitudeControl()) VibrationEffect.createWaveform(timings, amplitudes, -1)
             else VibrationEffect.createWaveform(timings, -1),
         )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun vibrateRest(vibrator: Vibrator, effect: VibrationEffect) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_NOTIFICATION))
+        } else {
+            vibrator.vibrate(effect, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
+        }
     }
 
     fun repShort(running: Boolean, force: Boolean = false) {

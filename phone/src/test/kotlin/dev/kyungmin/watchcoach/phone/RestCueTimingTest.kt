@@ -1,6 +1,10 @@
 package dev.kyungmin.watchcoach.phone
 
+import android.app.AlarmManager
+import android.app.Service
 import android.content.Context
+import android.media.AudioManager
+import android.os.Looper
 import android.os.Vibrator
 import dev.kyungmin.watchcoach.core.*
 import org.junit.Assert.*
@@ -13,6 +17,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowVibrator
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -83,6 +88,7 @@ class RestCueTimingTest {
     @Before fun clean() {
         ShadowVibrator.reset()
         SessionStore(app).clearActive("rest-cue-session")
+        app.getSystemService(AudioManager::class.java).ringerMode = AudioManager.RINGER_MODE_VIBRATE
     }
 
     @Test fun extendingRestAfterThreeSecondCueFiresThreeAgainOnReturn() {
@@ -106,89 +112,67 @@ class RestCueTimingTest {
         }
     }
 
-    @Test fun naturalExpiryCommittedByServiceBeforeActivityTickerStillFiresZeroCueOnce() {
-        val now = System.currentTimeMillis()
-        val (controller, workout) = setupActiveRestActivity(now + 20L)
-        val activity = controller.get()
+    @Test fun servicePlaysOneFinalCueWithoutAnActivityWatchOrNotificationPermission() {
+        shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val store = SessionStore(app)
+        val deadline = System.currentTimeMillis() + 60_000L
+        assertTrue(store.saveActive(restSnapshot("rest-cue-session", "s1", WorkoutPhase.RESTING, deadline)))
+        val controller = Robolectric.buildService(PhoneWorkoutService::class.java).create()
         try {
-            invokeRestCue(activity, 950L) // 1 s cue already fired
+            val service = controller.get()
+            assertEquals(Service.START_STICKY, service.onStartCommand(null, 0, 1))
+            val alarms = shadowOf(service.getSystemService(AlarmManager::class.java))
+            val alarm = alarms.scheduledAlarms.first { it.type == AlarmManager.ELAPSED_REALTIME_WAKEUP }
+            val main = shadowOf(Looper.getMainLooper())
+            main.idle()
+            assertEquals(WorkoutPhase.RESTING, store.loadActive().getOrThrow()?.phase)
+            assertNull(vibrator.pattern)
+            // A duration control that reaches zero still runs through the service's expiry path.
+            assertNotNull(store.adjustRestDuration("rest-cue-session", 0, System.currentTimeMillis(), toSeconds = 0))
+            assertFalse(alarms.scheduledAlarms.contains(alarm))
+            main.idleFor(Duration.ofMillis(250))
+            assertEquals(WorkoutPhase.WORKING, store.loadActive().getOrThrow()?.phase)
+            assertArrayEquals(longArrayOf(0L, 180L, 90L, 260L), vibrator.pattern)
+
             ShadowVibrator.reset()
-
-            // PhoneWorkoutService.advanceRest beats MainActivity.ticker and commits WORKING / restEndAtMs=0.
-            val expired = restSnapshot("rest-cue-session", "s1", WorkoutPhase.WORKING, 0L)
-            invokeApplySnapshot(activity, workout, expired)
-
-            assertArrayEquals(
-                "0s end cue must not be dropped when PhoneWorkoutService advances rest first",
-                longArrayOf(0L, 180L, 90L, 260L),
-                vibrator.pattern,
-            )
-
-            // Idempotent: a second refresh of the same WORKING snapshot must not double-buzz.
-            ShadowVibrator.reset()
-            invokeApplySnapshot(activity, workout, expired)
+            main.idleFor(Duration.ofSeconds(3))
             assertNull(vibrator.pattern)
         } finally {
-            controller.pause().stop().destroy()
+            controller.destroy()
         }
     }
 
-    @Test fun consecutiveWatchCompletedRestResetsCueStateForNextZeroCue() {
+    @Test fun consecutiveWatchCompletedRestResetsTheCountdownWithoutAnActivityEndCue() {
         val now = System.currentTimeMillis()
         val (controller, workout) = setupActiveRestActivity(now + 5_000L, completedSetId = "s1")
         val activity = controller.get()
         try {
-            // First rest ends at 0.
+            invokeRestCue(activity, 2_900L)
+            assertEquals(60L, vibrator.milliseconds)
+            ShadowVibrator.reset()
             invokeRestCue(activity, 0L)
-            assertArrayEquals(longArrayOf(0L, 180L, 90L, 260L), vibrator.pattern)
+            assertEquals(0L, vibrator.milliseconds)
 
             // Next set completes on watch and enters a new rest via applySnapshotToWorkout (bypassing showRest).
             val secondRest = restSnapshot("rest-cue-session", "s2", WorkoutPhase.RESTING, now + 5_000L)
             invokeApplySnapshot(activity, workout, secondRest)
-            ShadowVibrator.reset()
-
-            // Even if immediately shortened to 0, the new rest must still fire its 0s cue.
-            invokeRestCue(activity, 0L)
-            assertArrayEquals(
-                "new rest entered via snapshot must reset lastRestCueSecond",
-                longArrayOf(0L, 180L, 90L, 260L),
-                vibrator.pattern,
-            )
+            invokeRestCue(activity, 2_900L)
+            assertEquals(60L, vibrator.milliseconds)
         } finally {
             controller.pause().stop().destroy()
         }
     }
 
-    @Test fun skipAndStaleReturnNeverFireZeroCueAndPauseResumeDoesNotDoubleBuzz() {
+    @Test fun pauseResumeDoesNotRepeatTheSameCountdownCue() {
         val tracker = PhoneRestCueTracker()
         val end = 100_000L
 
-        // 1) Explicit skip even 50ms before deadline must not fire 0.
-        assertNull(tracker.onRestState("s", "set1", WorkoutPhase.RESTING, false, end, end - 3_000L))
-        assertEquals(1, tracker.tick(900L, true))
-        tracker.markSkipped()
-        assertNull(tracker.onRestState("s", "set1", WorkoutPhase.WORKING, false, 0L, end - 50L))
-
-        // 2) Early watch skip (20s left) must not fire 0.
-        assertNull(tracker.onRestState("s", "set2", WorkoutPhase.RESTING, false, end + 30_000L, end + 10_000L))
-        assertNull(tracker.onRestState("s", "set2", WorkoutPhase.WORKING, false, 0L, end + 10_000L))
-
-        // 3) Stale return 10s after natural expiry must not fire a late 0 cue.
-        assertNull(tracker.onRestState("s", "set3", WorkoutPhase.RESTING, false, end + 40_000L, end + 35_000L))
-        assertNull(tracker.onRestState("s", "set3", WorkoutPhase.WORKING, false, 0L, end + 50_000L))
-
-        // 4) Pause/resume at the same second does not double-buzz 3.
-        assertNull(tracker.onRestState("s", "set4", WorkoutPhase.RESTING, false, end + 60_000L, end + 57_100L))
-        assertEquals(3, tracker.tick(2_900L, true))
-        assertNull(tracker.onRestState("s", "set4", WorkoutPhase.PAUSED, true, 0L, end + 57_500L))
-        assertNull(tracker.onRestState("s", "set4", WorkoutPhase.RESTING, false, end + 65_000L, end + 62_100L))
-        assertNull("resuming at same second 3 must not double-buzz", tracker.tick(2_900L, true))
-        assertEquals(2, tracker.tick(1_900L, true))
-
-        // 5) Once ticker already fired 0, service committing WORKING must not double-buzz.
-        assertEquals(1, tracker.tick(900L, true))
-        assertEquals(0, tracker.tick(0L, true))
-        assertNull(tracker.onRestState("s", "set4", WorkoutPhase.WORKING, false, 0L, end + 65_050L))
+        tracker.onRestState("s", "set4", WorkoutPhase.RESTING, false, end)
+        assertEquals(3, tracker.tick(2_900L))
+        tracker.onRestState("s", "set4", WorkoutPhase.PAUSED, true, 0L)
+        tracker.onRestState("s", "set4", WorkoutPhase.RESTING, false, end + 5_000L)
+        assertNull("resuming at same second 3 must not double-buzz", tracker.tick(2_900L))
+        assertEquals(2, tracker.tick(1_900L))
     }
 
     @Test fun nextDelayAlignsToWholeSecondBoundaryAndMidRestWake() {
@@ -206,10 +190,12 @@ class RestCueTimingTest {
         val now = 100_000L
         val sent = mutableListOf<Pair<String, String>>()
         val controller = PhoneSessionController(store) { path, payload -> sent += path to payload }
+        val expired = mutableListOf<Long>()
 
         // Explicit skip marks SET payload with restSkipped=true.
         assertTrue(store.saveActive(restSnapshot("skip-wire-1", "s1", WorkoutPhase.RESTING, now + 200L)))
-        assertNotNull(controller.advanceRest(now, skip = true).getOrThrow())
+        assertNotNull(controller.advanceRest(now, skip = true, onRestExpired = { expired += it }).getOrThrow())
+        assertTrue(expired.isEmpty())
         val skipFields = WearSync.parse(sent.last { it.first == WearSync.PATH_COMMAND }.second)
         assertEquals("SET", skipFields[1])
         assertTrue("explicit skip must flag SET command with restSkipped", WearSync.restSkipped(skipFields))
@@ -217,7 +203,9 @@ class RestCueTimingTest {
         // Natural expiry leaves restSkipped=false so watch keeps 0s fallback cue.
         sent.clear()
         assertTrue(store.saveActive(restSnapshot("skip-wire-2", "s1", WorkoutPhase.RESTING, now)))
-        assertNotNull(controller.advanceRest(now, skip = false).getOrThrow())
+        assertNotNull(controller.advanceRest(now, onRestExpired = { expired += it }).getOrThrow())
+        assertNull(controller.advanceRest(now + 1, onRestExpired = { expired += it }).getOrThrow())
+        assertEquals(listOf(now), expired)
         val naturalFields = WearSync.parse(sent.last { it.first == WearSync.PATH_COMMAND }.second)
         assertEquals("SET", naturalFields[1])
         assertFalse("natural rest expiry must not set restSkipped", WearSync.restSkipped(naturalFields))

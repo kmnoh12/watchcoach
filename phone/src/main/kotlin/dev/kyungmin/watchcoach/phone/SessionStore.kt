@@ -686,11 +686,17 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
             else WorkoutSessionReducer.advanceAfterRest(current, nowMs, skip)
         }
 
+    internal data class TimerAdvance(val snapshot: WorkoutSnapshot, val expiredRestAtMs: Long?)
+
     /** Check both deadlines against one revision. A set timeout takes priority over rest. */
-    internal fun advanceTimers(nowMs: Long, expectedSessionId: String?): Result<WorkoutSnapshot?> = advanceTimer { current ->
-        SetClock.autoComplete(current, nowMs, ManualAutoFinishSetting.isEnabled(context))
-            ?: current.takeIf { expectedSessionId == null || it.sessionId == expectedSessionId }
-                ?.let { WorkoutSessionReducer.advanceAfterRest(it, nowMs) }
+    internal fun advanceTimers(nowMs: Long, expectedSessionId: String?): Result<TimerAdvance?> {
+        var expiredRestAtMs: Long? = null
+        return advanceTimer { current ->
+            SetClock.autoComplete(current, nowMs, ManualAutoFinishSetting.isEnabled(context))
+                ?: current.takeIf { expectedSessionId == null || it.sessionId == expectedSessionId }
+                    ?.let { WorkoutSessionReducer.advanceAfterRest(it, nowMs) }
+                    ?.also { expiredRestAtMs = current.restEndAtMs.takeIf { it > 0L } }
+        }.map { next -> next?.let { TimerAdvance(it, expiredRestAtMs) } }
     }
 
     private fun advanceTimer(transition: (WorkoutSnapshot) -> WorkoutSnapshot?): Result<WorkoutSnapshot?> = synchronized(lock) {

@@ -1749,10 +1749,10 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             resetCaptureBuffer(deleteChunks = true)
         }
         val followsRest = resting || lastRestCueSecond == 0L && incomingSessionId == sessionId
+        val restTimeLeft = restEndAtMs - System.currentTimeMillis()
         val missedRestEndCue = !intent.getBooleanExtra("restSkipped", false) &&
-            resting && incomingSessionId == sessionId &&
-            lastRestCueSecond in 1L..3L && restEndAtMs > 0L &&
-            restEndAtMs - System.currentTimeMillis() <= REST_END_ARRIVAL_TOLERANCE_MS
+            resting && incomingSessionId == sessionId && lastRestCueSecond != 0L &&
+            restEndAtMs > 0L && restTimeLeft in -REST_END_CUE_MAX_DELAY_MS..REST_END_ARRIVAL_TOLERANCE_MS
         cancelRepCues()
         stopRestTicker(keepHandoff = followsRest)
         if (followsRest) restWake.holdForSetStart()
@@ -3047,6 +3047,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         }
         /** If the phone's SET arrives this close to the watch's deadline, still play the 0 s rest-end buzz. */
         private const val REST_END_ARRIVAL_TOLERANCE_MS = 750L
+        private const val REST_END_CUE_MAX_DELAY_MS = 1_500L
         private const val ACTIVE_HEART_PERIOD_US = 200_000
         private const val PHONE_HEARTBEAT_TIMEOUT_MS = 12_000L
         private const val PHONE_WATCHDOG_INTERVAL_MS = 3_000L

@@ -199,7 +199,7 @@ class MainActivity : ComponentActivity() {
     private var lastRemovedSet: Triple<RoutineExercise, Int, PlannedSet>? = null
     private var finishAfterDeleteTask: Runnable? = null
     private val restCueTracker = PhoneRestCueTracker()
-    private val restTone by lazy { android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 80) }
+    private val restFeedback by lazy { PhoneRestFeedback(this) }
     private val wearEventHandler: MainWearEventHandler = MainWearEventHandler(
         activity = this,
         host = object : MainWearEventHandler.Host {
@@ -389,7 +389,6 @@ class MainActivity : ComponentActivity() {
             }
         }
         val resetHome = WorkoutTermination(this).consumeHomeReset()
-        val restorationState = savedInstanceState.takeUnless { resetHome }
         window.statusBarColor = bg
         window.navigationBarColor = bg
         otaCoordinator = dev.kyungmin.watchcoach.updates.OtaCoordinator.get(this)
@@ -544,6 +543,7 @@ class MainActivity : ComponentActivity() {
         calibrationSaveTimeoutTask?.let(handler::removeCallbacks)
         calibrationSaveTimeoutTask = null
         cancelFinishAfterDeletedSet()
+        restFeedback.close()
         super.onDestroy()
     }
 
@@ -1419,7 +1419,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (countdown) {
-            restCueTracker.onRestState(workout.sessionId, null, workout.phase, false, activeRestEndAtMs, activeRestStartAtMs)
+            restCueTracker.onRestState(workout.sessionId, null, workout.phase, false, activeRestEndAtMs)
             resyncActiveWorkoutToWatch()
             showActiveWorkout()
             return
@@ -1525,10 +1525,6 @@ class MainActivity : ComponentActivity() {
                         val leftMs = activeRestEndAtMs - now
                         restCue(leftMs)
                         showNextExerciseMidRest(workout)
-                        if (leftMs <= 0L) {
-                            restCue(0L)
-                            // PhoneWorkoutService advances the durable session, even without this screen.
-                        }
                     }
                     handler.postDelayed(this, restCueTracker.nextDelayMs(now, activeRestEndAtMs, nextMidRestAtMs(workout)))
                 } catch (error: Exception) {
@@ -1696,21 +1692,9 @@ class MainActivity : ComponentActivity() {
         return activeRestStartAtMs + total / 2L
     }
 
-    /** 3·2·1 short cues and a longer one at zero, once each per rest. */
     private fun restCue(leftMs: Long) {
-        val second = restCueTracker.tick(leftMs, activeRestEndAtMs > 0L) ?: return
-        playRestCue(second)
-    }
-
-    private fun playRestCue(second: Int) {
-        val vibrator = getSystemService(android.os.Vibrator::class.java)
-        if (second == 0) {
-            vibrator?.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 180, 90, 260), -1))
-            runCatching { restTone.startTone(android.media.ToneGenerator.TONE_PROP_ACK, 220) }
-        } else {
-            vibrator?.vibrate(android.os.VibrationEffect.createOneShot(60, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
-            runCatching { restTone.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 90) }
-        }
+        restCueTracker.tick(leftMs) ?: return
+        restFeedback.play(ending = false)
     }
 
     private fun buildLivePanel(workout: ActiveWorkout): Pair<LiveLine, LiveLine> {
@@ -2333,7 +2317,6 @@ class MainActivity : ComponentActivity() {
         override fun onSkipRest() {
             if (activeWorkout == null) return
             if (activeRestEndAtMs <= 0L && pausedRestRemainingMs <= 0L) return
-            restCueTracker.markSkipped()
             stopTicker()
             PhoneSessionController(sessionStore, ::sendWear).advanceRest(System.currentTimeMillis(), skip = true)
                 .onSuccess { refreshActiveSession() }
@@ -2633,7 +2616,6 @@ class MainActivity : ComponentActivity() {
             WorkoutPhase.RESTING,
             workout.paused,
             activeRestEndAtMs,
-            System.currentTimeMillis(),
         )
         if (!persistActiveWorkout(workout)) return
         try {
@@ -3321,10 +3303,6 @@ class MainActivity : ComponentActivity() {
         activeRestStartAtMs = applied.restStartAtMs
         activeRestEndAtMs = applied.restEndAtMs
         pausedRestRemainingMs = applied.pausedRestRemainingMs
-        if (applied.missedZeroCue != null && activeWorkout === workout && currentScreen == Screen.ACTIVE &&
-            lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
-            playRestCue(applied.missedZeroCue)
-        }
         if (applied.restEndChanged && activeWorkout === workout && currentScreen == Screen.ACTIVE) {
             rescheduleTicker()
         }

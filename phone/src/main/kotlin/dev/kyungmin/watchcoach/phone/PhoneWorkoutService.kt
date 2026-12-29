@@ -50,6 +50,15 @@ class PhoneWorkoutService : Service() {
     private val wearBridge by lazy { PhoneWearBridge(this) }
     private var heartbeatTicker: Runnable? = null
     private var restTicker: Runnable? = null
+    private val restWake by lazy {
+        PhoneRestWake(this, handler) {
+            restTicker?.let { tick ->
+                handler.removeCallbacks(tick)
+                tick.run()
+            }
+        }
+    }
+    private val restFeedback by lazy { PhoneRestFeedback(this) }
     private val sessionStore by lazy { SessionStore(this) }
     private val sessionController by lazy { PhoneSessionController(sessionStore, wearBridge::sendRaw) }
     private var idleSinceMs = -1L
@@ -156,6 +165,8 @@ class PhoneWorkoutService : Service() {
         heartbeatTicker = null
         restTicker?.let(handler::removeCallbacks)
         restTicker = null
+        restWake.close()
+        restFeedback.close()
         if (taskRemoved) wearBridge.closeAfterPendingDelivery() else wearBridge.close()
         super.onDestroy()
     }
@@ -185,7 +196,9 @@ class PhoneWorkoutService : Service() {
                     sessionController.resync()
                     publishSessionChanged(this@PhoneWorkoutService)
                 }
-                sessionController.advanceRest(now)
+                sessionController.advanceRest(now, onRestExpired = { deadline ->
+                    if (now - deadline <= REST_CUE_MAX_DELAY_MS) restFeedback.play(ending = true)
+                })
                     .onSuccess { if (it != null) publishSessionChanged(this@PhoneWorkoutService) }
                     .onFailure { Log.e("WatchCoachEvent", "background rest transition failed", it) }
                 val snapshot = sessionStore.loadActive().getOrNull()
@@ -251,6 +264,8 @@ class PhoneWorkoutService : Service() {
         LocalExitDiagnostics.event("fgs-stop", "", startId)
         heartbeatTicker?.let(handler::removeCallbacks)
         restTicker?.let(handler::removeCallbacks)
+        restTicker = null
+        restWake.cancel()
         stopForeground(STOP_FOREGROUND_REMOVE)
         notificationForeground = false
         postedWorkout = null
@@ -294,7 +309,10 @@ class PhoneWorkoutService : Service() {
 
     private fun updateWorkoutNotification() {
         if (!notificationForeground) return
-        val content = workoutControls.state()?.notification(this)
+        val state = workoutControls.state()
+        val restEndAtMs = state?.workout?.takeIf { !it.paused && it.phase == WorkoutPhase.RESTING }?.restEndAtMs ?: 0L
+        restWake.update(restEndAtMs, System.currentTimeMillis())
+        val content = state?.notification(this)
         if (content == postedWorkout) return
         runCatching { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(content)) }
             .onSuccess { postedWorkout = content }
@@ -322,6 +340,7 @@ class PhoneWorkoutService : Service() {
         const val ACTION_SESSION_CHANGED = "dev.kyungmin.watchcoach.phone.SESSION_CHANGED"
         internal const val CHANNEL_ID = "watchcoach_workout"
         private const val NOTIFICATION_ID = 4101
+        private const val REST_CUE_MAX_DELAY_MS = 1_500L
         internal const val HEARTBEAT_INTERVAL_MS = 3_000L
         private const val IDLE_DELIVERY_GRACE_MS = 30_000L
 

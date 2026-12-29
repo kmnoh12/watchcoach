@@ -247,7 +247,7 @@ class RepCueSyncTest {
         assertEquals(1_005L, WearWorkoutService.restBoundaryDelayMs(3_000L))
     }
 
-    @Test fun restEndVibrationStillFiresWhenPhoneSetArrivesSlightlyBeforeWatchDeadline() {
+    @Test fun restEndVibrationStillFiresWhenTheSleepingWatchMissedItsCountdown() {
         val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
         val service = controller.get()
         try {
@@ -255,7 +255,8 @@ class RepCueSyncTest {
             val soon = System.currentTimeMillis() + 200L
             service.onStartCommand(command("REST", 2, setId = "s2", attemptId = "a2").putExtra("restEndAtMs", soon), 0, 2)
             idle(0)
-            assertEquals(1L, field("lastRestCueSecond").getLong(service))
+            // The watch can sleep through 3·2·1 and wake to the phone's SET.
+            field("lastRestCueSecond").setLong(service, 4L)
             ShadowVibrator.reset()
 
             // Phone clock hit 0 slightly earlier and delivered SET while watch still has ~200ms left.
@@ -265,6 +266,9 @@ class RepCueSyncTest {
                 longArrayOf(0L, 100L, 70L, 100L, 70L, 200L),
                 vibrator.pattern,
             )
+            ShadowVibrator.reset()
+            service.onStartCommand(command("SET", 3, setId = "s2", attemptId = "a2"), 0, 4)
+            assertNull(vibrator.pattern)
         } finally {
             controller.destroy()
         }
