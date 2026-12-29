@@ -851,9 +851,14 @@ internal fun WorkoutViewerOverlay(
         val tiny = maxHeight < 56.dp
         val nameLine = 22.dp * fontScale
         val showName = maxHeight >= nameLine
-        val titleLines = if (cardioTitle && maxHeight >= nameLine * 2 + 12.dp) 2 else 1
         val showPanel = showLive(short, large)
         val showMuscles = !short && !(showPanel && fontScale > 1.5f && maxHeight < 220.dp)
+        val musclesHeight = if (showMuscles) 16.dp * fontScale else 0.dp
+        val titleLines = when {
+            cardioTitle && maxHeight >= nameLine * 2 + 12.dp -> 2
+            large && maxHeight >= nameLine * 2 + 12.dp + musclesHeight -> 2
+            else -> 1
+        }
         val infoSize = if (onInfo == null) 0.dp else minOf(44.dp, maxHeight).coerceAtLeast(24.dp)
         val inset = if (short) 4.dp else 12.dp
         val panelScale = 1f - 0.3f * collapse()
@@ -864,7 +869,7 @@ internal fun WorkoutViewerOverlay(
                     if (showName) Row(verticalAlignment = Alignment.CenterVertically) {
                         if (cardioTitle) FitText(name, KColors.OnViewer, 17.sp, Modifier.weight(1f, fill = false),
                             fontWeight = FontWeight.Medium, maxLines = titleLines, lineHeight = 21.sp)
-                        else Text(name, color = KColors.OnViewer, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                        else Text(name, color = KColors.OnViewer, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = titleLines,
                             style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(
                                 color = androidx.compose.ui.graphics.Color.Black, blurRadius = 6f,
                             )),
@@ -897,7 +902,7 @@ internal fun WorkoutViewerOverlay(
             val panelTop = height - bottom - ((panel?.height ?: 0) * scale).roundToInt()
             val right = if (panelTop < infoSize.roundToPx()) infoSize.roundToPx() else bottom
             // If the readings reach the title, reserve their measured width beside it.
-            val titleHeight = (nameLine * titleLines + 10.dp + if (showMuscles) 16.dp * fontScale else 0.dp).roundToPx()
+            val titleHeight = (nameLine * titleLines + 10.dp + musclesHeight).roundToPx()
             val reserve = if (panel != null && panelTop < titleHeight) {
                 scale = minOf(scale, width * 0.5f / panel.width.coerceAtLeast(1))
                 maxOf(infoSize.roundToPx(), right + (panel.width * scale).roundToInt())

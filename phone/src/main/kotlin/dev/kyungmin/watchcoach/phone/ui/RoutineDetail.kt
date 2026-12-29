@@ -359,10 +359,10 @@ private fun ExerciseRow(
         AndroidView(factory = { row.thumbnail() }, modifier = Modifier.size(58.dp).alpha(fade))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            // A long name takes two tighter lines; they fit the fixed row height only up to a slightly enlarged system font.
+            // Tighten a wrapped name to leave room for the sets line in the same row.
             var wrapped by remember(row.name) { mutableStateOf(false) }
             Text(row.name, color = KColors.White, fontSize = 15.sp, lineHeight = if (wrapped || veryLarge) 18.sp else androidx.compose.ui.unit.TextUnit.Unspecified, fontWeight = FontWeight.Medium,
-                maxLines = if (veryLarge && !korean) 3 else if (fontScale > 1.15f && !veryLarge) 1 else 2, overflow = TextOverflow.Ellipsis, onTextLayout = { wrapped = it.lineCount > 1 })
+                maxLines = if (veryLarge && !korean) 3 else 2, overflow = TextOverflow.Ellipsis, onTextLayout = { wrapped = it.lineCount > 1 })
             if (!wrapped) Spacer(Modifier.height(2.dp))
             // At a large system font the taller row has room for two tight lines, so sets and reps are not lost.
             val twoTight = LocalDensity.current.fontScale > 1.15f && LocalDensity.current.fontScale <= 1.5f

@@ -583,7 +583,11 @@ private fun ResultHeartCard(data: ResultPresentation) {
                 listOf(Triple(stringResource(R.string.result_max_hr), data.maxHeart, "bpm"), Triple(stringResource(R.string.result_calories), data.kcal, "kcal"))
                     .filter { data.cardioRows.isEmpty() || it.second != "—" }.forEach { (label, value, unit) ->
                     Row(verticalAlignment = Alignment.Bottom) {
-                        FitText(label, ResultMuted, 10.5.sp * detailScale, Modifier.widthIn(min = 54.dp).padding(end = 4.dp))
+                        // At larger font sizes, measure the value first so the unit stays visible.
+                        val largeText = fontScale > 1.15f
+                        val labelWidth = if (largeText) Modifier.weight(1f) else Modifier.widthIn(min = 54.dp)
+                        FitText(label, ResultMuted, 10.5.sp * detailScale, labelWidth.padding(end = 4.dp),
+                            maxLines = if (largeText) 2 else 1)
                         if (unit == "bpm") BeatingHeart(value.toIntOrNull(), 12.dp) else Spacer(Modifier.width(12.dp))   // same slot, so the numbers line up
                         Spacer(Modifier.width(4.dp))
                         Text(androidx.compose.ui.text.buildAnnotatedString {
