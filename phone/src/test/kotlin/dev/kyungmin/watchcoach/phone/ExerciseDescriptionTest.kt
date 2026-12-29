@@ -31,11 +31,11 @@ class ExerciseDescriptionTest {
         for (exercise in catalog) {
             val text = exerciseDescription(app, exercise)
             val hold = exercise.kind == ExerciseKind.HOLD
-            val headings = listOf("● 팁", "● 설명", "- 준비", if (hold) "- 유지" else "- 움직임", "- 호흡법", "● 주의사항")
+            val headings = listOf("● 하는 법", "- 준비", if (hold) "- 유지" else "- 움직임", "- 호흡법", "● 조심할 점")
             assertEquals(exercise.id, headings, text.lines().filter { it.startsWith("● ") || it.startsWith("- ") })
-            for ((heading, count) in mapOf(headings[2] to 2, headings[3] to 3, headings[5] to 3))
+            for ((heading, count) in mapOf(headings[1] to 2, headings[2] to 3, headings[4] to 3))
                 assertEquals("${exercise.id} $heading", (1..count).map { "$it" }, body(text, heading).map { it.substringBefore(". ") })
-            for (heading in headings - "● 설명") for (line in body(text, heading))
+            for (line in text.lines().takeWhile { !it.startsWith("● ") }.filter { it.isNotBlank() } + (headings - "● 하는 법").flatMap { body(text, it) })
                 assertTrue("${exercise.id} $line", line.length > 12 && line.endsWith("다."))
         }
     }
@@ -45,7 +45,7 @@ class ExerciseDescriptionTest {
         for (exercise in WorkoutData.catalog) {
             val text = exerciseDescription(app, exercise)
             val bare = exercise.name.replace(Regex("\\(.*"), "")
-            assertTrue(exercise.id, withTopicParticle(bare.substringAfterLast(' ')) in text.lines()[2] && bare.split(' ').all { it in text.lines()[2] })
+            assertTrue(exercise.id, withTopicParticle(bare.substringAfterLast(' ')) in text.lines()[0] && bare.split(' ').all { it in text.lines()[0] })
             val banned = buildList {
                 if (exercise.equipment == "맨몸") addAll(listOf("중량", "덤벨", "바벨", "원판", "핀으로", "무게를"))
                 if (exercise.kind == ExerciseKind.HOLD) addAll(listOf("반복", "횟수"))

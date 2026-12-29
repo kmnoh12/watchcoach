@@ -136,6 +136,8 @@ internal fun StatsFatigue(ui: StatsUi) {
         view.performHapticFeedback(if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_FREQUENT_TICK
             else HapticFeedbackConstants.CLOCK_TICK)
     }
+    Text("$date · " + when { step == 0 -> stringResource(R.string.stats_now); step > 0 -> stringResource(R.string.stats_future, span); else -> stringResource(R.string.stats_past, span) },
+        color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 3.dp))
     Spacer(Modifier.height(6.dp))
     val figure = ui.figure
     if (figure != null) AndroidView(factory = { context -> figure(context).also { (it.parent as? android.view.ViewGroup)?.removeView(it) } },
@@ -148,9 +150,6 @@ internal fun StatsFatigue(ui: StatsUi) {
     Text(if (top.isEmpty()) stringResource(R.string.stats_all_recovered) else if (step > 0) stringResource(R.string.stats_recovering, top) else top,
         color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
-    Text("$date · " + when { step == 0 -> stringResource(R.string.stats_now); step > 0 -> stringResource(R.string.stats_future, span); else -> stringResource(R.string.stats_past, span) },
-        color = KColors.Muted, fontSize = 13.sp, textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(top = 3.dp))
     Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
             Slider(value = step.toFloat(), onValueChange = { move(it.roundToInt().coerceIn(-32, 32)) },

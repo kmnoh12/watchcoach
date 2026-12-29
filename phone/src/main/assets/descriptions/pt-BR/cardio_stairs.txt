@@ -1,8 +1,6 @@
-● Dica
-
 O simulador de escada é um exercício contínuo de subida acompanhando degraus em movimento. Ajuste a passada à altura do degrau e suba um de cada vez em ritmo constante.
 
-● Instruções
+● Como fazer
 
 - Preparação
 
@@ -19,7 +17,7 @@ O simulador de escada é um exercício contínuo de subida acompanhando degraus 
 
 Inspire enquanto sobe dois ou três degraus e expire devagar nos passos seguintes.
 
-● Cuidados
+● Atenção
 
 1. Se sentir o corpo descendo demais, reduza o nível em vez de se pendurar nos apoios.
 2. Não suba apoiando apenas a ponta dos pés na borda do degrau.

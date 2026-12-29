@@ -43,7 +43,7 @@ class ExerciseInfoTextTest {
                 ExerciseInfoScreen(info, back = {}) { View(app) }
             }
         }
-        val text = compose.onNodeWithText("● 주의사항", substring = true)
+        val text = compose.onNodeWithText("● 조심할 점", substring = true)
         for (node in listOf(text, compose.onAllNodesWithText(exercise.name)[0])) {
             val layouts = mutableListOf<TextLayoutResult>()
             node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }

@@ -1,8 +1,6 @@
-● Dica
-
 A bike ergométrica é um exercício de pedalada sentado. Encontrar um nível de carga que permita pedalar de forma constante facilita controlar o ritmo.
 
-● Instruções
+● Como fazer
 
 - Preparação
 
@@ -19,7 +17,7 @@ A bike ergométrica é um exercício de pedalada sentado. Encontrar um nível de
 
 Relaxe os ombros enquanto pedala e respire em um ritmo confortável e constante.
 
-● Cuidados
+● Atenção
 
 1. Se o quadril balançar de um lado para o outro, reajuste a altura do banco e a cadência.
 2. Mantenha os joelhos alinhados com a ponta dos pés, evitando que caiam para dentro.
