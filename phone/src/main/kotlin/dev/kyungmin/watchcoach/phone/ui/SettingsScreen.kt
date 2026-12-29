@@ -121,27 +121,27 @@ internal fun SettingsScreen(
             Spacer(Modifier.height(16.dp))
             ManualAutoFinishSection(manualAutoFinish, onManualAutoFinishChange)
             Spacer(Modifier.height(24.dp))
-            OutlinedButton(onClick = tapAction(actions.profile), modifier = Modifier.fillMaxWidth().height(50.dp), shape = KShape.Control) {
-                Text(stringResource(R.string.settings_profile_wearing), color = KColors.White)
+            OutlinedButton(onClick = tapAction(actions.profile), modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = KShape.Control) {
+                Text(stringResource(R.string.settings_profile_wearing), color = KColors.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
             Text(stringResource(R.string.settings_profile_hint), color = KColors.Muted, fontSize = 13.sp)
             Spacer(Modifier.height(24.dp))
-            OutlinedButton(onClick = tapAction(actions.backupExport), modifier = Modifier.fillMaxWidth().height(50.dp), shape = KShape.Control) {
-                Text(stringResource(R.string.backup_export), color = KColors.White)
+            OutlinedButton(onClick = tapAction(actions.backupExport), modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = KShape.Control) {
+                Text(stringResource(R.string.backup_export), color = KColors.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = tapAction(actions.backupImport), modifier = Modifier.fillMaxWidth().height(50.dp), shape = KShape.Control) {
-                Text(stringResource(R.string.backup_import), color = KColors.White)
+            OutlinedButton(onClick = tapAction(actions.backupImport), modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = KShape.Control) {
+                Text(stringResource(R.string.backup_import), color = KColors.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
             if (!BuildConfig.STORE_BUILD) {
                 Spacer(Modifier.height(24.dp))
-                OutlinedButton(onClick = tapAction(actions.diagnostics), modifier = Modifier.fillMaxWidth().height(50.dp), shape = KShape.Control) {
-                    Text(stringResource(R.string.settings_error_export), color = KColors.White)
+                OutlinedButton(onClick = tapAction(actions.diagnostics), modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = KShape.Control) {
+                    Text(stringResource(R.string.settings_error_export), color = KColors.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
                 Text(stringResource(R.string.settings_error_export_note), color = KColors.Muted, fontSize = 13.sp)
                 Spacer(Modifier.height(24.dp))
-                OutlinedButton(onClick = tapAction(actions.sensorLogs), modifier = Modifier.fillMaxWidth().height(50.dp), shape = KShape.Control) {
-                    Text(stringResource(R.string.settings_sensor_export), color = KColors.White)
+                OutlinedButton(onClick = tapAction(actions.sensorLogs), modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = KShape.Control) {
+                    Text(stringResource(R.string.settings_sensor_export), color = KColors.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
                 Text(stringResource(R.string.settings_sensor_export_note), color = KColors.Muted, fontSize = 13.sp)
             }
@@ -159,20 +159,33 @@ internal fun SettingsScreen(
 /** The unit a workout starts in; each exercise can still be switched while training. */
 @Composable
 private fun WeightUnitSection(current: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().kOutlinedCard(KShape.Panel, KColors.Outline).padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(stringResource(R.string.settings_weight_unit), color = KColors.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+    val toggle: @Composable () -> Unit = {
         Row(Modifier.clip(RoundedCornerShape(8.dp)).background(KColors.SurfaceRaised).padding(3.dp)) {
             listOf("kg" to false, "lb" to true).forEach { (label, value) ->
                 Box(
-                    Modifier.size(64.dp, 42.dp).clip(KShape.Control)
+                    Modifier.width(64.dp).heightIn(min = 42.dp).clip(KShape.Control)
                         .then(if (current == value) Modifier.background(if (KTheme.palette.isDark) KColors.Outline else KColors.Bg) else Modifier)
                         .tapClickable(role = Role.RadioButton) { onChange(value) },
                     contentAlignment = Alignment.Center,
-                ) { Text(label, color = if (current == value) KColors.White else KColors.Muted, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+                ) { FitText(label, if (current == value) KColors.White else KColors.Muted, 15.sp, fontWeight = FontWeight.Medium) }
             }
+        }
+    }
+    if (veryLargeText()) {
+        Column(
+            Modifier.fillMaxWidth().kOutlinedCard(KShape.Panel, KColors.Outline).padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(stringResource(R.string.settings_weight_unit), color = KColors.White, fontSize = 16.sp, style = hyphenatedStyle())
+            toggle()
+        }
+    } else {
+        Row(
+            Modifier.fillMaxWidth().kOutlinedCard(KShape.Panel, KColors.Outline).padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.settings_weight_unit), color = KColors.White, fontSize = 16.sp, style = hyphenatedStyle(), modifier = Modifier.weight(1f).padding(end = 8.dp))
+            toggle()
         }
     }
 }
