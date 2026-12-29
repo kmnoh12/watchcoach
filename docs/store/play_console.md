@@ -65,3 +65,11 @@
 - [건강 앱 선언](https://support.google.com/googleplay/android-developer/answer/14738291)
 - [건강 콘텐츠 및 서비스](https://support.google.com/googleplay/android-developer/answer/16679511)
 - [포그라운드 서비스 신고](https://support.google.com/googleplay/android-developer/answer/13392821)
+
+## 데이터 안전 답 확정안 (2026-12-29)
+
+- 수집·공유 예, 앱 상호작용과 진단 두 가지, 선택, 비일시적, 분석. 근거는 MediaPipe 개인정보 안내의 사용량·성능 통계.
+- 전송 암호화 예. 통계 전송 부품(transport-backend-cct 3.1.0)의 주소가 HTTPS이고 앱도 평문 통신을 막는다. Wear OS 데이터 레이어도 암호화한다.
+- 삭제 요청 방법 제공 아니요. 계정과 개발자 서버가 없고 Google 통계를 개발자가 지울 수 없다.
+- MediaPipe 안내는 통계 처리에 대해 법에서 요구하는 동의를 개발자가 받도록 한다.
+- 운동·건강 기록은 기기에 저장한다. 폰과 워치 사이 전송은 종단간 암호화 예외에 해당한다고 보고 신고하지 않는다. 기기 간 전송과 자동 백업은 공식 문서에 명시가 없다.
