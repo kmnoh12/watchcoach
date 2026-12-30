@@ -23,7 +23,8 @@ internal class WatchAppConnection(
     context: Context,
     private val onStatus: (WatchAppStatus?) -> Unit,
 ) {
-    private val app = context.applicationContext
+    // Built in MainActivity's field initializers, before the activity has a base context.
+    private val app by lazy { context.applicationContext }
     private val presence = WatchAppPresence(capabilityRequired = BuildConfig.STORE_BUILD)
     private var connectedNodes = emptyList<String>()
 

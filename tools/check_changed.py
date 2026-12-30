@@ -12,6 +12,8 @@ LIMIT = 15
 ENGINE = ("ExerciseTrackingProfiles", "DetectorCompatibility", "ProfiledMotionRepDetector")
 ENGINE_TESTS = ("ExerciseTrackingProfileTest", "CycleAxisRepDetectorTest", "DetectorCompatibilityTest",
                 "PhoneDetectorSupportTest", "CurlCaptureTest", "PatternActiveServiceTest")
+# 폰 화면 코드를 바꾸면 앱이 켜지는지 항상 본다. 0.2.65는 이 시험이 안 뽑혀서 켜지자마자 꺼지는 채로 배포됐다.
+LAUNCH_TEST = "MainTabRestorationTest"
 TASK = {"core": ":core:test", "phone": ":phone:testDebugUnitTest", "wear": ":wear:testDebugUnitTest",
         "updates": ":updates:testDebugUnitTest"}
 COMPILE = {"core": ":core:compileKotlin", "phone": ":phone:compileDebugKotlin", "wear": ":wear:compileDebugKotlin",
@@ -34,7 +36,8 @@ names = {Path(f).stem for f in code if "/src/main/" in f}
 own = [Path(f).stem for f in code if Path(f).stem in tests]                 # 이번에 고친 테스트
 engine = [t for t in ENGINE_TESTS if t in tests] if names & set(ENGINE) else []
 near = sorted(t for t in tests if any(t.startswith(n) for n in names))      # 이름이 같은 테스트
-picked = list(dict.fromkeys(engine + own + near))
+launch = [LAUNCH_TEST] if any(f.startswith("phone/src/main/") for f in code) else []
+picked = list(dict.fromkeys(launch + engine + own + near))
 if len(picked) > LIMIT:
     print(f"관련 테스트 {len(picked)}개 중 {LIMIT}개만. 뺀 것: {', '.join(picked[LIMIT:])}")
     picked = picked[:LIMIT]
