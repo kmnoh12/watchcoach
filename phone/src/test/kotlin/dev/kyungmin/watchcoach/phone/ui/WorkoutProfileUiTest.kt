@@ -71,4 +71,16 @@ class WorkoutProfileUiTest {
         assertEquals(71.0, saved!!.profile.weightKg!!, 0.0)
         assertNull(saved!!.profile.heightCm); assertNull(saved!!.profile.bodyFatPercent); assertNull(saved!!.wearing)
     }
+
+    @Test fun firstRunSavesTheWatchHand() {
+        var saved: DeviceWorkoutProfile? = null
+        compose.setContent { WorkoutProfileTheme { WorkoutProfileEditor(WorkoutProfile(), null, {}, { saved = it }, firstRun = true) } }
+        compose.onNodeWithText("다음").performClick()
+        compose.onNodeWithText("왼손").performScrollTo().performClick()
+        compose.onNodeWithText("오른손").performClick()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/onboarding-hand.png")
+        compose.onNodeWithText("다음").performClick()
+        compose.onNodeWithText("루틴 만들기").performClick()
+        assertEquals(WorkoutWearingSelection("RIGHT", "OUTSIDE"), saved!!.wearing)
+    }
 }

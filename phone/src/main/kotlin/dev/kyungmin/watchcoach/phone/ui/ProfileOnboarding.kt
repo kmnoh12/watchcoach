@@ -42,7 +42,8 @@ private const val STEPS = 3
 
 /** First launch: three short questions instead of the settings form. Every answer stays optional. */
 @Composable
-internal fun ProfileOnboarding(profile: WorkoutProfile, onSkip: () -> Unit, save: (WorkoutProfile) -> Unit) {
+internal fun ProfileOnboarding(profile: WorkoutProfile, watchSide: String?, onSkip: () -> Unit,
+    save: (WorkoutProfile, String?) -> Unit) {
     val context = LocalContext.current
     val locale = LocaleFormat.activeLocale(context)
     val measurements = rememberProfileMeasurements(locale, profile)
@@ -51,6 +52,7 @@ internal fun ProfileOnboarding(profile: WorkoutProfile, onSkip: () -> Unit, save
     var step by rememberSaveable { mutableStateOf(0) }
     var experience by rememberSaveable { mutableStateOf(profile.experience) }
     var gender by rememberSaveable { mutableStateOf(profile.gender) }
+    var side by rememberSaveable { mutableStateOf(watchSide.orEmpty()) }
     var weight by rememberSaveable(pounds) { mutableStateOf(measurements.weightText(profile.weightKg)) }
     var height by rememberSaveable(pounds) { mutableStateOf(measurements.heightText(profile.heightCm)) }
     var inches by rememberSaveable(pounds) { mutableStateOf(measurements.inchText(profile.heightCm)) }
@@ -82,7 +84,7 @@ internal fun ProfileOnboarding(profile: WorkoutProfile, onSkip: () -> Unit, save
                 experience = experience, gender = gender,
                 ageYears = if (age.isBlank()) null else age.trim().toInt(),
                 bodyFatPercent = if (composition) parseProfileDecimal(fat) else profile.bodyFatPercent,
-            ))
+            ), side.ifEmpty { null })
         } catch (invalid: ProfileMeasurementError) { error = context.getString(invalid.messageId)
         } catch (_: Exception) { error = context.getString(R.string.profile_invalid) }
     }
@@ -118,7 +120,7 @@ internal fun ProfileOnboarding(profile: WorkoutProfile, onSkip: () -> Unit, save
                         }
                 }
                 1 -> {
-                    GenderSegments(gender) { gender = it }
+                    ChoiceSegments(gender, listOf("MALE" to R.string.profile_male, "FEMALE" to R.string.profile_female)) { gender = it }
                     BigWeight(weight, measurements, { weight = it }) { delta ->
                         weight = measurements.stepWeight(weight, gender == "FEMALE", delta)
                     }
@@ -139,6 +141,9 @@ internal fun ProfileOnboarding(profile: WorkoutProfile, onSkip: () -> Unit, save
                             NumberTile(stringResource(R.string.profile_age_short), age, Modifier.weight(1f)) { age = it }
                         }
                     }
+                    Text(stringResource(R.string.profile_watch_wearing), color = KColors.Muted, fontSize = 13.sp,
+                        modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
+                    ChoiceSegments(side, listOf("LEFT" to R.string.wearing_left, "RIGHT" to R.string.wearing_right)) { side = it }
                 }
                 else -> {
                     Text(stringResource(R.string.onboarding_composition_note), color = KColors.Muted, fontSize = 14.sp,
@@ -176,17 +181,16 @@ private fun LevelCard(title: String, note: String, chosen: Boolean, choose: () -
 }
 
 @Composable
-private fun GenderSegments(gender: String, choose: (String) -> Unit) {
+private fun ChoiceSegments(current: String, options: List<Pair<String, Int>>, choose: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().clip(KShape.Panel).background(KColors.SurfaceRaised).padding(4.dp)) {
-        listOf("MALE" to R.string.profile_male, "FEMALE" to R.string.profile_female)
-            .forEach { (value, label) ->
-                val chosen = gender == value
-                Box(Modifier.weight(1f).clip(KShape.Control).background(if (chosen) KColors.AccentFill else KColors.SurfaceRaised)
-                    .pressable(onClick = { choose(if (chosen) "" else value) }).padding(vertical = 11.dp),
-                    contentAlignment = Alignment.Center) {
-                    FitText(stringResource(label), if (chosen) KColors.OnAccent else KColors.Soft, 15.sp)
-                }
+        options.forEach { (value, label) ->
+            val chosen = current == value
+            Box(Modifier.weight(1f).clip(KShape.Control).background(if (chosen) KColors.AccentFill else KColors.SurfaceRaised)
+                .pressable(onClick = { choose(if (chosen) "" else value) }).padding(vertical = 11.dp),
+                contentAlignment = Alignment.Center) {
+                FitText(stringResource(label), if (chosen) KColors.OnAccent else KColors.Soft, 15.sp)
             }
+        }
     }
 }
 

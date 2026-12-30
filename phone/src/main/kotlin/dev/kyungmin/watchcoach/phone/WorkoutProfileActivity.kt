@@ -69,7 +69,9 @@ internal fun WorkoutProfileTheme(content: @Composable () -> Unit) {
 internal fun WorkoutProfileEditor(profile: WorkoutProfile, previous: WorkoutWearingSelection?,
     back: () -> Unit, save: (DeviceWorkoutProfile) -> Unit, firstRun: Boolean = false) {
     if (firstRun) {
-        ProfileOnboarding(profile, onSkip = back) { draft -> save(DeviceWorkoutProfile(draft, previous)) }
+        ProfileOnboarding(profile, previous?.side, onSkip = back) { draft, side ->
+            save(DeviceWorkoutProfile(draft, if (side == previous?.side) previous else side?.let { WorkoutWearingSelection(it, "OUTSIDE") }))
+        }
         return
     }
     var side by rememberSaveable { mutableStateOf(previous?.side) }
