@@ -35,8 +35,8 @@ class CardioIntervalsTest {
             val rate = when {
                 at < 60_000L -> 105.0
                 at < 100_000L -> 117.0
-                at < 115_000L -> 110.0
-                at < 125_000L -> 111.0
+                at < 110_000L -> 110.0
+                at < 115_000L -> 111.4
                 else -> 110.0
             }
             phase += 2 * kotlin.math.PI * rate / 120 * 0.04
