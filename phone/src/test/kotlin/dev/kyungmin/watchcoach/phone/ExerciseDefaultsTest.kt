@@ -81,6 +81,13 @@ class ExerciseDefaultsTest {
         assertFalse(DefaultRestSetting.liftRests(listOf(r)) { ExerciseDefaults.restSeconds(it) })
     }
 
+    @Test fun readdingOneArmCurlKeepsTheShorterRestSetting() {
+        val definition = WorkoutData.catalog.single { it.id == "single_arm_cable_curl" }
+        val history = listOf(ExerciseLog(definition.id, 1, listOf(LoggedSet(5.0, 12))))
+        val item = ExerciseDefaults.newExercise(definition, history = history, firstWorkoutRestSeconds = 45)
+        assertEquals(45, item.restSeconds)
+    }
+
     @Test fun customRestAppliesOnlyBeforeFirstCompletedSet() {
         val definition = WorkoutData.catalog.single { it.id == "leg_extension" }
         val incomplete = ExerciseLog(definition.id, 1, listOf(LoggedSet(20.0, 0, completed = false)))
