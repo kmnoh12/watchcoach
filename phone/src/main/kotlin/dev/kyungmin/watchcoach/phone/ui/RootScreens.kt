@@ -476,7 +476,7 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions, watch: Boo
             if (current == null && ui.longestRest != null) {
                 Box(Modifier.fillMaxWidth().padding(start = startPad, end = endPad, top = 10.dp, bottom = 12.dp), contentAlignment = Alignment.Center) {
                     ActionButton(stringResource(R.string.home_free_workout), KColors.SurfaceRaised, KColors.White, outlined = false,
-                        modifier = Modifier.width(200.dp).height(47.dp), onClick = actions.freeWorkout)
+                        modifier = Modifier.width(200.dp).height(48.dp), onClick = actions.freeWorkout)
                 }
             } else if (current != null) {
                 RunningBar(current, actions, startPad, endPad)
@@ -570,7 +570,7 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions, watch: Boo
 /** Adds a routine right where the routines are listed. */
 @Composable
 private fun NewRoutineButton(onClick: () -> Unit) {
-    Row(Modifier.heightIn(min = 44.dp).pressable(onClick).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.heightIn(min = 48.dp).pressable(onClick).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         KIcon(KIcon.Plus, KColors.Accent, size = 16.dp)
         Spacer(Modifier.width(4.dp))
         Text(stringResource(R.string.home_new_routine), color = KColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)

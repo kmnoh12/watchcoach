@@ -411,10 +411,10 @@ private fun RecordSelectionCircle(checked: Boolean) {
 @Composable
 private fun MonthArrow(icon: KIcon, onClick: () -> Unit) {
     val description = if (icon == KIcon.Back) stringResource(R.string.cd_prev_month) else stringResource(R.string.cd_next_month)
-    Box(Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).background(KColors.SurfaceRaised)
-        .semantics { contentDescription = description }
-        .pressable(onClick), contentAlignment = Alignment.Center) {
-        KIcon(icon, KColors.Soft, size = 17.dp)
+    Box(Modifier.size(48.dp).semantics { contentDescription = description }.pressable(onClick), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).background(KColors.SurfaceRaised), contentAlignment = Alignment.Center) {
+            KIcon(icon, KColors.Soft, size = 17.dp)
+        }
     }
 }
 
@@ -588,7 +588,7 @@ private fun RecordCard(record: WorkoutRecord, selecting: Boolean, checked: Boole
                     style = androidx.compose.ui.graphics.drawscope.Stroke(w))
             }
         }
-        .padding(start = 12.dp, end = if (selecting) 14.dp else 6.dp, top = 12.dp, bottom = 12.dp),
+        .padding(start = 12.dp, end = if (selecting) 14.dp else 2.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (selecting) RecordSelectionCircle(checked)
         val veryLarge = veryLargeText()
@@ -642,7 +642,7 @@ private fun RecordCard(record: WorkoutRecord, selecting: Boolean, checked: Boole
             if (stackVolume && (!record.cardioOnly || metric != null)) volume(Alignment.Start)
         }
         if (!stackVolume && (!record.cardioOnly || metric != null)) volume(Alignment.End)
-        if (!selecting) Box(Modifier.size(30.dp, 40.dp).semantics { contentDescription = menuDescription }.pressable(onMenu),
+        if (!selecting) Box(Modifier.size(48.dp).semantics { contentDescription = menuDescription }.pressable(onMenu),
             contentAlignment = Alignment.Center) { KIcon(KIcon.Dots, KColors.Muted, size = 20.dp) }
     }
 }
