@@ -329,6 +329,9 @@ class RepCueSyncTest {
             idle(0)
             assertEquals(3L, field("lastRestCueSecond").getLong(service))
             assertEquals(70L, vibrator.milliseconds)
+            assertNotEquals("the countdown must not follow the notification vibration settings",
+                android.os.VibrationAttributes.USAGE_NOTIFICATION,
+                (vibrator.vibrationAttributesFromLastVibration as android.os.VibrationAttributes?)?.usage)
             ShadowVibrator.reset()
 
             // Path A: Watch local +10s extension during rest.
