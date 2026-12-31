@@ -55,10 +55,10 @@ const intro=$('intro'),says=[...document.querySelectorAll('.say')],steps=[...$('
 const manCanvas=man.firstElementChild,card=phone.querySelector('.card');
 const END=9.3,REPS=[2.1,4.6],REST=[7.35,8.6];
 let W,H,tall,size,pace;
-// 장면 시각과 스크롤 거리(px)의 짝. 마우스 휠 한 칸이 100px이라 횟수는 한 칸에 1회, 휴식은 네 칸이면 끝난다
+// 장면 시각과 스크롤 거리(px)의 짝. 마우스 휠 한 칸이 100px. 횟수는 스스로 세므로 두 칸만 머물고, 휴식은 네 칸이면 끝난다
 const NOTCH=100,setPace=()=>{
   pace=[[0,0]];
-  for(const [t,px] of [[REPS[0],H*1.5],[REPS[1],NOTCH*10],[6.75,H*1.5],[REST[0],NOTCH*2],[REST[1],NOTCH*4],[9.25,NOTCH*3],[END,NOTCH*2]])pace.push([t,pace.at(-1)[1]+px]);
+  for(const [t,px] of [[REPS[0],H*1.5],[REPS[1],NOTCH*2],[6.75,H*1.5],[REST[0],NOTCH*2],[REST[1],NOTCH*4],[9.25,NOTCH*3],[END,NOTCH*2]])pace.push([t,pace.at(-1)[1]+px]);
   set.style.height=H+pace.at(-1)[1]+'px';
 };
 const along=(v,from,to)=>{ // 짝지은 표에서 한쪽 값을 다른 쪽 값으로
@@ -96,14 +96,38 @@ const pop=el=>!still&&el.animate([{transform:'scale(1.16)'},{transform:'scale(1)
 for(const id of ['wCount','pCount'])Object.assign($(id).style,{transformBox:'fill-box',transformOrigin:'50% 60%'});
 const LAND=6.05;
 
+// 세는 장면은 스크롤이 아니라 시간으로 돈다. 6회에서 시작해 10회를 채우고 시작 자세로 멈춘다.
+// 다 세기 전에 스크롤하면 두 배로 빨라지고, 다음 장면은 10회가 될 때까지 기다린다
+const FROM=6,REP=1500,READY=600;
+let reps=FROM,ready=0,rate=1,clock=0,lastY=0,movedAt=-1e4,catching=false,again=false;
+function count(now,to){
+  const dt=Math.min(now-clock,100);clock=now;
+  if(scrollY>lastY)movedAt=now;lastY=scrollY;
+  if(again&&to<=REPS[1]){again=false;reps=FROM;ready=0;rate=1;movedAt=-1e4} // 메뉴로 돌아오면 처음부터
+  if(still||to>REST[1])reps=10;
+  else if(to<1.3&&(t===null||t<1.3)){reps=FROM;ready=0;rate=1}
+  else if(t>1.9&&reps<10){
+    // 한참 지나쳐 내려간 사람은 오래 붙잡지 않는다
+    const want=to>6.2?6:to>REPS[1]||now-movedAt<300?2:1;
+    rate+=(want-rate)*(1-Math.exp(-dt/90));
+    ready+=dt*rate;
+    if(ready>READY)reps=Math.min(10,reps+dt*rate/REP);
+    if(reps===10)catching=true;
+  }
+  if(reps<10)return Math.min(to,REPS[1]);
+  // 기다리는 동안 내려간 만큼은 숫자가 날아가는 게 보이는 속도로 따라잡는다
+  if(catching&&(t>LAND+.1||to>REST[1]||to-t<.05))catching=false;
+  return catching?Math.min(to,t+dt*.0014/.16):to;
+}
+
 function scene(t,now){
   const path=PATH[tall?'tall':'wide'];
   const w=track(t,path.watch),ph=track(t,path.phone);
   put(watch,'watch',w);put(phone,'phone',ph);put(man,'man',track(t,path.man));
 
-  // 첫 화면은 저절로 세고, 세는 장면부터는 스크롤이 한 회씩 밀어 준다
+  // 첫 화면은 계속 돌고, 세는 장면은 count()가 센다
   const idle=still?6.5:now/2600+2,first=t<.6;
-  const c=first?idle%10:span(t,...REPS)*10,act=first?rep(idle):rep(c);
+  const c=first?idle%10:reps,act=first?rep(idle):rep(c);
   curl.draw(manCanvas,act);
   curl.draw(card,t>4.65?0:act,[17,13,217,514],'#34322e');
 
@@ -113,7 +137,7 @@ function scene(t,now){
     const a=+s.dataset.in,b=+s.dataset.out,i=smooth(span(t,a-.3,a+.1)),o=smooth(span(t,b-.05,b+.25)),v=i*(1-o);
     s.style.opacity=v;s.style.visibility=v>.01?'visible':'hidden';s.style.transform=`translateY(${(1-i)*70-o*70}px)`;
   }
-  const at=t<REPS[0]+.05?0:t<REPS[1]-.12?1:2;
+  const at=reps===10?2:reps>FROM?1:0;
   steps.forEach((s,i)=>s.classList.toggle('on',i===at));
 
   // 횟수
@@ -294,7 +318,7 @@ for(const id of ['set','moves','cardio','stats'])seen.observe($(id));
 const rise=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in-view');rise.unobserve(e.target)}}),{rootMargin:'0px 0px -22% 0px'});
 document.querySelectorAll('.rise').forEach(e=>rise.observe(e));
 document.querySelectorAll('[data-t]').forEach(a=>a.addEventListener('click',e=>{
-  e.preventDefault();scrollTo({top:sceneY(+a.dataset.t),behavior:still?'auto':'smooth'});
+  e.preventDefault();again=+a.dataset.t<REPS[1];scrollTo({top:sceneY(+a.dataset.t),behavior:still?'auto':'smooth'});
 }));
 document.querySelector('a[href="#moves"]').addEventListener('click',e=>{e.preventDefault();const m=$('moves');scrollTo({top:m.offsetTop+(m.offsetHeight-H)*.55,behavior:still?'auto':'smooth'})});
 
@@ -324,7 +348,7 @@ let t=null;
 const goal=()=>along(clamp(-set.getBoundingClientRect().top,0,pace.at(-1)[1]),1,0);
 function frame(now){
   if(live.has('set')){
-    const to=goal();
+    const to=count(now,goal());
     t=t===null||still?to:t+(to-t)*.16;
     if(Math.abs(to-t)<.0005)t=to;
     scene(t,now);
