@@ -2011,41 +2011,71 @@ def rope_extension(rig, c, acts, P, S, info):
 
 
 def straight_arm_pulldown(rig, c, acts, P, S, info):
-    """Carry the fitted starting grip on an arc around the shoulders."""
-    # Reuse the initial grasp so the fingers never slide around the shaft.
-    offset = np.array([0, -.12, 0])
-    P = np.repeat(P[:1], len(acts), 0) + offset
+    """Step back cleanly from the tower, hinge athletically at the hips, and sweep nearly straight arms from eye-level to the thighs."""
+    F = len(S)
+    # Step back one full step from the tower so the bar clears the top pulley with plenty of taut cable.
+    step_back = np.array([0.0, -.36, 0.0])
+    P = np.repeat(P[:1], F, 0) + step_back
     S, info = rig.skeleton(P)
+    # Keep feet planted on the floor, push hips slightly back/down with soft knees, and hinge the straight torso forward (~38 deg).
+    feet = {s: S[:, [rig.ni["foot_" + s], rig.ni["ball_" + s]]].copy() for s in "lr"}
+    ankle = {s: joint(rig, S, "foot_" + s) for s in "lr"}
+    pel0 = joint(rig, S, "pelvis")[0].copy()
+    hip_shift = np.array([0.0, -.09, -.035])
+    # Facing +Y: leaning forward toward the tower is a negative rotation around +X.
+    lean_add = np.radians(-10.0)
+    R_lean = rodrigues(np.broadcast_to([lean_add, 0.0, 0.0], (F, 3)))
+    D_torso = about(R_lean, np.broadcast_to(pel0, (F, 3)))
+    D_torso[:, :3, 3] += hip_shift
+    leg_bones = {rig.ni[n + s] for s in "lr" for n in ("thigh_", "calf_", "foot_", "ball_")}
+    for j in range(len(rig.names)):
+        if j not in leg_bones:
+            S[:, j] = D_torso @ S[:, j]
+    # Keep the head neutral with the hinged spine.
+    D_head = about(rodrigues(np.broadcast_to([np.radians(6.0), 0.0, 0.0], (F, 3))), joint(rig, S, "neck_01"))
+    for n in ("neck_01", "head"):
+        S[:, rig.ni[n]] = D_head @ S[:, rig.ni[n]]
+    for s, sg in (("l", -1.0), ("r", 1.0)):  # facing +Y -> left is -X, right is +X
+        h = joint(rig, S, "thigh_" + s)
+        k = straight_limb(rig, [n + s for n in ("thigh_", "calf_", "foot_")], h, ankle[s], np.tile([.12 * sg, 1.0, 0.0], (F, 1)))
+        aim_leg(rig, S, s, k - h, ankle[s] - k)
+        S[:, [rig.ni["foot_" + s], rig.ni["ball_" + s]]] = feet[s]
+
+    # Sweep the already-fitted overhand grip in a wide straight-arm arc around the shoulders:
+    # start -18 deg lower than original overhead (clear of the pulley, eye/forehead level) -> down 96 deg to front of thighs.
     bar = c.pick("bar.005")
     stem = c.pick("handle_stem")
     cable_name = "cable.024"
     cables = c.pick(cable_name)
     pulley, eye = sorted(c.ends(cables[0]), key=lambda p: -p[2])
-    centre = c.ends(bar[0]).mean(0)
+    centre0 = c.ends(bar[0]).mean(0)
+    # Apply the same torso transform to the initial bar centre so it stays locked to the hands.
+    bar_start = (R_lean[0] @ (centre0 + step_back - pel0)) + pel0 + hip_shift
     pivot = "upperarm_"
     axis = (joint(rig, S, pivot + "l")[0] + joint(rig, S, pivot + "r")[0]) / 2
-    angle = np.radians(-115 * acts)
-    R = rodrigues(np.outer(angle, [1, 0, 0]))
+    # Sweep from -14 deg (eye/forehead level, well clear of pulley) down to -108 deg (just in front of thighs).
+    angle = np.radians(-14.0 - 94.0 * acts)
+    R = rodrigues(np.outer(angle, [1.0, 0.0, 0.0]))
     for side in "lr":
         origin = joint(rig, S, pivot + side)
-        wrist = joint(rig, S, "hand_" + side)
-        elbow = info[side]["elbow"]
+        wrist0 = joint(rig, S, "hand_" + side)
+        elbow0 = (D_torso[:, :3, :3] @ info[side]["elbow"][..., None])[..., 0] + D_torso[:, :3, 3]
         turn_hand(rig, S, side, R)
-        info[side]["elbow"] = origin + np.einsum("fij,fj->fi", R, elbow - origin)
-        place_arm(rig, S, info, side, wrist=origin + np.einsum("fij,fj->fi", R, wrist - origin))
+        info[side]["elbow"] = origin + np.einsum("fij,fj->fi", R, elbow0 - origin)
+        place_arm(rig, S, info, side, shoulder=origin, wrist=origin + np.einsum("fij,fj->fi", R, wrist0 - origin))
 
-    # The stem swivels around the bar so its eye always points at the pulley.
-    rotation = rodrigues(np.outer(np.interp(c.acts, acts, angle), [1, 0, 0]))
-    target = axis + rotation @ (centre + offset - axis)
+    # The stem swivels around the bar so its eye always points at the top pulley.
+    rotation = rodrigues(np.outer(np.interp(c.acts, acts, angle), [1.0, 0.0, 0.0]))
+    target = axis + np.einsum("fij,j->fi", rotation, bar_start - axis)
     direction = nrm(pulley - target)
-    tip = target + np.linalg.norm(eye - centre) * direction
-    swivel = rodrigues(np.outer(np.arctan2(-direction[:, 1], direction[:, 2]), [1, 0, 0]))
+    tip = target + np.linalg.norm(eye - centre0) * direction
+    swivel = rodrigues(np.outer(np.arctan2(-direction[:, 1], direction[:, 2]), [1.0, 0.0, 0.0]))
     for i in bar + stem + cables:
         c.hold(i)
     for i in c.objects("bar.005", "handle_stem"):
         c.objs[i] = (*c.objs[i][:2], c.objs[i][2][:1])
-    c.rigid(bar, c.objects("bar.005"), np.eye(3), target - centre)
-    c.rigid(stem, c.objects("handle_stem"), swivel, target - swivel @ centre)
+    c.rigid(bar, c.objects("bar.005"), np.eye(3), target - centre0)
+    c.rigid(stem, c.objects("handle_stem"), swivel, target - np.einsum("fij,j->fi", swivel, centre0))
     for i in cables:
         c.aim(i, tip, near=pulley)
     from retarget_app3d_cable_hands import span
