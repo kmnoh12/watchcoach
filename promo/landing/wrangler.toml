@@ -1,4 +1,4 @@
-# 홍보 페이지 게시 설정. 이 폴더에서: npx wrangler@4 pages deploy --branch main  (경민이 올리라고 할 때만)
+# 홍보 페이지 게시 설정. 이 폴더에서: npx wrangler@4 pages deploy --branch main  (페이지를 고칠 때마다)
 name = "watchcoach"
 pages_build_output_dir = "../../web"
 compatibility_date = "2026-10-01"

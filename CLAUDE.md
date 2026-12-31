@@ -20,7 +20,7 @@
 ## 이 폴더 하나에서 전부 한다 (브랜치 `main`)
 - 예전에 나뉘어 있던 3D 설계 작업장(`design/`)과 폰·워치 앱 빌드·배포(`core/`, `phone/`, `wear/`, `updates/`, `tools/`)를 이 `워치코치` 폴더 하나로 합쳤다.
 - 다만 3D 설계물(`design/`)이나 PC 뷰어에서 고친 결과가 **저절로 폰 앱에 들어가지는 않는다.** 아래 절차로 앱 묶음(`phone/src/main/assets/viewer3d/`)에 반영해야 폰에 들어간다.
-- 소개 웹페이지(`web/`, 제작 도구 `promo/landing/`)를 만들거나 고칠 때는 `promo/landing/HANDOFF.md`(경민이 정한 것, 거절된 시안, 다음 일)를 먼저 읽는다. 인터넷 게시는 완성본을 경민에게 보여준 뒤에 한다.
+- 소개 웹페이지(`web/`, 제작 도구 `promo/landing/`)를 만들거나 고칠 때는 `promo/landing/HANDOFF.md`(경민이 정한 것, 거절된 시안, 다음 일)를 먼저 읽는다. 경민이 시킨 페이지 수정은 확인·푸시한 뒤 묻지 않고 인터넷(https://watchcoach.pages.dev/)에도 바로 올리고 실제 주소에서 확인한다(경민 2026-12-31). 앱 배포는 여전히 경민이 말할 때만 한다.
 
 ## 3D 모델/동작을 고친 뒤 폰에 반영하는 법
 폰의 3D는 **V7 몸**(`tools/viewer3d/body_v7.json`, 새 손 포함 정점 1,455개)과 왼손목 워치이고, `phone/src/main/assets/viewer3d/`에 압축(WGP2, 손실 없음)된 묶음으로 들어 있다. PC 카탈로그와 클립 도구는 아직 옛 손(정점 893개) 기준이라, **옛 손 원본 묶음(`work/viewer3d-oldhand/`)을 고친 뒤 마지막에 새 손과 V7 몸으로 변환**한다. 자세·기구 보정 단계는 모두 V5 몸에서 돌고, 맨 끝에 `tools/convert_app3d_body_v7.py`가 V7로 바꾼다. 두 폴더 모두 git에 없고 도구로 다시 만든다.
