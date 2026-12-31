@@ -1,4 +1,4 @@
-// 홍보 페이지 루틴 장면: 폰 두 대가 뒷면을 보이며 날아와 돌아서고, 그 뒤로 살짝 떠 있는다. runner.py가 web/run/phones.js로 묶는다
+// 홍보 페이지 루틴 장면: 폰 두 대가 뒷면을 보이며 날아와 돌아서 자리를 잡으면 멈춘다. 그 뒤로는 스크롤과 마우스에만 움직인다. runner.py가 web/run/phones.js로 묶는다
 import * as THREE from "three";
 import { GLTFLoader } from "gltf-loader";
 
@@ -60,10 +60,10 @@ export async function open(canvas, screens) {
       const S = tall * 2, cx = (x * 2 - 1) * camera.aspect, cy = 1 - y * 2;
       phones.forEach((p, i) => {
         const k = calm ? 1 : span(time - p.delay, 0, LENGTH - .16), e = land(k), turn = 1 - Math.pow(1 - k, 2.7), v = p.from.map((a, j) => mix(j ? a : a * Math.min(1, camera.aspect * 1.25), p.to[j], j > 2 ? turn : e));
-        const live = calm ? 0 : span(time, 1.3, 2.9), w = time * .9 + i * 1.9;
+        const live = calm ? 0 : span(time, 1.3, 2.9);
         const side = i ? 1 : -1;
-        p.g.position.set(cx + S * (v[0] + side * drift * .1), cy + S * (v[1] + live * Math.sin(w) * .011 + drift * (i ? .16 : .05)), S * v[2]);
-        p.g.rotation.set((v[3] + live * Math.sin(w * .8 + 1) * 1.3 + aim[1] * 4 * live - drift * 7) * TURN, (v[4] + live * Math.sin(w * .7) * 3 + aim[0] * 6 * live - side * drift * 14) * TURN, v[5] * TURN, "YXZ");
+        p.g.position.set(cx + S * (v[0] + side * drift * .1), cy + S * (v[1] + drift * (i ? .16 : .05)), S * v[2]);
+        p.g.rotation.set((v[3] + aim[1] * 4 * live - drift * 7) * TURN, (v[4] + aim[0] * 6 * live - side * drift * 14) * TURN, v[5] * TURN, "YXZ");
         p.g.scale.setScalar(S);
         p.glass.color.setScalar(mix(.0, 1, span(k, .2, .42)));  // 돌아서며 화면이 켜진다
       });
