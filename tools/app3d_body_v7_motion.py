@@ -1759,7 +1759,7 @@ def russian_twist_arms_clear(rig, c, acts, P, S, info):
     return P, S, info
 
 
-def cable_front_raise_away(cx=0., cy=-.54, widen=.08, hand_dx=0., hand_dy=0.):
+def cable_front_raise_away(cx=0., cy=-.54, widen=.08, hand_dx=0., hand_dy=0., hand_dz=0., elbow_turn=0.):
     """face away from the low cable tower and straddle the cable cleanly between the legs so the bar/hand clears the post"""
     def fix(rig, c, acts, P, S, info):
         pelv0 = joint(rig, S, "pelvis")[0]
@@ -1771,9 +1771,10 @@ def cable_front_raise_away(cx=0., cy=-.54, widen=.08, hand_dx=0., hand_dy=0.):
             f = joint(rig, S, "foot_" + s)
             out_s = 1. if f[0, 0] > cx else -1.
             leg_to(rig, S, s, f + np.array([out_s * widen, 0., 0.]))
-        hand_d = np.array([hand_dx, hand_dy, 0.])
-        if hand_dx or hand_dy:
-            place_arm(rig, S, info, "l", wrist=joint(rig, S, "hand_l") + hand_d)
+        hand_d = np.array([hand_dx, hand_dy, hand_dz])
+        if hand_dx or hand_dy or hand_dz or elbow_turn:
+            place_arm(rig, S, info, "l", wrist=joint(rig, S, "hand_l") + hand_d,
+                      turn=(np.full(len(S), np.radians(elbow_turn)) if elbow_turn else None))
         named = c.named()
         of = lambda *names: [i for i, n in named.items() if n.split(".")[0] in names]
         grip_recs = of("bar", "grip")
@@ -3857,7 +3858,7 @@ MOTIONS = {
     "hip_thrust_barbell": hip_thrust_barbell,
     "cable_tower~h=high~g=straight~p=straight_arm": straight_arm_pulldown,
     "cable_tower~h=low~g=straight~p=up": cable_front_raise_away(cy=-.54, widen=.08),
-    "cable_tower~h=low~g=d~p=up": cable_front_raise_away(cx=.05, cy=-.54, widen=.09, hand_dx=-.06, hand_dy=-.04),
+    "cable_tower~h=low~g=d~p=up": cable_front_raise_away(cx=0., cy=-.58, widen=.11, hand_dx=-.11, hand_dy=-.10, hand_dz=.03, elbow_turn=45.),
     "pec_deck~m=reverse_single": hand_on_upright_grip,
     "cable_tower~h=low~g=d~p=bayesian": single_arm_bayesian_curl,
     "preacher_machine": shin_brace_low,
