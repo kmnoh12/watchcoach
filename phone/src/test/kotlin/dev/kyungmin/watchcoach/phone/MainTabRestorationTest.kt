@@ -2,9 +2,12 @@ package dev.kyungmin.watchcoach.phone
 
 import dev.kyungmin.watchcoach.core.WorkoutPhase
 import dev.kyungmin.watchcoach.phone.ui.LiveLine
+import dev.kyungmin.watchcoach.phone.ui.RestClock
 import dev.kyungmin.watchcoach.phone.ui.SetField
 import dev.kyungmin.watchcoach.phone.ui.WorkoutActions
+import dev.kyungmin.watchcoach.phone.ui.WorkoutUiModel
 import dev.kyungmin.watchcoach.phone.ui.loadResultPresentation
+import java.time.Duration
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -15,6 +18,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSystemClock
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -40,6 +44,37 @@ class MainTabRestorationTest {
         val controller = Robolectric.buildActivity(MainActivity::class.java).create(state).start().resume().visible()
         try { assertEquals("HOME", field(controller.get(), "currentTab").toString()) }
         finally { controller.pause().stop().destroy() }
+    }
+
+    @Test fun anExtendedRestRingKeepsItsTotalWhenTheActivityIsRecreated() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).create().start().resume().visible()
+        fun restClock(): RestClock {
+            val activity = controller.get()
+            val model = call(activity, "buildWorkoutModel", field(activity, "activeWorkout")) as WorkoutUiModel
+            return RestClock.of(model, System.currentTimeMillis())
+        }
+        try {
+            val activity = controller.get()
+            val exercise = WorkoutData.catalog.first { it.id == "dumbbell_curl" }
+            val item = call(activity, "newRoutineExercise", exercise) as RoutineExercise
+            val routine = call(activity, "freeRoutine") as WorkoutRoutine
+            routine.exercises.add(item.copy(sets = item.sets.take(2).toMutableList(), restSeconds = 60))
+            call(activity, "startWorkout", routine, 0, 0, null)
+            val actions = field(activity, "workoutActions") as WorkoutActions
+            actions.onToggleSet(0, 0)
+            actions.onAdjustRest(30)
+            val extended = restClock()
+            assertTrue(extended.totalMs > 60_000L)
+            val deadline = SessionStore(activity).loadActive().getOrThrow()!!.restEndAtMs
+
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(10))
+            controller.recreate()
+
+            val restored = restClock()
+            assertEquals(extended.totalMs, restored.totalMs)
+            assertEquals(deadline, SessionStore(controller.get()).loadActive().getOrThrow()!!.restEndAtMs)
+            assertTrue(restored.leftMs in 60_001L until extended.leftMs)
+        } finally { controller.pause().stop().destroy() }
     }
 
     @Test fun settingsOpensFromATabAndTheTabIsDrawnAgainOnReturn() {

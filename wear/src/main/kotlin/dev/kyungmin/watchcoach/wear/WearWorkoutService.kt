@@ -1279,6 +1279,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             restSeconds = restSeconds,
             restEndAtMs = restEndAtMs,
             pausedRestRemainingMs = pausedRestRemainingMs,
+            restRingLongestMs = restRingLongestMs(),
             countingPaused = countingPaused,
             setEndHeld = setEndHeld,
             countingResetAfterNs = countingResetAfterNs,
@@ -1372,6 +1373,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             restSeconds = decoded.restSeconds; restEndAtMs = decoded.restEndAtMs
             pausedRestRemainingMs = decoded.pausedRestRemainingMs
             running = decoded.running; resting = decoded.resting; paused = decoded.paused
+            pendingRestAlignment = resting && restClock.needsRestAlignment(restEndAtMs)
+            restRingBase.totalMs(restRingKey(), 0L, decoded.restRingLongestMs)
             unilateralProgress = decoded.unilateralProgress
             setClock.restore(decoded)
             val state = JSONObject(encoded)
@@ -1974,12 +1977,16 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         if (announce) startRestClock()
     }
 
-    private fun restTotalMs(): Long {
+    private fun restRingKey(): String? =
+        "$sessionId|$setId|$attemptId".takeIf { resting || pausedRestRemainingMs > 0L }
+
+    private fun restRingLongestMs(): Long {
         val left = if (resting) restEndAtMs - System.currentTimeMillis() else pausedRestRemainingMs
         // Until the phone's clock is known the deadline may still move, so it must not set the size of the ring.
-        return restRingBase.totalMs("$sessionId|$setId|$attemptId".takeIf { resting || pausedRestRemainingMs > 0L },
-            restSeconds * 1_000L, if (resting && pendingRestAlignment) 0L else left)
+        return restRingBase.totalMs(restRingKey(), 0L, if (resting && pendingRestAlignment) 0L else left)
     }
+
+    private fun restTotalMs(): Long = maxOf(restSeconds * 1_000L, restRingLongestMs())
 
     private fun startRestClock() {
         pendingRestAlignment = restClock.needsRestAlignment(restEndAtMs)
@@ -2078,7 +2085,6 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         paused = false
         if (pausedRestRemainingMs > 0L) {
             restEndAtMs = restDeadline ?: (System.currentTimeMillis() + pausedRestRemainingMs)
-            pausedRestRemainingMs = 0L
             val synthetic = Intent(this, WearWorkoutService::class.java).putExtra(EXTRA_COMMAND, "REST")
                 .putExtra("session", sessionId).putExtra("exerciseId", exerciseId).putExtra("exerciseName", exerciseName)
                 .putExtra("setIndex", setIndex).putExtra("setId", setId).putExtra("attemptId", attemptId)

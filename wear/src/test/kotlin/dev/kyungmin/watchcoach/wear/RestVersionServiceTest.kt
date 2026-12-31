@@ -47,7 +47,7 @@ class RestVersionServiceTest {
     }
 
     @Test fun theRingIsMeasuredAgainstTheLongestTimeLeftInThisRest() {
-        val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        var controller = Robolectric.buildService(WearWorkoutService::class.java).create()
         try {
             val service = controller.get(); start(service)
             fun total() = state().getLongExtra("restTotalMs", 0)
@@ -57,11 +57,28 @@ class RestVersionServiceTest {
             repeat(3) { service.onStartCommand(command("REST_ADJUST").putExtra("deltaSeconds", 10), 0, 4) }
             assertEquals(110_000.0, total().toDouble(), 2_000.0)
             val longest = total()
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(5))
             service.onStartCommand(command("REST_PAUSE"), 0, 5)
             assertEquals(longest.toDouble(), total().toDouble(), 100.0)
             service.onStartCommand(command("REST_RESUME"), 0, 6)
             service.onStartCommand(command("REST_ADJUST").putExtra("deltaSeconds", -10), 0, 7)
             assertEquals(longest.toDouble(), total().toDouble(), 100.0)
+            val end = state().getLongExtra("restEndAtMs", 0)
+
+            controller.destroy()
+            controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+
+            assertEquals(end, state().getLongExtra("restEndAtMs", 0))
+            assertEquals(longest, total())
+
+            controller.destroy()
+            val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("workout-runtime", 0)
+            val oldState = org.json.JSONObject(prefs.getString("state", null)!!)
+            oldState.remove("restRingLongestMs")
+            assertTrue(prefs.edit().putString("state", oldState.toString()).commit())
+            controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+            assertEquals(end, state().getLongExtra("restEndAtMs", 0))
+            assertTrue(total() in 90_000L until longest)
         } finally { controller.destroy() }
     }
 

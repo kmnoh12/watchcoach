@@ -396,6 +396,12 @@ class MainActivity : ComponentActivity() {
         restoreRoutineLibrary()
         lastWorkoutResult = restoreLastWorkoutResult()
         activeWorkout = restoreActiveWorkout()
+        savedInstanceState?.let { state ->
+            val restKey = activeWorkout?.let(::restRingKey)
+            if (restKey != null && restKey == state.getString(STATE_REST_RING_KEY)) {
+                restRingBase.totalMs(restKey, 0L, state.getLong(STATE_REST_RING_TOTAL_MS))
+            }
+        }
         val openWorkout = intent.getBooleanExtra(EXTRA_OPEN_ACTIVE_WORKOUT, false)
         val restorationState = savedInstanceState.takeUnless { resetHome || openWorkout && activeWorkout != null }
         root = FrameLayout(this).apply { setBackgroundColor(bg) }
@@ -470,6 +476,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putStringArrayList(STATE_HANDLED_RESULT_REQUESTS, ArrayList(handledResultRequests))
+        activeWorkout?.let { workout ->
+            restRingKey(workout)?.let { restKey ->
+                outState.putString(STATE_REST_RING_KEY, restKey)
+                outState.putLong(STATE_REST_RING_TOTAL_MS, restRingTotalMs(workout))
+            }
+        }
         if (currentScreen == Screen.ROOT) outState.putString(STATE_ROOT_TAB, currentTab.name)
         restorablePlace?.takeIf { currentScreen == Screen.ROUTINE || currentScreen == Screen.FREE || currentScreen == Screen.LIBRARY }?.let {
             outState.putString(STATE_PLACE, it)
@@ -1891,6 +1903,14 @@ class MainActivity : ComponentActivity() {
 
     private val restRingBase = dev.kyungmin.watchcoach.core.RestRingBase()
 
+    private fun restRingKey(workout: ActiveWorkout): String? =
+        "${workout.sessionId}|${workout.lastCompletedSetKey}".takeIf { activeRestEndAtMs > 0L || pausedRestRemainingMs > 0L }
+
+    private fun restRingTotalMs(workout: ActiveWorkout): Long {
+        val leftMs = if (activeRestEndAtMs > 0L) activeRestEndAtMs - System.currentTimeMillis() else pausedRestRemainingMs
+        return restRingBase.totalMs(restRingKey(workout), 0L, leftMs)
+    }
+
     private fun buildWorkoutModel(workout: ActiveWorkout): WorkoutUiModel {
         val isActive = activeWorkout === workout
         // Drawing must not advance the editing store's revision and silently accept a stale edit.
@@ -1911,12 +1931,7 @@ class MainActivity : ComponentActivity() {
             supersetRest = snapshot?.let { supersetRest(it, next) },
             clockSnapshot = saved,
             recordBanner = recordBannerFor(workout),
-        ).let { model ->
-            if (!isActive) return@let model
-            val rest = dev.kyungmin.watchcoach.phone.ui.RestClock.of(model, System.currentTimeMillis())
-            model.copy(restTotalMs = restRingBase.totalMs(
-                "${workout.sessionId}|${workout.lastCompletedSetKey}".takeIf { rest.resting || rest.pausedRest }, 0L, rest.leftMs))
-        }
+        ).let { model -> if (isActive) model.copy(restTotalMs = restRingTotalMs(workout)) else model }
     }
 
     // Keep the pre-edit state until the whole edit has been durably accepted.
@@ -3318,6 +3333,7 @@ class MainActivity : ComponentActivity() {
         activeRestStartAtMs = applied.restStartAtMs
         activeRestEndAtMs = applied.restEndAtMs
         pausedRestRemainingMs = applied.pausedRestRemainingMs
+        if (activeWorkout === workout) restRingTotalMs(workout)
         if (applied.restEndChanged && activeWorkout === workout && currentScreen == Screen.ACTIVE) {
             rescheduleTicker()
         }
@@ -3330,6 +3346,8 @@ class MainActivity : ComponentActivity() {
         private const val SPLASH_AFTER_UPDATE_MS = 1_200L
         private const val UPDATE_NOTICE_MAX_AGE_MS = 24 * 60 * 60 * 1_000L
         private const val STATE_VISIBLE_RESULT = "visibleFinishedWorkoutResult"
+        private const val STATE_REST_RING_KEY = "restRingKey"
+        private const val STATE_REST_RING_TOTAL_MS = "restRingTotalMs"
         private const val STATE_ROOT_TAB = "visibleRootTab"
         private const val STATE_PLACE = "visiblePlace"
         private const val STATE_FREE_EXERCISES = "freeWorkoutExercises"

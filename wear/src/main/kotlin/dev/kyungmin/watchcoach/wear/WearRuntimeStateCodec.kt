@@ -45,6 +45,7 @@ internal data class WearRuntimeSnapshot(
     val restSeconds: Int,
     val restEndAtMs: Long,
     val pausedRestRemainingMs: Long,
+    val restRingLongestMs: Long,
     val countingPaused: Boolean,
     val setEndHeld: Boolean,
     val countingResetAfterNs: Long,
@@ -119,6 +120,7 @@ internal data class DecodedRuntimeState(
     val restSeconds: Int,
     val restEndAtMs: Long,
     val pausedRestRemainingMs: Long,
+    val restRingLongestMs: Long,
     val running: Boolean,
     val resting: Boolean,
     val paused: Boolean,
@@ -227,6 +229,7 @@ internal object WearRuntimeStateCodec {
         .put("restSeconds", snapshot.restSeconds)
         .put("restEndAtMs", snapshot.restEndAtMs)
         .put("pausedRestRemainingMs", snapshot.pausedRestRemainingMs)
+        .put("restRingLongestMs", snapshot.restRingLongestMs)
         .put("countingPaused", snapshot.countingPaused)
         .put("setEndHeld", snapshot.setEndHeld)
         .put("countingResetAfterNs", snapshot.countingResetAfterNs)
@@ -313,6 +316,7 @@ internal object WearRuntimeStateCodec {
             restSeconds = state.getInt("restSeconds"),
             restEndAtMs = state.getLong("restEndAtMs"),
             pausedRestRemainingMs = pausedRestRemainingMs,
+            restRingLongestMs = state.optLong("restRingLongestMs"),
             running = running,
             resting = resting,
             paused = paused,
