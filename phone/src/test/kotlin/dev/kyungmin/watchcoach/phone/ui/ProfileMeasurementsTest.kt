@@ -42,9 +42,9 @@ class ProfileMeasurementsTest {
         open(firstRun = true, WorkoutProfile()) { UserProfileStore(app).saveDeviceProfile(it) }
         val weight = onboardingInput(R.string.profile_weight_lb)
         compose.onNodeWithContentDescription(text(R.string.profile_weight_increase)).performClick()
-        weight.assertTextContains("155")
+        weight.assertTextContains("156")
         compose.onNodeWithContentDescription(text(R.string.profile_weight_decrease)).performClick()
-        weight.assertTextContains("154")
+        weight.assertTextContains("155")
         weight.performTextReplacement("170")
         weight.performImeAction()
         val feet = onboardingInput(R.string.profile_height_ft).assertIsFocused()

@@ -40,6 +40,10 @@ import dev.kyungmin.watchcoach.phone.R
 
 private const val STEPS = 3
 
+/** Someone new starts from an average build and changes what differs. A profile that already holds a body fact is left alone. */
+private fun WorkoutProfile.hasNoBodyFacts() = gender.isEmpty() && ageYears == null &&
+    listOf(heightCm, weightKg, bodyFatPercent, skeletalMuscleKg).all { it == null }
+
 /** First launch: three short questions instead of the settings form. Every answer stays optional. */
 @Composable
 internal fun ProfileOnboarding(profile: WorkoutProfile, watchSide: String?, onSkip: () -> Unit,
@@ -49,16 +53,22 @@ internal fun ProfileOnboarding(profile: WorkoutProfile, watchSide: String?, onSk
     val measurements = rememberProfileMeasurements(locale, profile)
     val pounds = measurements.pounds
     val focus = LocalFocusManager.current
+    val starting = profile.hasNoBodyFacts()
     var step by rememberSaveable { mutableStateOf(0) }
     var experience by rememberSaveable { mutableStateOf(profile.experience) }
-    var gender by rememberSaveable { mutableStateOf(profile.gender) }
+    var gender by rememberSaveable { mutableStateOf(if (starting) "MALE" else profile.gender) }
     var side by rememberSaveable { mutableStateOf(watchSide.orEmpty()) }
-    var weight by rememberSaveable(pounds) { mutableStateOf(measurements.weightText(profile.weightKg)) }
-    var height by rememberSaveable(pounds) { mutableStateOf(measurements.heightText(profile.heightCm)) }
-    var inches by rememberSaveable(pounds) { mutableStateOf(measurements.inchText(profile.heightCm)) }
-    var age by rememberSaveable { mutableStateOf(profile.ageYears?.toString().orEmpty()) }
-    var fat by rememberSaveable { mutableStateOf(LocaleFormat.localizeDecimalString(profile.bodyFatPercent?.toString().orEmpty(), locale)) }
-    var muscle by rememberSaveable(pounds) { mutableStateOf(measurements.muscleText(profile.skeletalMuscleKg)) }
+    var weight by rememberSaveable(pounds) { mutableStateOf(
+        if (starting) measurements.stepWeight("", female = false, 0.0) else measurements.weightText(profile.weightKg)) }
+    var height by rememberSaveable(pounds) { mutableStateOf(
+        if (!starting) measurements.heightText(profile.heightCm) else if (pounds) "5" else "174") }
+    var inches by rememberSaveable(pounds) { mutableStateOf(
+        if (starting && pounds) "9" else measurements.inchText(profile.heightCm)) }
+    var age by rememberSaveable { mutableStateOf(if (starting) "25" else profile.ageYears?.toString().orEmpty()) }
+    var fat by rememberSaveable { mutableStateOf(
+        if (starting) "20" else LocaleFormat.localizeDecimalString(profile.bodyFatPercent?.toString().orEmpty(), locale)) }
+    var muscle by rememberSaveable(pounds) { mutableStateOf(
+        if (!starting) measurements.muscleText(profile.skeletalMuscleKg) else if (pounds) "66" else "30") }
     var error by rememberSaveable { mutableStateOf("") }
 
     fun go(next: Int) { focus.clearFocus(); error = ""; step = next }

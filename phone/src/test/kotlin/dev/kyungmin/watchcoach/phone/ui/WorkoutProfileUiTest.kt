@@ -46,7 +46,7 @@ class WorkoutProfileUiTest {
         assertNotNull(saved); assertNull(saved!!.wearing)
     }
 
-    @Test fun firstRunAsksInThreeStepsAndKeepsUnansweredFieldsEmpty() = walkThroughFirstRun(KPalette.Dark, "dark")
+    @Test fun firstRunAsksInThreeStepsStartingFromAnAverageBuild() = walkThroughFirstRun(KPalette.Dark, "dark")
 
     @Test fun firstRunReadsInTheLightThemeToo() = walkThroughFirstRun(KPalette.Light, "light")
 
@@ -58,7 +58,6 @@ class WorkoutProfileUiTest {
         compose.onNodeWithText("1~3년").performClick()
         shot(1)
         compose.onNodeWithText("다음").performClick()
-        compose.onNodeWithText("남성").performClick()
         compose.onNodeWithText("+").performClick()
         compose.onNodeWithText("+").performClick()
         shot(2)
@@ -68,8 +67,19 @@ class WorkoutProfileUiTest {
         KTheme.palette = KPalette.Dark
         assertEquals("INTERMEDIATE", saved!!.profile.experience)
         assertEquals("MALE", saved!!.profile.gender)
-        assertEquals(71.0, saved!!.profile.weightKg!!, 0.0)
-        assertNull(saved!!.profile.heightCm); assertNull(saved!!.profile.bodyFatPercent); assertNull(saved!!.wearing)
+        assertEquals(72.0, saved!!.profile.weightKg!!, 0.0)
+        assertEquals(174.0, saved!!.profile.heightCm!!, 0.0); assertEquals(25, saved!!.profile.ageYears)
+        assertNull(saved!!.profile.bodyFatPercent); assertNull(saved!!.profile.skeletalMuscleKg); assertNull(saved!!.wearing)
+    }
+
+    @Test fun firstRunKeepsAnExistingBodyProfileAsItWas() {
+        var saved: DeviceWorkoutProfile? = null
+        val existing = WorkoutProfile(weightKg = 55.0, weightMeasuredOn = "2026-12-01")
+        compose.setContent { WorkoutProfileTheme { WorkoutProfileEditor(existing, null, {}, { saved = it }, firstRun = true) } }
+        compose.onNodeWithText("다음").performClick()
+        compose.onNodeWithText("다음").performClick()
+        compose.onNodeWithText("루틴 만들기").performClick()
+        assertEquals(existing, saved!!.profile)
     }
 
     @Test fun firstRunSavesTheWatchHand() {
@@ -82,5 +92,7 @@ class WorkoutProfileUiTest {
         compose.onNodeWithText("다음").performClick()
         compose.onNodeWithText("루틴 만들기").performClick()
         assertEquals(WorkoutWearingSelection("RIGHT", "OUTSIDE"), saved!!.wearing)
+        assertEquals(20.0, saved!!.profile.bodyFatPercent!!, 0.0); assertEquals(30.0, saved!!.profile.skeletalMuscleKg!!, 0.0)
+        assertEquals(70.0, saved!!.profile.weightKg!!, 0.0); assertEquals("MALE", saved!!.profile.gender)
     }
 }
