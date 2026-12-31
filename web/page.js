@@ -68,8 +68,10 @@ const along=(v,from,to)=>{ // 짝지은 표에서 한쪽 값을 다른 쪽 값�
   return mix(a[to],b[to],span(v,a[from],b[from]));
 };
 const sceneY=window.sceneY=t=>set.offsetTop+along(clamp(t,0,END),0,1);
+// 세로 배치. 폴드 외부 화면처럼 짧거나 정사각형에 가까운 좁은 화면도 여기에 든다(style.css와 같은 조건)
+const portrait=matchMedia('(max-aspect-ratio:1/1),(max-width:900px) and (max-aspect-ratio:5/4)');
 function measure(){
-  W=stage.clientWidth;H=stage.clientHeight;tall=W<H*.9;setPace();
+  W=stage.clientWidth;H=stage.clientHeight;tall=portrait.matches;setPace();
   const m=tall?H*.6:H*.9,w=tall?Math.min(W*1.4,H*.68):Math.min(H*1.02,W*.62),p=tall?Math.min(H*.76,W*1.72):Math.min(H*1.0,W*.62);
   size={man:[m*.423,m],watch:[w*.8,w],phone:[p*1100/1900,p],pie:[Math.max(W,H)*.62,Math.max(W,H)*.62]};
   if(tall)size.pie=[W*1.25,W*1.25];
@@ -77,6 +79,7 @@ function measure(){
   // 첫 화면의 폰은 신청칸 바로 아래에서 시작한다
   const top=Math.max(H*.38,intro.offsetTop+intro.offsetHeight+10);
   PATH.tall.phone[0][2]=(top+size.phone[1]*.51)/H;PATH.tall.watch[0][2]=Math.max(.8,(top+size.phone[1]*.42)/H);
+  if(tall)below();
   wall();
 }
 const put=(el,k,[x,y,s])=>{
@@ -93,6 +96,19 @@ const PATH={
     watch:[[.1,.22,.9,.46],[.95,.5,.66,1.2],[1.35,.5,.66,1.2],[1.95,.7,.71,.74],[4.7,.7,.71,.74],[5.4,.17,.9,.34],[6.75,.17,.9,.34],[7.35,.5,.62,1.08]],
     phone:[[.15,.6,.89,1.02],[.95,.8,1.8,1.02],[4.7,.56,1.8,1.2],[5.4,.56,.75,1.2],[6.75,.56,.75,1.2],[7.3,.56,-.8,1.2]]}
 };
+// 세로 배치에서는 물체가 글 밑에 들어가게 자리와 크기를 정한다. 넉넉한 화면에서는 원래 값 그대로다. .39와 .456은 그림 속 기기의 반높이
+function below(){
+  const [a,b,c]=says.map(e=>e.offsetTop+e.offsetHeight+8),{man,watch,phone}=PATH.tall,h=size.watch[1],m=size.man[1],p=size.phone[1];
+  let k=Math.min(1.2,(H*1.03-a)/(.78*h)),y=Math.max(.66,(a+.39*h*k)/H);
+  for(const i of [1,2])watch[i].splice(2,2,y,k);
+  k=Math.min(.86,(H*.968-a)/m);y=.968-m*k/H/2;
+  for(const i of [1,2])man[i].splice(2,2,y,k);
+  for(const i of [3,4])watch[i].splice(2,2,y,k*.86);
+  k=Math.min(1.2,(H*.97-b)/(.616*p));y=Math.max(.75,(b+.456*p*k)/H);
+  for(const i of [2,3,4,5])phone[i][3]=k;
+  for(const i of [3,4])phone[i][2]=y;
+  k=Math.min(1.08,(H*.98-c)/(.78*h));watch[7].splice(2,2,Math.max(.62,(c+.39*h*k)/H),k);
+}
 let shown=-1,done=null,restShown=-1;
 const pop=el=>!still&&el.animate([{transform:'scale(1.16)'},{transform:'scale(1)'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'});
 for(const id of ['wCount','pCount'])Object.assign($(id).style,{transformBox:'fill-box',transformOrigin:'50% 60%'});
@@ -254,7 +270,7 @@ function scene(t,now){
 /* ---------- 3D 운동 벽 ---------- */
 const DATA=window.MOVES,grid=$('grid'),hall=$('hall'),solo=$('solo'),peek=$('peek'),parts=$('parts');
 const lat=new Clip('lat_pull_down',436,640,4,32);
-const PARTS=[['전체',()=>true],['자동 측정',m=>m[4]],...['가슴','등','어깨','이두','삼두','하체','코어','유산소'].map(p=>[p,m=>m[3]===p])];
+const PARTS=[['전체',()=>true],['자동',m=>m[4]],...['가슴','등','어깨','이두','삼두','하체','코어','유산소'].map(p=>[p,m=>m[3]===p])];
 const tiles=DATA.map((m,i)=>{
   const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',m[1]);
   b.style.backgroundPosition=`${i%16/15*100}% ${Math.floor(i/16)/15*100}%`;b.m=m;return b;
