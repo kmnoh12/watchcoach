@@ -81,6 +81,10 @@ class ProgressionEngine {
         increment: IncrementCandidate, defaultUpper: Int, hold: Boolean,
     ): List<ProgressionSetTarget> {
         val latest = comparable.first()
+        fun requires25Reps(jump: Double) =
+            jump > 0.5 + 1e-9 && plan.load == ProgressionLoad.EXTERNAL &&
+                !ProgressionDefaults.keepsWeightOnBigStep(plan.pattern, plan.key.equipment)
+
         val targets = plan.sets.mapIndexed { i, set ->
             val previous = latest.sets[i]
             val upper = set.upperReps ?: previous.upperReps ?: maxOf(defaultUpper, set.targetReps)
@@ -95,8 +99,7 @@ class ProgressionEngine {
             // 5 -> 10 kg doubles the load, 20 -> 25 kg adds a quarter: 20 reps at 5 kg are worth about 3 at 10 kg, 25 about 13.
             val ceiling = when {
                 jump <= 0.15 + 1e-9 -> upper
-                jump > 0.5 + 1e-9 && plan.load == ProgressionLoad.EXTERNAL &&
-                    !ProgressionDefaults.keepsWeightOnBigStep(plan.pattern, plan.key.equipment) -> maxOf(upper, 25)
+                requires25Reps(jump) -> maxOf(upper, 25)
                 else -> maxOf(upper, 20)
             }
             val reps = if (previous.progressionEligible && previous.reps > 0) previous.reps
@@ -141,7 +144,11 @@ class ProgressionEngine {
                 fun needed(i: Int) = minOf(latest.sets[i].targetReps!!, targets[i].upperReps!!)
                 val goal = indices.minOf(::needed)
                 // A set that failed at the lighter weight does not follow yet, and nobody gains weight and reps at once.
-                val ready = waiting.filter { latest.sets[it].reps >= maxOf(goal, needed(it)) }
+                val ready = waiting.filter { i ->
+                    val from = targets[i].weightKg!!
+                    val minimum = if (from > 0.0 && requires25Reps((weight!! - from) / from)) 25 else 0
+                    latest.sets[i].reps >= maxOf(goal, needed(i), minimum)
+                }
                 ready.forEach {
                     val own = latest.sets[it].reps
                     val estimate = if (plan.load == ProgressionLoad.EXTERNAL) raisedReps(it, weight!!) else own

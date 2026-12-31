@@ -64,6 +64,17 @@ class ProgressionTargetsTest {
         val falling = base.copy(sets = base.sets.drop(1) + base.sets.first())
         assertEquals(listOf(45.0, 40.0, 40.0, 30.0), next(falling, log(falling, 1), log(falling, 2))!!.map { it.weightKg })
     }
+    @Test fun remainingSetsNeed25BeforeFollowingAnEarlierDouble() {
+        val base = plan(5.0 to 20, 5.0 to 20, 5.0 to 20, pattern = "curl")
+        val original = base.copy(key = base.key.copy(equipment = "케이블"))
+        val split = original.copy(sets = listOf(original.sets.first().copy(weightKg = 10.0, targetReps = 6)) + original.sets.drop(1))
+        val previous = log(original)
+        val waiting = next(split, previous, log(split, 2))!!
+        assertEquals(listOf(10.0 to 6, 5.0 to 21, 5.0 to 20), waiting.map { it.weightKg to it.targetReps })
+        val ready = next(split, previous, log(split, 2, listOf(6, 25, 20)))!!
+        assertEquals(listOf(10.0 to 6, 10.0 to 6, 5.0 to 20), ready.map { it.weightKg to it.targetReps })
+    }
+
     @Test fun aSetThatMissedTheOldWeightDoesNotFollowTheRaise() {
         val p = plan(70.0 to 10, 70.0 to 10, 70.0 to 10)
         val history = arrayOf(log(p, 1), log(p, 2))
