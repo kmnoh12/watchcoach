@@ -1903,6 +1903,8 @@ class MainActivity : ComponentActivity() {
         return set?.takeIf { it.superset != null }?.let { Supersets.restSeconds(snapshot, it) to (resting && Supersets.isMove(snapshot, it)) }
     }
 
+    private val restRingBase = dev.kyungmin.watchcoach.core.RestRingBase()
+
     private fun buildWorkoutModel(workout: ActiveWorkout): WorkoutUiModel {
         val isActive = activeWorkout === workout
         // Drawing must not advance the editing store's revision and silently accept a stale edit.
@@ -1923,7 +1925,12 @@ class MainActivity : ComponentActivity() {
             supersetRest = snapshot?.let { supersetRest(it, next) },
             clockSnapshot = saved,
             recordBanner = recordBannerFor(workout),
-        )
+        ).let { model ->
+            if (!isActive) return@let model
+            val rest = dev.kyungmin.watchcoach.phone.ui.RestClock.of(model, System.currentTimeMillis())
+            model.copy(restTotalMs = restRingBase.totalMs(
+                "${workout.sessionId}|${workout.lastCompletedSetKey}".takeIf { rest.resting || rest.pausedRest }, 0L, rest.leftMs))
+        }
     }
 
     // Keep the pre-edit state until the whole edit has been durably accepted.

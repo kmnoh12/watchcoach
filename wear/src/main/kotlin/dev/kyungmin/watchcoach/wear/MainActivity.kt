@@ -86,6 +86,7 @@ class MainActivity : Activity() {
     private var previousWeightUnit = WeightUnit.KG
     private var restSeconds = 60
     private var restEndAtMs = 0L
+    private var restTotalMs = 0L
     private var reps = 0
     private var heartRate = 0
     private val heartGate = dev.kyungmin.watchcoach.core.HeartDisplayGate()
@@ -280,6 +281,7 @@ class MainActivity : Activity() {
         lastWorkingWeight = intent.getDoubleExtra("doneWeightKg", Double.NaN).takeUnless { it.isNaN() }
         restSeconds = intent.getIntExtra("restSeconds", restSeconds).coerceAtLeast(0)
         restEndAtMs = intent.getLongExtra("restEndAtMs", restEndAtMs)
+        restTotalMs = intent.getLongExtra("restTotalMs", 0L)
         reps = intent.getIntExtra("reps", reps)
         heartRate = intent.getIntExtra("heartRate", heartRate)
         runtimePhase = intent.getStringExtra("phase").orEmpty().ifBlank { runtimePhase }
@@ -1278,7 +1280,7 @@ class MainActivity : Activity() {
             restRing.setTimedProgress(1f) // the other side has no timer: the whole ring, in rest yellow
             restRing.visibility = View.VISIBLE
         } else if (resting && restEnd(now) > now) {
-            restRing.setCountdown(restEnd(now) - now, restSeconds.coerceAtLeast(1) * 1_000L)
+            restRing.setCountdown(restEnd(now) - now, maxOf(restTotalMs, restSeconds.coerceAtLeast(1) * 1_000L))
             restRing.visibility = View.VISIBLE
         } else if (active && !resting && !paused && sensorLost) {
             restRing.setSensorError()

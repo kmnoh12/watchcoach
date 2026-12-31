@@ -97,6 +97,11 @@ section .fine{font-size:clamp(12px,.9vw,14px);font-weight:500;letter-spacing:-.0
 .face{position:absolute;left:22.659%;top:28.127%;width:54.682%;height:43.746%}
 .live{position:absolute;left:14.181%;top:5.06%;width:71.638%;height:89.88%}
 .card{position:absolute;left:43.53%;top:18.02%;width:12.44%;height:15.56%}
+.keys button{position:absolute;padding:0;border:0;border-radius:30%;background:none;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.keys button:focus-visible{outline:2px solid #ffdb6b;outline-offset:2px}
+.keys .hint::after{background:#ffdb6b;width:70%}
+.key{transform-box:fill-box;transform-origin:50% 50%;transition:transform .12s,filter .12s}
+.key.down{transform:scale(.93);filter:brightness(.8)}
 .fly{inset:0;width:100%;height:100%;pointer-events:none}
 
 /* 루틴 */

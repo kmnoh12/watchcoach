@@ -233,17 +233,33 @@ function gate(now,to){
 }
 
 // 휴식은 실제로 1초씩 줄고, 스크롤하면 남은 시간이 그만큼 훅 줄어든다
-let rest=90,pushed=0,restClock=0;
+// 워치의 −10, +10, 일시정지, 건너뛰기는 앱처럼 눌린다. 늘린 시간이 처음 시간을 넘으면 그 시간이 링의 새 기준이 된다
+let rest=90,restAll=90,held=false,pushed=0,restClock=0,holdAt=-1e4,ringLeft=1;
 function resting(t,now){
   const dt=Math.min(now-restClock,250)/1000,p=span(t,...REST);restClock=now;
-  if(t<6.8)rest=90;
-  else{
-    if(p!==pushed)rest=pushed<1?rest*(1-p)/(1-pushed):90*(1-p);
+  if(t<6.8){if(held)hold(false);rest=restAll=90}
+  else if(!held){
+    if(p!==pushed)rest=pushed<1?Math.min(restAll,rest*(1-p)/(1-pushed)):restAll*(1-p);
     if(t>7.05)rest=Math.max(0,rest-dt);
   }
   pushed=p;
+  const left=rest/restAll;ringLeft=still||t<7.05||Math.abs(left-ringLeft)<.002?left:mix(ringLeft,left,.22);
   return rest;
 }
+const keys=$('keys'),[kLess,kMore,kHold,kSkip]=keys.children;
+function hold(on){held=on;holdAt=performance.now();kHold.setAttribute('aria-label',on?A.resume:A.pause)}
+kLess.setAttribute('aria-label',`${say('aria.down','내리기')} 10`);kMore.setAttribute('aria-label',`${say('aria.up','올리기')} 10`);
+kHold.setAttribute('aria-label',A.pause);kSkip.setAttribute('aria-label',A.skip);
+const add=s=>{rest=clamp(rest+s,0,1800);restAll=Math.max(restAll,rest)};
+kLess.addEventListener('click',()=>add(-10));kMore.addEventListener('click',()=>add(10));
+kHold.addEventListener('click',()=>hold(!held));
+kSkip.addEventListener('click',()=>{if(held)hold(false);letGo();scrollTo({top:sceneY(END),behavior:still?'auto':'smooth'})});
+[...keys.children].forEach((b,i)=>{
+  const key=document.querySelectorAll('.key')[i];
+  b.addEventListener('pointerdown',()=>key.classList.add('down'));
+  for(const e of ['pointerup','pointerleave','pointercancel'])b.addEventListener(e,()=>key.classList.remove('down'));
+  b.addEventListener('click',()=>kMore.classList.remove('hint'));
+});
 
 // 루틴 장면의 폰 두 대. 가까워지면 미리 켜고 지나가면 그래픽 메모리를 놓아준다. 못 켜는 기기는 한 장짜리 그림이 남는다
 const duo={canvas:$('duo'),box:$('routine'),txt:$('routine').querySelector('.txt'),api:null,want:false,busy:false,dead:false,since:0,aim:[0,0],to:[0,0],dpr:2,slowest:0,last:0,
@@ -363,12 +379,16 @@ function scene(t,now){
   $('watchGold').style.opacity=smooth(span(t,6.75,7));
   const r=smooth(span(t,6.85,7.05));
   $('fCount').setAttribute('opacity',1-r);$('fRest').setAttribute('opacity',r);
-  const secs=resting(t,now),left=secs/90,sec=Math.ceil(secs-.001);
-  if(sec!==restShown){restShown=sec;$('wRest').textContent=`${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`}
+  const secs=resting(t,now),left=ringLeft,sec=Math.ceil(secs-.001);
+  keys.hidden=r<.5||t>=OPEN[0];
+  const hush=still?1:smooth(clamp((now-holdAt)/340,0,1)),dim=held?hush:1-hush;
+  if(sec!==restShown){restShown=sec;$('wRest').textContent=`${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`;$('wRest').setAttribute('font-size',sec<600?211:172)}
   const ring=$('ring');
   ring.setAttribute('stroke',r>.5?'#ffdb6b':'#63d6de');
   const q=r>.5?left*100:c*10;
-  ring.setAttribute('stroke-dasharray',`${q} 101`);ring.setAttribute('stroke-opacity',q>.4?1:0);
+  ring.setAttribute('stroke-dasharray',`${q} 101`);ring.setAttribute('stroke-opacity',q>.4?1-(r>.5?.65*dim:0):0);
+  $('wRest').setAttribute('fill',`rgb(${[[255,243],[219,243],[107,243]].map(([a,b])=>Math.round(mix(a,b,dim)))})`);
+  $('wPause').setAttribute('opacity',1-dim);$('wPlay').setAttribute('opacity',dim);$('wDown').setAttribute('opacity',1-dim);
   const pi=smooth(span(t,7.15,7.45));
   put(pie,'pie',[w[0],w[1],.6+.4*pi]);pie.style.opacity=pi;pie.style.setProperty('--rest',left*360+'deg');
 

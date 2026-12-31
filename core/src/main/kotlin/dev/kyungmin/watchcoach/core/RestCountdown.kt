@@ -19,3 +19,19 @@ object RestCountdownCalculator {
         )
     }
 }
+
+/**
+ * What a full rest ring stands for: the planned rest, or the time that was left once added seconds pushed it past
+ * that. Without this the ring would sit full until the clock came back down to the planned length.
+ */
+class RestRingBase {
+    private var rest: Any? = null
+    private var longestMs = 0L
+
+    /** [rest] names the rest that is running, or null when none is; every new rest starts from its own plan. */
+    fun totalMs(rest: Any?, plannedMs: Long, leftMs: Long): Long {
+        if (rest != this.rest || rest == null) { this.rest = rest; longestMs = 0L }
+        if (rest != null) longestMs = maxOf(longestMs, leftMs)
+        return maxOf(plannedMs, longestMs)
+    }
+}

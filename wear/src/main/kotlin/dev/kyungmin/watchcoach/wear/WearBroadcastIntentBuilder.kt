@@ -67,6 +67,7 @@ internal data class WearBroadcastState(
     val mySeq: Long,
     val restEndAtMs: Long,
     val restMaySleep: Boolean,
+    val restTotalMs: Long = 0L,
     val pausedRestRemainingMs: Long,
     val lastSetReps: Int,
     val doneReps: Int,
@@ -225,6 +226,7 @@ internal object WearBroadcastIntentBuilder {
         putExtra("watchRestSeq", state.mySeq)
         putExtra("restEndAtMs", state.restEndAtMs)
         putExtra("restMaySleep", state.restMaySleep)
+        putExtra("restTotalMs", state.restTotalMs)
         // A rest paused from the phone keeps the rest screen, frozen at the time that was left.
         putExtra("restPaused", state.paused && state.pausedRestRemainingMs > 0L)
         putExtra("pausedRestRemainingMs", state.pausedRestRemainingMs)

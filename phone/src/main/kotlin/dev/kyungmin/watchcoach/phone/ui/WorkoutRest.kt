@@ -65,12 +65,12 @@ data class RestClock(val resting: Boolean, val pausedRest: Boolean, val leftMs: 
     companion object {
         fun of(model: WorkoutUiModel, now: Long): RestClock = when {
             model.restEndAtMs > 0L -> {
-                val total = (model.restEndAtMs - model.restStartAtMs).coerceAtLeast(1L)
+                val total = (model.restEndAtMs - model.restStartAtMs).coerceAtLeast(1L).coerceAtLeast(model.restTotalMs)
                 RestClock(true, false, (model.restEndAtMs - now).coerceAtLeast(0L), total, model.preparing)
             }
             model.pausedRestRemainingMs > 0L -> {
                 val total = (dev.kyungmin.watchcoach.core.StartCountdown.SECONDS.takeIf { model.preparing } ?: model.supersetRestSeconds ?: model.exercises.getOrNull(model.exerciseIndex)?.restSeconds ?: 0) * 1000L
-                RestClock(false, true, model.pausedRestRemainingMs, total.coerceAtLeast(model.pausedRestRemainingMs), model.preparing)
+                RestClock(false, true, model.pausedRestRemainingMs, maxOf(total, model.restTotalMs, model.pausedRestRemainingMs), model.preparing)
             }
             else -> RestClock(false, false, 0L, 0L)
         }

@@ -31,6 +31,8 @@ data class WorkoutUiModel(
     val supersetMove: Boolean = false,
     /** The timer running now is the countdown before the first set, not a rest. */
     val preparing: Boolean = false,
+    /** What a full rest ring stands for once added time went past the planned rest; 0 when it has not. */
+    val restTotalMs: Long = 0L,
 )
 
 data class ExerciseUi(

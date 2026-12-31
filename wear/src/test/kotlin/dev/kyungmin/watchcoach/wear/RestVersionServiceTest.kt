@@ -46,6 +46,25 @@ class RestVersionServiceTest {
         } finally { controller.destroy() }
     }
 
+    @Test fun theRingIsMeasuredAgainstTheLongestTimeLeftInThisRest() {
+        val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            val service = controller.get(); start(service)
+            fun total() = state().getLongExtra("restTotalMs", 0)
+            assertEquals(90_000.0, total().toDouble(), 50.0)
+            service.onStartCommand(command("REST_ADJUST").putExtra("deltaSeconds", -10), 0, 3)
+            assertEquals(90_000.0, total().toDouble(), 50.0)
+            repeat(3) { service.onStartCommand(command("REST_ADJUST").putExtra("deltaSeconds", 10), 0, 4) }
+            assertEquals(110_000.0, total().toDouble(), 2_000.0)
+            val longest = total()
+            service.onStartCommand(command("REST_PAUSE"), 0, 5)
+            assertEquals(longest.toDouble(), total().toDouble(), 100.0)
+            service.onStartCommand(command("REST_RESUME"), 0, 6)
+            service.onStartCommand(command("REST_ADJUST").putExtra("deltaSeconds", -10), 0, 7)
+            assertEquals(longest.toDouble(), total().toDouble(), 100.0)
+        } finally { controller.destroy() }
+    }
+
     @Test fun phoneRepCorrectionsUpdateWearWithoutReplacingTheAttemptOrRestDeadline() {
         val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
         try {

@@ -173,6 +173,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
     private var mySeq = 0L
     private var heldRest: Intent? = null   // the phone's state that an unanswered rest change on the wrist kept out
     private var restOffset = 0L
+    private val restRingBase = dev.kyungmin.watchcoach.core.RestRingBase()
     private var restEndAtMs = 0L
         get() {
             if (field <= 0L) return field
@@ -1973,6 +1974,13 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         if (announce) startRestClock()
     }
 
+    private fun restTotalMs(): Long {
+        val left = if (resting) restEndAtMs - System.currentTimeMillis() else pausedRestRemainingMs
+        // Until the phone's clock is known the deadline may still move, so it must not set the size of the ring.
+        return restRingBase.totalMs("$sessionId|$setId|$attemptId".takeIf { resting || pausedRestRemainingMs > 0L },
+            restSeconds * 1_000L, if (resting && pendingRestAlignment) 0L else left)
+    }
+
     private fun startRestClock() {
         pendingRestAlignment = restClock.needsRestAlignment(restEndAtMs)
         restTicker = Runnable { updateRestClock(immediate = false) }
@@ -2961,6 +2969,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                     mySeq = mySeq,
                     restEndAtMs = restEndAtMs,
                     restMaySleep = restMaySleep,
+                    restTotalMs = restTotalMs(),
                     pausedRestRemainingMs = pausedRestRemainingMs,
                     lastSetReps = lastSetReps,
                     doneReps = doneReps,

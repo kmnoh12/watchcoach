@@ -102,7 +102,7 @@
       <svg class="face" viewBox="0 0 900 900" aria-hidden="true">
         <circle cx="450" cy="450" r="435" fill="none" stroke="#1b1b1a" stroke-width="15"/>
         <circle id="ring" cx="450" cy="450" r="435" fill="none" stroke="#63d6de" stroke-width="15" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 450 450)"/>
-        <g fill="none" stroke="#a9a69f" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="M427 57l23-18 23 18M427 837l23 18 23-18"/></g>
+        <g fill="none" stroke="#a9a69f" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="M427 57l23-18 23 18"/><path id="wDown" d="M427 837l23 18 23-18"/></g>
         <g id="fCount">
           <text x="450" y="118" text-anchor="middle" font-size="54" font-weight="500" fill="#5f5f5a">14:22</text>
           <text class="ko" x="450" y="217" text-anchor="middle" font-size="72" font-weight="500" fill="#6b6a64" data-app="curl">해머 컬</text>
@@ -118,14 +118,19 @@
           <text class="ko" x="450" y="221" text-anchor="middle" font-size="70" font-weight="700" fill="#f3f3f3" data-app="curl">해머 컬</text>
           <text class="ko" x="462" y="291" text-anchor="middle" font-size="50" font-weight="500" fill="#f3f3f3"><tspan fill="#ffdb6b">●</tspan> <tspan data-app="next">4세트 · 14kg × 8회</tspan></text>
           <text class="ko" x="450" y="358" text-anchor="middle" font-size="46" fill="#8d8a84" data-app="resting">휴식</text>
-          <g fill="#2b2b2b"><rect x="62" y="387" width="184" height="184" rx="56"/><rect x="654" y="387" width="184" height="184" rx="56"/><rect x="218" y="618" width="172" height="172" rx="56"/><rect x="406" y="618" width="276" height="172" rx="56"/></g>
-          <text x="154" y="502" text-anchor="middle" font-size="70" font-weight="700" fill="#f3f3f3">−10</text>
-          <text x="746" y="502" text-anchor="middle" font-size="70" font-weight="700" fill="#f3f3f3">+10</text>
-          <g fill="#f3f3f3"><rect x="282" y="679" width="17" height="50" rx="5"/><rect x="308" y="679" width="17" height="50" rx="5"/></g>
-          <text class="ko" x="544" y="725" text-anchor="middle" font-size="62" font-weight="700" fill="#ffdb6b" data-fit="244" data-app="skip">건너뛰기</text>
+          <g class="key"><rect x="62" y="387" width="184" height="184" rx="56" fill="#2b2b2b"/><text x="154" y="502" text-anchor="middle" font-size="70" font-weight="700" fill="#f3f3f3">−10</text></g>
+          <g class="key"><rect x="654" y="387" width="184" height="184" rx="56" fill="#2b2b2b"/><text x="746" y="502" text-anchor="middle" font-size="70" font-weight="700" fill="#f3f3f3">+10</text></g>
+          <g class="key"><rect x="218" y="618" width="172" height="172" rx="56" fill="#2b2b2b"/><g id="wPause" fill="#f3f3f3"><rect x="282" y="679" width="17" height="50" rx="5"/><rect x="308" y="679" width="17" height="50" rx="5"/></g><path id="wPlay" d="M288 675l44 29-44 29z" fill="#f3f3f3" stroke="#f3f3f3" stroke-width="6" stroke-linejoin="round" opacity="0"/></g>
+          <g class="key"><rect x="406" y="618" width="276" height="172" rx="56" fill="#2b2b2b"/><text class="ko" x="544" y="725" text-anchor="middle" font-size="62" font-weight="700" fill="#ffdb6b" data-fit="244" data-app="skip">건너뛰기</text></g>
           <text id="wRest" x="278" y="563" font-size="211" font-weight="700" fill="#ffdb6b" textLength="352" lengthAdjust="spacingAndGlyphs">1:30</text>
         </g>
       </svg>
+      <div class="face keys" id="keys" hidden>
+        <button type="button" style="left:6.9%;top:43%;width:20.4%;height:20.4%"></button>
+        <button type="button" class="hint" style="left:72.7%;top:43%;width:20.4%;height:20.4%"></button>
+        <button type="button" style="left:24.2%;top:68.7%;width:19.1%;height:19.1%"></button>
+        <button type="button" style="left:45.1%;top:68.7%;width:30.7%;height:19.1%"></button>
+      </div>
     </div>
     <svg class="fly" aria-hidden="true"><text id="fly" text-anchor="middle" font-size="100" font-weight="700" fill="#63d6de">10</text></svg>
     <div class="dive" id="dive">
