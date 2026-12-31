@@ -1,0 +1,154 @@
+[
+ {
+  "size": [
+   1200,
+   1500
+  ],
+  "color": "63d6de",
+  "cam": {
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "dist": 900,
+   "ppm": 17,
+   "px": [
+    600.0,
+    750.0
+   ]
+  },
+  "items": [
+   {
+    "kind": "watch",
+    "at": [
+     0,
+     0,
+     30
+    ],
+    "rot": [
+     -90,
+     0,
+     0
+    ],
+    "scale": 1,
+    "screen": "promo/landing/black.png"
+   }
+  ],
+  "out": "promo/landing/tmp/dev/watch_aqua.png"
+ },
+ {
+  "size": [
+   1200,
+   1500
+  ],
+  "color": "ffd45c",
+  "cam": {
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "dist": 900,
+   "ppm": 17,
+   "px": [
+    600.0,
+    750.0
+   ]
+  },
+  "items": [
+   {
+    "kind": "watch",
+    "at": [
+     0,
+     0,
+     30
+    ],
+    "rot": [
+     -90,
+     0,
+     0
+    ],
+    "scale": 1,
+    "screen": "promo/landing/black.png"
+   }
+  ],
+  "out": "promo/landing/tmp/dev/watch_gold.png"
+ },
+ {
+  "size": [
+   1100,
+   1900
+  ],
+  "color": "63d6de",
+  "cam": {
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "dist": 900,
+   "ppm": 10.6,
+   "px": [
+    550.0,
+    950.0
+   ]
+  },
+  "items": [
+   {
+    "kind": "phone",
+    "at": [
+     0,
+     0,
+     12
+    ],
+    "rot": [
+     -90,
+     0,
+     0
+    ],
+    "scale": 1,
+    "screen": "promo/store/C/raw/phone/store_ko_06_watch_phone.png"
+   }
+  ],
+  "out": "promo/landing/tmp/dev/phone_set.png"
+ },
+ {
+  "size": [
+   1100,
+   1900
+  ],
+  "color": "63d6de",
+  "cam": {
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "dist": 900,
+   "ppm": 10.6,
+   "px": [
+    550.0,
+    950.0
+   ]
+  },
+  "items": [
+   {
+    "kind": "phone",
+    "at": [
+     0,
+     0,
+     12
+    ],
+    "rot": [
+     -90,
+     0,
+     0
+    ],
+    "scale": 1,
+    "screen": "promo/store/C/raw/phone/store_ko_05_stats.png"
+   }
+  ],
+  "out": "promo/landing/tmp/dev/phone_stats.png"
+ }
+]
