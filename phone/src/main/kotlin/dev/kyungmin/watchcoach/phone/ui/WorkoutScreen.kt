@@ -314,8 +314,6 @@ fun ActiveWorkoutScreen(
     val pageScrolls = remember { mutableStateMapOf<Int, ScrollState>() }
     // Each layout's list position per page, held here so folding, unfolding and split resizing keep scroll state.
     val listScrolls = remember { HashMap<String, ScrollState>() }
-    // Per page, how far below the top of the set table's page its volume bar ends.
-    val volumeEnds = remember { mutableStateMapOf<Int, Int>() }
 
     val viewerCardio = current?.cardio?.let { settings ->
         if (model.isPreview || model.holdElapsedMs == null || !settings.livePace) settings else {
@@ -569,7 +567,6 @@ fun ActiveWorkoutScreen(
                     ) { ScrollState(0) },
                     topSpacerHeight = topSpacerHeight,
                     onRegisterScroll = { scroll -> pageScrolls[page] = scroll },
-                    onVolumeEnd = { volumeEnds[page] = it },
                     stripHeight = stripHeight,
                 )
             }
@@ -762,10 +759,6 @@ fun ActiveWorkoutScreen(
                     // A low window keeps only a strip for the name, the info button and the watch reading.
                     val strip = 44.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.35f)
                     val baseViewerHeight = minOf(190.dp, maxHeight * 0.4f)
-                    // The rest bar must not cut the volume line: the viewer gives up just enough height, more while the bar is taller.
-                    val volumeEnd = volumeEnds[activeIndex]?.let { with(androidx.compose.ui.platform.LocalDensity.current) { it.toDp() } }
-                    val fittedViewerHeight = volumeEnd?.let { maxHeight - it - 20.dp }
-                        ?.takeIf { it < baseViewerHeight && it >= 96.dp } ?: baseViewerHeight
                     val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
                     val largeFont = fontScale > 1.15f
                     val viewerHeight = when {
@@ -777,7 +770,8 @@ fun ActiveWorkoutScreen(
                         restExpanded -> (screenHeight - 606.dp).coerceIn(minRestViewer, maxRestViewer)
                         // Enlarged text makes the set rows taller: the viewer gives up height so the current set stays in view.
                         largeFont -> minOf(baseViewerHeight, (maxHeight - currentSetRoom(fontScale)).coerceAtLeast(strip))
-                        else -> fittedViewerHeight
+                        // The same height for every exercise, whatever its number of sets; the lines below scroll.
+                        else -> baseViewerHeight
                     }
                     val imageHeight by animateDpAsState(viewerHeight, Motion.panel(), label = "image")
                     val collapseWeight by animateFloatAsState(if (restExpanded) 0f else 1f, Motion.panel(), label = "restViewerCollapse")
@@ -989,8 +983,7 @@ internal fun WorkoutTopBar(
 internal fun isLandscapeWorkout(width: Dp, height: Dp): Boolean = width >= 600.dp && width > height * 1.3f
 
 @Composable
-private fun ExerciseStats(exercise: ExerciseUi, exerciseIndex: Int, actions: WorkoutActions,
-    onVolumePlaced: (androidx.compose.ui.layout.LayoutCoordinates) -> Unit = {}) {
+private fun ExerciseStats(exercise: ExerciseUi, exerciseIndex: Int, actions: WorkoutActions) {
     val korean = dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(androidx.compose.ui.platform.LocalContext.current)
     if (exercise.cardio != null) return
     val seconds = if (exercise.hold) stringResource(R.string.unit_sec_short) else null
@@ -1008,7 +1001,7 @@ private fun ExerciseStats(exercise: ExerciseUi, exerciseIndex: Int, actions: Wor
     }
     if (exercise.volumeTarget > 0) {
         Spacer(Modifier.height(10.dp))
-        Box(Modifier.onGloballyPositioned(onVolumePlaced).testTag("volumeLine")) {
+        Box(Modifier.testTag("volumeLine")) {
             Column { VolumeBar(exercise.volumeDone, exercise.volumeTarget, if (exercise.usePounds) "lb" else "kg", exercise.history?.lastVolume) }
         }
     }
@@ -1049,7 +1042,6 @@ private fun ExercisePage(
     listScroll: ScrollState = rememberScrollState(),
     topSpacerHeight: Dp = 0.dp,
     onRegisterScroll: (ScrollState) -> Unit = {},
-    onVolumeEnd: (Int) -> Unit = {},
     stripHeight: Dp = 0.dp,
 ) {
     val exercise = model.exercises.getOrNull(exerciseIndex) ?: return
@@ -1101,8 +1093,6 @@ private fun ExercisePage(
     val showHeader = !trimAboveForKeypad || availableHeight >= rowRoom + 36.dp
     val rowsAbove = if (availableHeight >= rowRoom * 2 + 36.dp) 1 else 0
     val firstShown = if (trimAboveForKeypad) ((editing?.setIndex ?: 0) - rowsAbove).coerceAtLeast(0) else 0
-    // Top of the portrait page's content, below the room left for the viewer.
-    var pageTop by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
     // The set to keep in view at enlarged fonts: the one being worked on, or during a rest the one that comes next.
     val shownSet = if (model.isPreview || exerciseIndex != model.exerciseIndex) null else currentSet?.takeIf { !it.completed }
     var shownRow by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -1187,9 +1177,7 @@ private fun ExercisePage(
         }
         if (!hideStats) {
             Spacer(Modifier.height(16.dp))
-            ExerciseStats(exercise, exerciseIndex, actions) { volume ->
-                pageTop?.takeIf { it.isAttached && volume.isAttached }?.let { onVolumeEnd(it.localPositionOf(volume, androidx.compose.ui.geometry.Offset.Zero).y.toInt() + volume.size.height) }
-            }
+            ExerciseStats(exercise, exerciseIndex, actions)
         }
         }
         Spacer(Modifier.height(if (keypadOpen) 24.dp else if (pane) 12.dp else 40.dp))
@@ -1243,7 +1231,7 @@ private fun ExercisePage(
     Column(Modifier.fillMaxSize().onGloballyPositioned { viewport = it; viewportHeight = it.size.height }
         .verticalScroll(listScroll).padding(start = if (pane) PaneInner else 16.dp, end = if (pane) PaneEdge else 16.dp)) {
         Spacer(Modifier.height(topSpacerHeight))
-        Column(Modifier.fillMaxWidth().onGloballyPositioned { pageTop = it }) { table(true) }
+        Column(Modifier.fillMaxWidth()) { table(true) }
     }
 }
 
