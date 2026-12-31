@@ -2182,43 +2182,56 @@ def plate_front_raise(rig, c, acts, P, S, info):
 
 
 def kickback_cable(rig, c, acts, P, S, info):
-    """Fix the working upper arm beside the torso, hinge at the elbow, and close the hand on the D-handle."""
+    """Fix the working upper arm beside the torso, hinge purely at the elbow, and close the hand on the D-handle facing the pulley."""
+    F = len(S)
     t = acts
     side = "r"
     shoulder = joint(rig, S, "upperarm_" + side)
     upper, lower, hand = (rig.P[rig.ni[n + side]] for n in ("upperarm_", "lowerarm_", "hand_"))
     Lu, Lf = np.linalg.norm(lower - upper), np.linalg.norm(hand - lower)
-    # Keep the upper arm locked parallel to the bent-over torso and clear of the hip.
-    u_arm = nrm(np.array([.20, -.88, -.42]))
-    down_perp = nrm(np.array([0.0, .42, -.88]))
+    # Keep the upper arm locked high and parallel to the bent-over torso, cleanly outside the hip and thigh.
+    u_arm = nrm(np.array([.28, -.94, -.20]))
+    down_perp = nrm(np.array([.18, .20, -.96]))
     down_perp = nrm(down_perp - (down_perp @ u_arm) * u_arm)
     elbow = shoulder + u_arm * Lu
-    phi = np.radians(92 - 86 * t)  # 92 deg bent start -> 6 deg full tricep lockout
+    phi = np.radians(92 - 84 * t)  # 92 deg bent start -> 8 deg full triceps lockout
     forearm = np.cos(phi)[:, None] * u_arm + np.sin(phi)[:, None] * down_perp
-    palm = np.sin(phi)[:, None] * u_arm - np.cos(phi)[:, None] * down_perp
+    # Palm faces forward/downward toward the low pulley so the D-handle exits cleanly from the palm side without crossing the forearm.
+    palm = -np.sin(phi)[:, None] * u_arm + np.cos(phi)[:, None] * down_perp
     wrist = elbow + forearm * Lf
     info[side]["elbow"] = elbow
     grip = grasp(rig, P, S, info, side, wrist, forearm, palm, .022, (.070, .033), curl=True)
+    # Lock the elbow strictly onto `elbow` (grasp's internal place_arm uses the old wrist-shoulder chord as pole reference).
+    x = nrm(wrist - shoulder)
+    a = nrm(info[side]["elbow"] - shoulder - ((info[side]["elbow"] - shoulder) * x).sum(1)[:, None] * x)
+    b = nrm(elbow - shoulder - ((elbow - shoulder) * x).sum(1)[:, None] * x)
+    place_arm(rig, S, info, side, turn=np.arctan2((x * np.cross(a, b)).sum(1), (a * b).sum(1)))
     grip_ax = nrm(np.cross(forearm, palm))
 
-    # Align the D-handle (grip + two links) and cable cleanly to the low pulley.
+    # Carry the D-handle rigidly with the closed fist, free to swivel around its grip bar so the ring points at the low pulley.
     G = play(grip[:, None], acts, c.acts)[:, 0]
     ax = nrm(play(grip_ax[:, None], acts, c.acts)[:, 0])
-    pulley = np.array([0.0, -.17, .40])
-    to_pulley = pulley - G
-    ring_dir = nrm(to_pulley - (to_pulley * ax).sum(1)[:, None] * ax)
-    g0, g1 = G - .083 * ax, G + .083 * ax
-    ring = G + .180 * ring_dir
-    cable_span(c, "grip.011", g0, g1)
-    cable_span(c, "handle_link.004", ring, g0)
-    cable_span(c, "handle_link.005", ring, g1)
-    # The active cable segment runs from the low pulley to the D-handle ring.
-    cable_recs = c.pick("cable.025") or [
-        i for i, r in enumerate(c.recs) if len(r["pos"]) > 1
-        and np.linalg.norm(c.ends(i)[0] - pulley) < .02
-        and np.linalg.norm(c.ends(i)[1] - c.ends(i)[0]) > .2
-    ]
-    for ci in cable_recs:
+    g_recs, l1_recs, l2_recs = c.pick("grip.011"), c.pick("handle_link.004"), c.pick("handle_link.005")
+    e0 = c.ends(g_recs[0])
+    grip0, axis0 = e0.mean(0), nrm(e0[1] - e0[0])
+    rope_recs = c.pick("cable.025")
+    pulley, ring0 = sorted(c.ends(rope_recs[0]), key=lambda p: -p[1])
+
+    def frame(a_v, d_v):
+        d_v = nrm(d_v - a_v * (d_v * a_v).sum(-1, keepdims=True))
+        return np.stack([a_v, d_v, np.cross(a_v, d_v)], -1)
+
+    R = frame(ax, pulley - G) @ frame(axis0, ring0 - grip0).T
+    recs = [*g_recs, *l1_recs, *l2_recs]
+    names = ("grip.011", "handle_link.004", "handle_link.005")
+    for i in recs:
+        c.hold(i)
+    for i in c.objects(*names, "cable.025"):
+        c.objs[i] = (*c.objs[i][:2], c.objs[i][2][:1])
+    t_h = G - np.einsum("fij,j->fi", R, grip0)
+    c.rigid(recs, c.objects(*names), R, t_h)
+    ring = np.einsum("fij,j->fi", R, ring0) + t_h
+    for ci in rope_recs:
         c.hold(ci)
         c.aim(ci, ring, near=pulley)
     from retarget_app3d_cable_hands import span
@@ -2226,11 +2239,7 @@ def kickback_cable(rig, c, acts, P, S, info):
         obj, verts, matrices = c.objs[i]
         span(obj, np.broadcast_to(pulley, ring.shape), ring, axis=1, radial=np.linalg.norm(matrices[0, 0, :3]))
         c.objs[i] = (obj, verts, np.asarray(obj["m"]).reshape(-1, 4, 4))
-    pull = np.linalg.norm(ring - pulley, axis=1)
-    try:
-        stack_follows(c, pull)
-    except AssertionError:
-        pass
+    stack_follows(c, np.linalg.norm(ring - pulley, axis=1))
     return P, S, info
 
 
