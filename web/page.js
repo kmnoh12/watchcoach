@@ -120,6 +120,19 @@ function count(now,to){
   return catching?Math.min(to,t+dt*.0014/.16):to;
 }
 
+// 휴식은 실제로 1초씩 줄고, 스크롤하면 남은 시간이 그만큼 훅 줄어든다
+let rest=90,pushed=0,restClock=0;
+function resting(t,now){
+  const dt=Math.min(now-restClock,250)/1000,p=span(t,...REST);restClock=now;
+  if(t<6.8)rest=90;
+  else{
+    if(p!==pushed)rest=pushed<1?rest*(1-p)/(1-pushed):90*(1-p);
+    if(t>7.05)rest=Math.max(0,rest-dt);
+  }
+  pushed=p;
+  return rest;
+}
+
 function scene(t,now){
   const path=PATH[tall?'tall':'wide'];
   const w=track(t,path.watch),ph=track(t,path.phone);
@@ -186,7 +199,7 @@ function scene(t,now){
   $('watchGold').style.opacity=smooth(span(t,6.75,7));
   const r=smooth(span(t,6.85,7.05));
   $('fCount').setAttribute('opacity',1-r);$('fRest').setAttribute('opacity',r);
-  const left=1-span(t,...REST),sec=Math.round(left*90);
+  const secs=resting(t,now),left=secs/90,sec=Math.ceil(secs-.001);
   if(sec!==restShown){restShown=sec;$('wRest').textContent=`${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`}
   const ring=$('ring');
   ring.setAttribute('stroke',r>.5?'#ffdb6b':'#63d6de');
