@@ -15,7 +15,11 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -61,6 +65,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -1412,17 +1419,26 @@ private fun SetUi.spokenLabel(context: android.content.Context) =
 private fun SetStepper(count: Int, removeLabel: String?, modifier: Modifier, onRemove: () -> Unit, onAdd: () -> Unit) {
     NumberStepper(countLabel(R.plurals.count_sets, count),
         removeLabel?.let { stringResource(R.string.cd_delete_item, it) } ?: stringResource(R.string.cd_no_set_to_delete),
-        stringResource(R.string.action_add_set), modifier, removeLabel != null, onRemove, onAdd)
+        stringResource(R.string.action_add_set), modifier, removeLabel != null, { onRemove(); true }, { onAdd(); true })
+}
+
+/** Holding a step button: single steps first, then quicker the longer it is held, down to [fastestMs] a step. */
+internal class StepHold(private val fastestMs: Long) {
+    fun waitMs(step: Int): Long = when {
+        step < 5 -> 180L
+        step < 15 -> 80L
+        else -> fastestMs
+    }
 }
 
 @Composable
 internal fun NumberStepper(value: String, minus: String, plus: String, modifier: Modifier, canRemove: Boolean,
-                           onRemove: () -> Unit, onAdd: () -> Unit, onValue: (() -> Unit)? = null, editing: Boolean = false,
-                           repeat: Boolean = false) {
+                           onRemove: () -> Boolean, onAdd: () -> Boolean, onValue: (() -> Unit)? = null, editing: Boolean = false,
+                           hold: StepHold? = null, onDone: () -> Unit = {}) {
     BoxWithConstraints(modifier.heightIn(min = 46.dp)) {
         val side = if (maxWidth < 160.dp) 40.dp else 52.dp
         Row(Modifier.fillMaxWidth().height(46.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(side).fillMaxHeight().stepperPress(canRemove, repeat, onRemove), contentAlignment = Alignment.Center) {
+            Box(Modifier.width(side).fillMaxHeight().stepperPress(canRemove, hold, onRemove, onDone), contentAlignment = Alignment.Center) {
                 KIcon(KIcon.Minus, if (canRemove) KColors.White else KColors.Faint, size = 20.dp,
                     contentDescription = minus)
             }
@@ -1431,33 +1447,52 @@ internal fun NumberStepper(value: String, minus: String, plus: String, modifier:
                 FitText(value, if (editing) KColors.Accent else KColors.White, 15.sp, Modifier.fillMaxWidth(), FontWeight.Medium, maxLines = 1,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
-            Box(Modifier.width(side).fillMaxHeight().stepperPress(true, repeat, onAdd), contentAlignment = Alignment.Center) {
+            Box(Modifier.width(side).fillMaxHeight().stepperPress(true, hold, onAdd, onDone), contentAlignment = Alignment.Center) {
                 KIcon(KIcon.Plus, KColors.Accent, size = 20.dp, contentDescription = plus)
             }
         }
     }
 }
 
+/** [onStep] says whether the value moved; [onDone] runs once when the finger lifts or the touch is taken away. */
 @Composable
-private fun Modifier.stepperPress(enabled: Boolean, repeat: Boolean, onStep: () -> Unit): Modifier {
-    if (!repeat || !enabled) return tapClickable(enabled = enabled, onClick = onStep)
+private fun Modifier.stepperPress(enabled: Boolean, hold: StepHold?, onStep: () -> Boolean, onDone: () -> Unit): Modifier {
+    if (hold == null) return tapClickable(enabled = enabled) { onStep(); onDone() }
     val scope = rememberCoroutineScope()
-    val step by rememberUpdatedState(tapAction(onStep))
-    return semantics { onClick { step(); true } }.pointerInput(Unit) {
-        detectTapGestures(onPress = {
+    val tick = rememberTapHaptic()
+    // Reaching the lowest value mid-hold must not drop the gesture, so these are read as it runs.
+    val on by rememberUpdatedState(enabled)
+    val step by rememberUpdatedState(onStep)
+    val done by rememberUpdatedState(onDone)
+    val source = remember { MutableInteractionSource() }
+    return semantics(mergeDescendants = true) {
+        role = Role.Button
+        if (enabled) onClick { tick(); step(); done(); true } else disabled()
+    }.indication(source, LocalIndication.current).pointerInput(Unit) {
+        detectTapGestures(onPress = { at ->
+            if (!on) return@detectTapGestures
+            val press = PressInteraction.Press(at)
+            source.tryEmit(press)
             var repeated = false
-            val hold = scope.launch {
+            var released = false
+            val job = scope.launch {
                 delay(450)
-                while (true) {
-                    repeated = true
-                    step()
-                    delay(90)
+                repeated = true
+                var count = 0
+                while (step()) {
+                    val wait = hold.waitMs(count)
+                    if (wait >= 80L || count % 2 == 0) tick() // at full speed every other step, or it is one long buzz
+                    count++
+                    delay(wait)
                 }
             }
             try {
-                if (tryAwaitRelease() && !repeated) step()
+                released = tryAwaitRelease()
+                if (released && !repeated) { tick(); step() }
             } finally {
-                hold.cancel()
+                job.cancel()
+                source.tryEmit(if (released) PressInteraction.Release(press) else PressInteraction.Cancel(press))
+                done()
             }
         })
     }

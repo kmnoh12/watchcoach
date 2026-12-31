@@ -142,22 +142,44 @@ class CardioScreenTest {
 
     @Test
     @Config(qualifiers = "en-rUS-w360dp-h800dp-xhdpi")
-    fun holdingTheSpeedStepMovesThroughConsecutiveTenths() {
-        val settings = mutableStateOf(CardioSettings(CardioMachine.TREADMILL))
-        val steps = mutableListOf<String>()
+    fun holdingAStepSpeedsUpAndSavesOnceOnRelease() {
+        val settings = mutableStateOf(CardioSettings(CardioMachine.INCLINE, speedTenths = 40, gradeHalves = 20))
+        val miles = mutableStateOf(false)
+        val saves = mutableListOf<CardioSettings>()
         compose.setContent {
             CardioControls(settings.value, SetUi(1, "", "", null, false, false, "", 90, false),
-                true, false, false, true, { settings.value = it; steps.add(it.primaryIn(true)) }, {}, {})
+                true, false, false, true, { settings.value = it; saves.add(it) }, {}, {}, miles = miles.value)
         }
-        val plus = compose.onNodeWithContentDescription("Speed +")
-        compose.mainClock.autoAdvance = false
-        plus.performTouchInput { down(center) }
-        compose.mainClock.advanceTimeBy(760)
-        plus.performTouchInput { up() }
-        compose.mainClock.autoAdvance = true
-        compose.waitForIdle()
-        org.junit.Assert.assertTrue(steps.size >= 3)
-        assertEquals(List(steps.size) { ((26 + it) / 10.0).toString() }, steps)
+        fun hold(button: String, ms: Long, during: () -> Unit = {}) {
+            saves.clear()
+            compose.mainClock.autoAdvance = false
+            compose.onNodeWithContentDescription(button).performTouchInput { down(center) }
+            compose.mainClock.advanceTimeBy(ms)
+            during()
+            assertEquals("nothing is saved while $button is held", 0, saves.size)
+            compose.onNodeWithContentDescription(button).performTouchInput { up() }
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            assertEquals("$button saves once", 1, saves.size)
+        }
+        hold("Speed +", 1_000) { compose.onNodeWithText("4.0 km/h").assertDoesNotExist() }
+        val slow = settings.value.speedTenths - 40
+        org.junit.Assert.assertTrue("first second moves a few single steps: $slow", slow in 3..5)
+        settings.value = settings.value.copy(speedTenths = 40)
+        hold("Speed +", 4_000)
+        val fast = settings.value.speedTenths - 40
+        org.junit.Assert.assertTrue("then it runs: $fast", fast in 50..70)
+        hold("Incline −", 1_000)
+        org.junit.Assert.assertTrue("grade moves by whole percents", settings.value.gradeHalves in listOf(10, 12, 14))
+        hold("Incline −", 4_000)
+        assertEquals(0, settings.value.gradeHalves)
+        saves.clear()
+        compose.onNodeWithContentDescription("Incline +").performClick()
+        assertEquals(listOf(2), saves.map { it.gradeHalves })
+        miles.value = true
+        settings.value = settings.value.typed(false, "2.5", true)
+        hold("Speed +", 1_000)
+        org.junit.Assert.assertTrue("miles hold too", settings.value.primaryIn(true) in listOf("2.8", "2.9", "3.0"))
     }
 
     @Test
