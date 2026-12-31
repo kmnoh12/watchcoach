@@ -1,0 +1,9 @@
+# 홍보 페이지 게시 설정. 이 폴더에서: npx wrangler@4 pages deploy --branch main  (경민이 올리라고 할 때만)
+name = "watchcoach"
+pages_build_output_dir = "../../web"
+compatibility_date = "2026-10-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "watchcoach-signups"
+database_id = "6a44960f-60dd-4fda-83ad-c8d44b48eec2"
