@@ -178,9 +178,17 @@ const tiles=DATA.map((m,i)=>{
 });
 parts.innerHTML=PARTS.map(([n,f],i)=>`<button type="button" aria-pressed="${!i}">${n}<small>${DATA.filter(f).length}</small></button>`).join('');
 const chips=[...parts.children];
-let part=0,partAt=0,touched=still,box=null;
+parts.insertAdjacentHTML('afterbegin','<div class="meter"><i><b></b></i><button type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path/></svg></button></div>');
+const fill=parts.querySelector('.meter b'),toggle=parts.querySelector('.meter button'),HOLD=2200;
+let part=0,spent=0,last=0,playing=!still,box=null; // spent: 지금 부위가 켜져 있던 시간. 멈추면 그대로 둔다
+function play(on){
+  playing=on;parts.classList.toggle('paused',!on);
+  toggle.setAttribute('aria-label',on?'자동 전환 일시정지':'자동 전환 시작');
+  toggle.querySelector('path').setAttribute('d',on?'M3 2h3.4v12H3zM9.6 2H13v12H9.6z':'M4 1.8v12.4L14 8z');
+}
+play(playing);
 function light(i){
-  part=i;partAt=performance.now();
+  part=i;spent=0;
   tiles.forEach(b=>b.classList.toggle('off',!PARTS[i][1](b.m)));
   chips.forEach((c,j)=>c.setAttribute('aria-pressed',i===j));
 }
@@ -208,8 +216,9 @@ function show(b){
   let x=r.right-o.left+10;if(x+pw>W-12)x=r.left-o.left-pw-10;
   peek.style.left=clamp(x,12,W-pw-12)+'px';peek.style.top=clamp(r.top-o.top+r.height/2-ph/2,60,H-ph-12)+'px';
 }
-grid.addEventListener('click',e=>{const b=e.target.closest('button');if(b){touched=true;show(b)}});
-parts.addEventListener('click',e=>{const i=chips.indexOf(e.target.closest('button'));if(i>=0){touched=true;show(null);light(i)}});
+grid.addEventListener('click',e=>{const b=e.target.closest('button');if(b){play(false);show(b)}});
+parts.addEventListener('click',e=>{const i=chips.indexOf(e.target.closest('button'));if(i>=0){play(false);show(null);light(i)}});
+toggle.addEventListener('click',()=>{show(null);play(!playing)});
 addEventListener('keydown',e=>e.key==='Escape'&&show(null));
 function moves(now){
   const r=$('moves').getBoundingClientRect(),t=still?1:clamp(-r.top/(r.height-H));
@@ -222,8 +231,10 @@ function moves(now){
   solo.style.transform=`translate(-50%,-50%) scale(${s/Z})`;
   if(k<.5)lat.draw(solo,still?1:rep(now/2600));
   parts.style.opacity=smooth(span(k,.8,1));parts.style.visibility=k>.8?'visible':'hidden';
-  if(k<1){if(peekOf)show(null);if(!touched&&part)light(0);partAt=now}
-  else if(!touched&&now-partAt>(part?1900:900))light((part+1)%PARTS.length);
+  const dt=Math.min(now-last,100);last=now; // 다른 탭에 다녀와도 건너뛰지 않는다
+  if(k<1){if(peekOf)show(null);if(playing){if(part)light(0);spent=0}}
+  else if(playing&&(spent+=dt)>=HOLD)light((part+1)%PARTS.length);
+  fill.style.transform=`scaleX(${spent/HOLD})`;
 }
 
 /* ---------- 유산소, 통계 ---------- */
