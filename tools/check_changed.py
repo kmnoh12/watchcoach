@@ -4,9 +4,12 @@
   python3 tools/check_changed.py --list   고르기만
   python3 tools/check_changed.py --base <커밋>   비교 기준(기본 origin/main)
 """
-import fcntl, hashlib, os, subprocess, sys
+import hashlib, os, subprocess, sys, time
 from pathlib import Path
 
+WINDOWS = os.name == "nt"
+if WINDOWS:
+    sys.stdout.reconfigure(encoding="utf-8")
 LIMIT = 15
 # 측정 엔진 버전을 적어 둔 테스트. 0.2.57 배포를 막은 옛 기대값이 모두 여기 있었다.
 ENGINE = ("ExerciseTrackingProfiles", "DetectorCompatibility", "ProfiledMotionRepDetector")
@@ -21,7 +24,7 @@ COMPILE = {"core": ":core:compileKotlin", "phone": ":phone:compileDebugKotlin", 
 
 
 def git(*a):
-    return subprocess.run(["git", "-c", "core.quotepath=off", *a], capture_output=True, text=True, check=True).stdout
+    return subprocess.run(["git", "-c", "core.quotepath=off", *a], capture_output=True, encoding="utf-8", check=True).stdout
 
 
 os.chdir(git("rev-parse", "--show-toplevel").strip())
@@ -54,7 +57,7 @@ for task in dict.fromkeys(a[0] for a in args):
         cmd += ["--tests", f"*.{t}"]
 # 테스트가 없는 모듈은 컴파일만 확인
 cmd += [COMPILE[m] for m in sorted({f.split("/")[0] for f in code} - {tests[t].parts[0] for t in picked})]
-print("고른 테스트:", ", ".join(picked) or "없음")
+print("고른 테스트:", ", ".join(picked) or "없음", flush=True)
 if not cmd:
     print("앱 코드 변경 없음. 돌릴 검사 없음.")
     sys.exit(0)
@@ -66,18 +69,52 @@ if "--list" in sys.argv:
 store = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()) / "watchcoach-check"
 store.mkdir(exist_ok=True)
 h = hashlib.sha256(" ".join(cmd).encode())
-for f in sorted(set(code) | {str(tests[t]) for t in picked}):
+for f in sorted(set(code) | {tests[t].as_posix() for t in picked}):
     h.update(f.encode() + Path(f).read_bytes())
 stamp = store / h.hexdigest()
 if stamp.exists():
     print("같은 내용이 이미 통과했어. 건너뜀.")
     sys.exit(0)
-kit = Path.home() / "Documents/Default Project/안드로이드-에뮬레이터"
-env = {**os.environ, "JAVA_HOME": str(kit / "jdk17/Contents/Home"), "ANDROID_HOME": str(kit / "android-sdk"),
-       "ANDROID_SDK_ROOT": str(kit / "android-sdk")}
-with open(store / "lock", "w") as lock:   # 8GB 맥: 한 번에 하나
-    fcntl.flock(lock, fcntl.LOCK_EX)
-    code_ = subprocess.run([str(kit / "gradle-8.11.1/bin/gradle"), "--offline", "--max-workers=3", "-q", *cmd], env=env).returncode
+projects = Path.home() / "Documents/Default Project"
+if WINDOWS:
+    kit = projects / "android-build-tools"
+    java, sdk = kit / "jdk17", Path(os.environ["LOCALAPPDATA"], "Android/Sdk")
+    gradle = kit / "gradle-8.11.1/bin/gradle.bat"
+else:
+    kit = projects / "안드로이드-에뮬레이터"
+    java, sdk = kit / "jdk17/Contents/Home", kit / "android-sdk"
+    gradle = kit / "gradle-8.11.1/bin/gradle"
+missing = [str(p) for p in (java, sdk, gradle) if not p.exists()]
+if missing:
+    sys.exit("빌드 도구가 없어서 검사를 못 했어: " + ", ".join(missing))
+env = {**os.environ, "JAVA_HOME": str(java), "ANDROID_HOME": str(sdk), "ANDROID_SDK_ROOT": str(sdk)}
+
+
+def wait_lock(f):
+    """한 번에 하나만 돌린다(8GB 맥). 앞의 검사가 끝날 때까지 기다린다."""
+    if not WINDOWS:
+        import fcntl
+        fcntl.flock(f, fcntl.LOCK_EX)
+        return
+    import msvcrt
+    while True:
+        try:
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            return
+        except OSError:
+            time.sleep(1)
+
+
+with open(store / "lock", "w") as lock:
+    wait_lock(lock)
+    run = [str(gradle), "--max-workers=3", "-q", *cmd]
+    first = subprocess.run([run[0], "--offline", *run[1:]], env=env, stderr=subprocess.PIPE)
+    code_ = first.returncode
+    if code_ and b"No cached version" in first.stderr:
+        print("빌드 부품이 빠져 있어서 공식 저장소(Google·Maven)에서 받아 다시 실행", flush=True)
+        code_ = subprocess.run(run, env=env).returncode
+    else:
+        sys.stderr.buffer.write(first.stderr)
 if code_ == 0:
     stamp.touch()
     print("통과")
