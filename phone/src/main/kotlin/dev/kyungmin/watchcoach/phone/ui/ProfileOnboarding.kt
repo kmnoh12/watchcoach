@@ -100,14 +100,16 @@ internal fun ProfileOnboarding(profile: WorkoutProfile, watchSide: String?, onSk
 
     Column(Modifier.fillMaxSize().background(KColors.Bg).centeredContent().safeDrawingPadding().imePadding()
         .padding(horizontal = 24.dp, vertical = 12.dp)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             repeat(STEPS) { index ->
                 Box(Modifier.padding(end = 6.dp).size(34.dp, 4.dp).clip(KShape.Control)
                     .background(if (index <= step) KColors.AccentFill else KColors.Hairline))
             }
             Spacer(Modifier.weight(1f))
-            FitText(stringResource(R.string.action_skip), KColors.Muted, 14.sp,
-                modifier = Modifier.pressable(onClick = onSkip).padding(vertical = 10.dp), maxLines = 1)
+            Box(Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).pressable(onClick = onSkip),
+                contentAlignment = Alignment.CenterEnd) {
+                FitText(stringResource(R.string.action_skip), KColors.Muted, 14.sp, maxLines = 1)
+            }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Text(stringResource(when (step) { 0 -> R.string.onboarding_experience_title; 1 -> R.string.onboarding_body_title
@@ -171,9 +173,11 @@ internal fun ProfileOnboarding(profile: WorkoutProfile, watchSide: String?, onSk
         WideButton(stringResource(if (step < STEPS - 1) R.string.onboarding_next else R.string.onboarding_make_routine),
             KColors.AccentFill, KColors.OnAccent, 54, onClick = { if (step < STEPS - 1) next() else finish(true) })
         // The same height on every step, so the main button never moves under the thumb.
-        Box(Modifier.fillMaxWidth().heightIn(min = 44.dp), contentAlignment = Alignment.Center) {
-            if (step == STEPS - 1) Text(stringResource(R.string.onboarding_just_start), color = KColors.Muted, fontSize = 14.sp,
-                modifier = Modifier.pressable(onClick = { finish(false) }).padding(vertical = 12.dp))
+        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+            if (step == STEPS - 1) Box(Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                .pressable(onClick = { finish(false) }).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.onboarding_just_start), color = KColors.Muted, fontSize = 14.sp)
+            }
         }
     }
 }
@@ -193,7 +197,7 @@ private fun ChoiceSegments(current: String, options: List<Pair<String, Int>>, ch
     Row(Modifier.fillMaxWidth().clip(KShape.Panel).background(KColors.SurfaceRaised).padding(4.dp)) {
         options.forEach { (value, label) ->
             val chosen = current == value
-            Box(Modifier.weight(1f).clip(KShape.Control).background(if (chosen) KColors.AccentFill else KColors.SurfaceRaised)
+            Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(KShape.Control).background(if (chosen) KColors.AccentFill else KColors.SurfaceRaised)
                 .pressable(onClick = { choose(if (chosen) "" else value) }).padding(vertical = 11.dp),
                 contentAlignment = Alignment.Center) {
                 FitText(stringResource(label), if (chosen) KColors.OnAccent else KColors.Soft, 15.sp)
