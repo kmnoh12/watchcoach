@@ -128,7 +128,9 @@ function scene(t,now){
     const B=[ph[0]*W+(-.5+.14181)*pw*ph[2]+987*cell,ph[1]*H+(-.5+.0506)*phh*ph[2]+1918*cell,80*cell];
     const C=[mix(A[0],B[0],.55),Math.min(A[1],B[1])-H*.3];
     const at=i=>(1-k)*(1-k)*A[i]+2*k*(1-k)*C[i]+k*k*B[i];
-    fly.setAttribute('stroke-width',Math.sin(f*Math.PI)*22);
+    // 청록 배경 위에서도 보이게 나는 동안만 희게, 앉을 때는 앱의 색으로
+    const white=smooth(span(f,.04,.22))*(1-smooth(span(f,.55,.95)));
+    fly.setAttribute('fill',`rgb(${[99,214,222].map(v=>Math.round(mix(v,255,white)))})`);
     fly.setAttribute('transform',`translate(${at(0)} ${at(1)}) scale(${mix(A[2],B[2],z)/100})`);
   }
 
