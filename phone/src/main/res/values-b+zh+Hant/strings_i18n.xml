@@ -395,7 +395,6 @@
     <string name="manual_count_submit_entered">按輸入次數完成</string>
     <string name="manual_count_submit_target_all">全部按目標次數記錄</string>
     <string name="manual_count_submit_target_one">按目標%1$d次記錄</string>
-    <string name="menu_app">App</string>
     <string name="menu_check_latest">檢查最新版本</string>
     <string name="menu_check_update">檢查更新</string>
     <string name="menu_checking">檢查中</string>
@@ -409,10 +408,8 @@
     <string name="menu_tip_calibration">訓練前先做測量校正，\n就能按你的動作計數。</string>
     <string name="menu_tip_privacy">記錄只儲存在本機，無需登入。\n感測器僅在訓練和校正時開啟。</string>
     <string name="menu_tip_wearing">把手錶在手腕上戴緊，\n感測器讀取動作會更準確。</string>
-    <string name="menu_title">選單</string>
     <string name="menu_unchecked">未檢查</string>
     <string name="menu_update">更新</string>
-    <string name="menu_updated_from">上一版本 %1$s</string>
     <string name="menu_updated_to">已更新到%1$s</string>
     <string name="menu_updating">正在更新</string>
     <string name="menu_version">目前版本</string>
@@ -888,7 +885,6 @@
     <string name="summary_warmup_prefix">"熱身 · "</string>
     <string name="tab_calibrate">校正</string>
     <string name="tab_home">首頁</string>
-    <string name="tab_menu">選單</string>
     <string name="tab_records">記錄</string>
     <string name="tab_stats">統計</string>
     <string name="tax_section_calf">小腿</string>

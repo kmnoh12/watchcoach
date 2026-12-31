@@ -133,12 +133,6 @@ class ScreenDefectTest {
     @Test @Config(qualifiers = "ko-rKR-w280dp-h653dp-xxhdpi") fun recordSetsAreReadableAt280() { records(); shot("records-280") }
     @Test @Config(qualifiers = "ko-rKR-w320dp-h640dp-xxhdpi") fun recordSetsAreReadableAt320() = records()
 
-    @Test @Config(qualifiers = "ko-rKR-w280dp-h653dp-xxhdpi") fun theMenuTipIsWholeAt280() {
-        compose.setContent { MenuScreen("0.2.40", MenuActions(update = UpdateActions({}, { null }))) }
-        assertWhole(compose.onNodeWithText("워치를 손목에", substring = true))
-        shot("menu-280")
-    }
-
     @Test fun aResultWithoutADateHasNoLooseDot() {
         compose.setContent { WorkoutResultScreen(ResultUi("등·이두", "", emptyList(), ""), {}, {}) }
         compose.onNodeWithText("저장됨").assertExists()

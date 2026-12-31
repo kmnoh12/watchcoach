@@ -49,8 +49,7 @@ class SettingsButtonTest {
                         when (tab) {
                             0 -> HomeScreen(home, null, HomeActions({}, {}, {}, {}, {}, {}, {}, {}, {}, open), watch = true)
                             1 -> RecordsScreen(records, month, null, RecordsActions({}, {}, {}, openSettings = open))
-                            2 -> StatsScreen(StatsUi("12월"), open)
-                            else -> MenuScreen("0.2.66", MenuActions(open, UpdateActions({}, { null })))
+                            else -> StatsScreen(StatsUi("12월"), open)
                         }
                     }
                     Box(Modifier.align(Alignment.BottomCenter)) { FloatingTabBar(tab, true) {} }

@@ -17,8 +17,6 @@ import dev.kyungmin.watchcoach.phone.LocaleFormat
 import dev.kyungmin.watchcoach.phone.DisplayLabels
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material3.CircularProgressIndicator
@@ -53,7 +51,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -90,7 +87,6 @@ import dev.kyungmin.watchcoach.phone.WorkoutRecord
 import dev.kyungmin.watchcoach.updates.OtaAction
 import dev.kyungmin.watchcoach.updates.OtaCard
 import dev.kyungmin.watchcoach.updates.OtaMessages
-import dev.kyungmin.watchcoach.updates.OtaNotice
 import dev.kyungmin.watchcoach.updates.OtaRow
 import dev.kyungmin.watchcoach.updates.OtaRowKind
 import java.time.LocalDate
@@ -843,26 +839,6 @@ internal fun UpdateSection(actions: UpdateActions) {
     }
 }
 
-internal class MenuActions(
-    val openSettings: () -> Unit = {},
-    val update: UpdateActions? = null,
-)
-
-@Composable
-internal fun MenuScreen(version: String, actions: MenuActions, notice: OtaNotice? = null,
-    onNoticeShown: () -> Unit = {}) {
-    TabPage(stringResource(R.string.menu_title), "", actions.openSettings) {
-        Spacer(Modifier.height(20.dp))
-        UpdatedBanner(notice, onNoticeShown)
-        Spacer(Modifier.height(28.dp))
-        SectionCard(stringResource(R.string.menu_app), listOf(stringResource(R.string.menu_version) to version))
-        if (actions.update != null) {
-            Spacer(Modifier.height(28.dp))
-            UpdateSection(actions.update)
-        }
-    }
-}
-
 @Composable
 internal fun StoreDocument(title: Int, close: () -> Unit) {
     val resources = LocalContext.current.resources
@@ -884,36 +860,6 @@ internal fun StoreDocument(title: Int, close: () -> Unit) {
     TabPage(stringResource(title), "", back = close) {
         Spacer(Modifier.height(20.dp))
         Text(body, color = KColors.Soft, fontSize = 16.sp, lineHeight = 25.sp)
-    }
-}
-
-/** Shown once, at the top of the menu, the first time the app opens after it was replaced by an update. */
-@Composable
-private fun UpdatedBanner(notice: OtaNotice?, onShown: () -> Unit) {
-    var visible by remember { mutableStateOf(notice != null) }
-    LaunchedEffect(notice) {
-        if (notice == null) return@LaunchedEffect
-        visible = true
-        kotlinx.coroutines.delay(3_800)
-        visible = false
-        kotlinx.coroutines.delay(400)
-        onShown()
-    }
-    AnimatedVisibility(visible && notice != null, enter = fadeIn(tween(260)) + expandVertically(tween(260)), exit = fadeOut(tween(260)) + shrinkVertically(tween(260))) {
-        Column {
-            Row(
-                Modifier.fillMaxWidth().then(if (KTheme.palette.isDark) Modifier.clip(KShape.Control).background(KColors.AccentCard) else Modifier.kPanel(KShape.Control))
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                KIcon(KIcon.Check, KColors.Accent, Modifier.padding(end = 12.dp), 22.dp)
-                Column {
-                    Text(stringResource(R.string.menu_updated_to, notice?.to.orEmpty()), color = KColors.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                    Text(stringResource(R.string.menu_updated_from, notice?.from.orEmpty()), color = KColors.Muted, fontSize = 13.sp)
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-        }
     }
 }
 

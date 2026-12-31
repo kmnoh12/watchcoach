@@ -395,7 +395,6 @@
     <string name="manual_count_submit_entered">Completar con lo anotado</string>
     <string name="manual_count_submit_target_all">Anotar todo según meta</string>
     <string name="manual_count_submit_target_one">Anotar meta: %1$d reps</string>
-    <string name="menu_app">App</string>
     <string name="menu_check_latest">Comprobar versión</string>
     <string name="menu_check_update">Buscar actualización</string>
     <string name="menu_checking">Comprobando</string>
@@ -409,10 +408,8 @@
     <string name="menu_tip_calibration">Calibra antes y contará\nsegún tu movimiento.</string>
     <string name="menu_tip_privacy">Los registros se guardan solo en este móvil, sin cuenta.\nEl registro de sensores se activa solo al entrenar y calibrar.</string>
     <string name="menu_tip_wearing">Ajusta bien el reloj para\nque mida mejor.</string>
-    <string name="menu_title">Menú</string>
     <string name="menu_unchecked">Sin comprobar</string>
     <string name="menu_update">Actualización</string>
-    <string name="menu_updated_from">Anterior %1$s</string>
     <string name="menu_updated_to">Actualizado a %1$s</string>
     <string name="menu_updating">Actualizando</string>
     <string name="menu_version">Versión actual</string>
@@ -888,7 +885,6 @@
     <string name="summary_warmup_prefix">"Calent. · "</string>
     <string name="tab_calibrate">Calibrar</string>
     <string name="tab_home">Inicio</string>
-    <string name="tab_menu">Menú</string>
     <string name="tab_records">Historial</string>
     <string name="tab_stats">Estadísticas</string>
     <string name="tax_section_calf">Gemelos</string>

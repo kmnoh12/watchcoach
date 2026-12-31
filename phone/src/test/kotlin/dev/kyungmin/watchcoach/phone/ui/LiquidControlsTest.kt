@@ -27,7 +27,7 @@ class LiquidControlsTest {
         val selected = mutableIntStateOf(0)
         compose.setContent { Box { FloatingTabBar(selected.intValue, true) { selected.intValue = it } } }
         compose.onRoot().performTouchInput { click(Offset(width * .9f, height / 2f)) }
-        compose.runOnIdle { assertEquals(3, selected.intValue) }
+        compose.runOnIdle { assertEquals(2, selected.intValue) }
         compose.onRoot().performTouchInput { click(Offset(width * .08f, height / 2f)) }
         compose.runOnIdle { assertEquals(0, selected.intValue) }
     }
@@ -46,20 +46,20 @@ class LiquidControlsTest {
         compose.runOnIdle { assertEquals(0, selected.intValue) }
     }
     @Test fun directJumpDoesNotExpandIntermediateTabsAndSettlesAtTwoToOne() {
-        val selected = mutableIntStateOf(1)
+        val selected = mutableIntStateOf(0)
         compose.setContent { FloatingTabBar(selected.intValue, true) { selected.intValue = it } }
         compose.waitForIdle()
         fun width(i: Int) = compose.onNodeWithTag("nav-item-$i").fetchSemanticsNode().boundsInRoot.width
-        val statsWidth = width(2)
+        val recordsWidth = width(1)
         compose.mainClock.autoAdvance = false
         compose.onNodeWithTag("nav-gesture").performTouchInput { click(Offset(width * .94f, height / 2f)) }
         repeat(16) {
             compose.mainClock.advanceTimeByFrame()
-            assertEquals(statsWidth, width(2), 1f)
+            assertEquals(recordsWidth, width(1), 1f)
         }
-        compose.runOnIdle { assertEquals(3, selected.intValue) }
+        compose.runOnIdle { assertEquals(2, selected.intValue) }
         // The selected pill is a fixed 85dp wide (RootScreens TabBarBody), whatever the phone width.
-        assertEquals(with(compose.density) { 85.dp.toPx() }, width(3), 1.5f)
+        assertEquals(with(compose.density) { 85.dp.toPx() }, width(2), 1.5f)
     }
 
     @Test fun swipeBothDirectionsAndTapEmitHaptics() {
@@ -78,7 +78,7 @@ class LiquidControlsTest {
         }
         val bar = compose.onNodeWithTag("nav-gesture")
         bar.performTouchInput { swipe(Offset(width * .1f, height / 2f), Offset(width * .95f, height / 2f), 320) }
-        compose.runOnIdle { assertEquals(3, selected.intValue); assertTrue(pulses > 1) }
+        compose.runOnIdle { assertEquals(2, selected.intValue); assertTrue(pulses > 1) }
         bar.performTouchInput { swipe(Offset(width * .95f, height / 2f), Offset(width * .05f, height / 2f), 320) }
         compose.runOnIdle { assertEquals(0, selected.intValue) }
         val before = pulses
@@ -95,11 +95,11 @@ class LiquidControlsTest {
             FloatingTabBar(selected.intValue, true) { selected.intValue = it; callbackGeneration = captured }
         }
         compose.runOnIdle { generation.intValue = 9 }
-        // Home occupies 85dp of the 316dp bar, including this point (82dp); equal-width hit testing (79dp) picked Records.
-        compose.onNodeWithTag("nav-gesture").performTouchInput { click(Offset(width * .26f, height / 2f)) }
+        // Home occupies 85dp of the 239dp bar, including this point (81dp); equal-width hit testing (79.7dp) picked Records.
+        compose.onNodeWithTag("nav-gesture").performTouchInput { click(Offset(width * .34f, height / 2f)) }
         compose.runOnIdle { assertEquals(0, selected.intValue) }
         compose.onNodeWithTag("nav-gesture").performTouchInput { click(Offset(width * .94f, height / 2f)) }
-        compose.runOnIdle { assertEquals(3, selected.intValue); assertEquals(9, callbackGeneration) }
+        compose.runOnIdle { assertEquals(2, selected.intValue); assertEquals(9, callbackGeneration) }
     }
 
     @Test fun verticalGestureDoesNotChangeSetType() {

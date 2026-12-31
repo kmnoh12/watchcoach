@@ -99,7 +99,7 @@ class WorkoutResultIntentTest {
         fixture()
         val controller = Robolectric.buildActivity(MainActivity::class.java).create().start().resume()
         try {
-            call(controller.get(), "showMenu")
+            call(controller.get(), "showStats")
             controller.newIntent(request("requested"))
             assertEquals("requested", field(controller.get(), "visibleWorkoutResultSessionId"))
             (field(controller.get(), "wearReceiver") as BroadcastReceiver).onReceive(controller.get(),
@@ -166,7 +166,7 @@ class WorkoutResultIntentTest {
         val latest = savedLatest()
         val controller = Robolectric.buildActivity(MainActivity::class.java).create().start().resume()
         try {
-            call(controller.get(), "showMenu")
+            call(controller.get(), "showStats")
             val root = field(controller.get(), "root") as FrameLayout
             val displayed = root.getChildAt(0)
             val remote = WorkoutResultIntent.createRemoteView("requested")
@@ -177,7 +177,7 @@ class WorkoutResultIntentTest {
                 Intent(Intent.ACTION_VIEW, Uri.parse("https://workout/result?session_id=requested")),
                 Intent(remote).setData(remote.data!!.buildUpon().appendPath("extra").build()))) {
                 controller.newIntent(intent)
-                assertEquals("MENU", field(controller.get(), "currentTab").toString())
+                assertEquals("STATS", field(controller.get(), "currentTab").toString())
                 assertSame(displayed, root.getChildAt(0))
                 assertNull(field(controller.get(), "visibleWorkoutResultSessionId"))
             }

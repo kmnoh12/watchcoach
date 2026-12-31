@@ -149,7 +149,7 @@ class WeekSwipeTest {
         assertWeek("지난주", 3)
         compose.onNodeWithTag("nav-gesture").performTouchInput { swipeRight(startX = 20f, endX = right - 20f) }
         compose.waitForIdle()
-        assertEquals(3, tab)
+        assertEquals(2, tab)
         assertWeek("지난주", 3)
         val before = strip.getUnclippedBoundsInRoot().top
         strip.performTouchInput { swipeUp(startY = height - 2f, endY = -400f) }

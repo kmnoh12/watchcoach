@@ -395,7 +395,6 @@
     <string name="manual_count_submit_entered">입력한 횟수로 완료</string>
     <string name="manual_count_submit_target_all">모두 목표 횟수대로 기록</string>
     <string name="manual_count_submit_target_one">목표 %1$d회대로 기록</string>
-    <string name="menu_app">앱</string>
     <string name="menu_check_latest">최신 버전 확인</string>
     <string name="menu_check_update">업데이트 확인</string>
     <string name="menu_checking">확인 중</string>
@@ -409,10 +408,8 @@
     <string name="menu_tip_calibration">운동 전 측정·보정을 해 두면\n내 동작에 맞춰 횟수를 세어 줍니다.</string>
     <string name="menu_tip_privacy">기록은 로그인 없이 이 폰에만 저장됩니다.\n센서 기록은 운동과 보정 중에만 켜집니다.</string>
     <string name="menu_tip_wearing">워치를 손목에 단단히 고정하면\n센서가 움직임을 더 정확하게 읽습니다.</string>
-    <string name="menu_title">메뉴</string>
     <string name="menu_unchecked">확인 전</string>
     <string name="menu_update">업데이트</string>
-    <string name="menu_updated_from">이전 %1$s</string>
     <string name="menu_updated_to">%1$s로 업데이트 완료</string>
     <string name="menu_updating">업데이트하는 중</string>
     <string name="menu_version">현재 버전</string>
@@ -888,7 +885,6 @@
     <string name="summary_warmup_prefix">"웜업 · "</string>
     <string name="tab_calibrate">보정</string>
     <string name="tab_home">홈</string>
-    <string name="tab_menu">메뉴</string>
     <string name="tab_records">기록</string>
     <string name="tab_stats">통계</string>
     <string name="tax_section_calf">카프</string>

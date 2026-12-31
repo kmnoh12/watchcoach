@@ -395,7 +395,6 @@
     <string name="manual_count_submit_entered">Mit Eingabe abschließen</string>
     <string name="manual_count_submit_target_all">Alle mit Ziel-Wdh.</string>
     <string name="manual_count_submit_target_one">Ziel %1$d Wdh. eintragen</string>
-    <string name="menu_app">App</string>
     <string name="menu_check_latest">Neueste Version prüfen</string>
     <string name="menu_check_update">Nach Update suchen</string>
     <string name="menu_checking">Prüfe</string>
@@ -409,10 +408,8 @@
     <string name="menu_tip_calibration">Vorher kalibrieren, dann wird\nnach deiner Bewegung gezählt.</string>
     <string name="menu_tip_privacy">Aufzeichnungen bleiben nur auf diesem Handy, ohne Login.\nSensordaten werden nur beim Training und Kalibrieren aufgezeichnet.</string>
     <string name="menu_tip_wearing">Uhr fest tragen, dann liest\nder Sensor genauer.</string>
-    <string name="menu_title">Menü</string>
     <string name="menu_unchecked">Ungeprüft</string>
     <string name="menu_update">Update</string>
-    <string name="menu_updated_from">Vorher %1$s</string>
     <string name="menu_updated_to">Auf %1$s aktualisiert</string>
     <string name="menu_updating">Aktualisiere</string>
     <string name="menu_version">Aktuelle Version</string>
@@ -888,7 +885,6 @@
     <string name="summary_warmup_prefix">"Aufwärmen · "</string>
     <string name="tab_calibrate">Kalibrieren</string>
     <string name="tab_home">Start</string>
-    <string name="tab_menu">Menü</string>
     <string name="tab_records">Verlauf</string>
     <string name="tab_stats">Statistik</string>
     <string name="tax_section_calf">Waden</string>

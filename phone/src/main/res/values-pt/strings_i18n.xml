@@ -395,7 +395,6 @@
     <string name="manual_count_submit_entered">Concluir com o digitado</string>
     <string name="manual_count_submit_target_all">Anotar tudo na meta</string>
     <string name="manual_count_submit_target_one">Anotar meta: %1$d reps</string>
-    <string name="menu_app">App</string>
     <string name="menu_check_latest">Verificar versão</string>
     <string name="menu_check_update">Buscar atualização</string>
     <string name="menu_checking">Verificando</string>
@@ -409,10 +408,8 @@
     <string name="menu_tip_calibration">Calibre antes e a contagem\nsegue o seu movimento.</string>
     <string name="menu_tip_privacy">Os registros ficam apenas neste celular, sem login.\nA gravação dos sensores só é ativada no treino e na calibração.</string>
     <string name="menu_tip_wearing">Ajuste bem o relógio para\numa leitura melhor.</string>
-    <string name="menu_title">Menu</string>
     <string name="menu_unchecked">Não verificado</string>
     <string name="menu_update">Atualização</string>
-    <string name="menu_updated_from">Anterior %1$s</string>
     <string name="menu_updated_to">Atualizado para %1$s</string>
     <string name="menu_updating">Atualizando</string>
     <string name="menu_version">Versão atual</string>
@@ -888,7 +885,6 @@
     <string name="summary_warmup_prefix">"Aquec. · "</string>
     <string name="tab_calibrate">Calibrar</string>
     <string name="tab_home">Início</string>
-    <string name="tab_menu">Menu</string>
     <string name="tab_records">Histórico</string>
     <string name="tab_stats">Estatísticas</string>
     <string name="tax_section_calf">Panturrilhas</string>

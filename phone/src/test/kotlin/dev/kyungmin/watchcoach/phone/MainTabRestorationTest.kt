@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
 class MainTabRestorationTest {
     @Test fun otherRootTabsSurviveActivityRecreation() {
         for ((method, expected) in listOf("showHome" to "HOME", "showRecords" to "RECORDS",
-            "showStats" to "STATS", "showMenu" to "MENU")) {
+            "showStats" to "STATS")) {
             val controller = Robolectric.buildActivity(MainActivity::class.java).create().start().resume().visible()
             try {
                 MainActivity::class.java.getDeclaredMethod(method)
@@ -33,6 +33,13 @@ class MainTabRestorationTest {
                 controller.pause().stop().destroy()
             }
         }
+    }
+
+    @Test fun aStateSavedOnTheRemovedMenuTabOpensHome() {
+        val state = android.os.Bundle().apply { putString("visibleRootTab", "MENU") }
+        val controller = Robolectric.buildActivity(MainActivity::class.java).create(state).start().resume().visible()
+        try { assertEquals("HOME", field(controller.get(), "currentTab").toString()) }
+        finally { controller.pause().stop().destroy() }
     }
 
     @Test fun settingsOpensFromATabAndTheTabIsDrawnAgainOnReturn() {

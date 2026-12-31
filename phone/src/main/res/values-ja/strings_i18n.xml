@@ -395,7 +395,6 @@
     <string name="manual_count_submit_entered">入力回数で完了</string>
     <string name="manual_count_submit_target_all">すべて目標回数で記録</string>
     <string name="manual_count_submit_target_one">目標%1$d回で記録</string>
-    <string name="menu_app">アプリ</string>
     <string name="menu_check_latest">最新版を確認</string>
     <string name="menu_check_update">更新を確認</string>
     <string name="menu_checking">確認中</string>
@@ -409,10 +408,8 @@
     <string name="menu_tip_calibration">運動前に補正しておくと\n自分の動きに合わせて数えます。</string>
     <string name="menu_tip_privacy">記録はログイン不要で、このスマホにのみ保存されます。\nセンサー記録は運動と補正中だけ行います。</string>
     <string name="menu_tip_wearing">ウォッチをしっかり固定すると\n動きをより正確に読み取ります。</string>
-    <string name="menu_title">メニュー</string>
     <string name="menu_unchecked">未確認</string>
     <string name="menu_update">アップデート</string>
-    <string name="menu_updated_from">以前 %1$s</string>
     <string name="menu_updated_to">%1$sに更新完了</string>
     <string name="menu_updating">更新中</string>
     <string name="menu_version">現在のバージョン</string>
@@ -888,7 +885,6 @@
     <string name="summary_warmup_prefix">"ウォームアップ · "</string>
     <string name="tab_calibrate">補正</string>
     <string name="tab_home">ホーム</string>
-    <string name="tab_menu">メニュー</string>
     <string name="tab_records">記録</string>
     <string name="tab_stats">統計</string>
     <string name="tax_section_calf">カーフ</string>

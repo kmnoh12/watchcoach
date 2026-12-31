@@ -395,7 +395,6 @@
     <string name="manual_count_submit_entered">Complete with entered reps</string>
     <string name="manual_count_submit_target_all">Log all at target reps</string>
     <string name="manual_count_submit_target_one">Log target %1$d reps</string>
-    <string name="menu_app">App</string>
     <string name="menu_check_latest">Check latest version</string>
     <string name="menu_check_update">Check for update</string>
     <string name="menu_checking">Checking</string>
@@ -409,10 +408,8 @@
     <string name="menu_tip_calibration">Calibrate before training and\nreps are counted your way.</string>
     <string name="menu_tip_privacy">Records stay on this phone only, no login.\nSensor recording runs only during workouts and calibration.</string>
     <string name="menu_tip_wearing">Wear the watch snugly and\nthe sensor reads motion better.</string>
-    <string name="menu_title">Menu</string>
     <string name="menu_unchecked">Not checked</string>
     <string name="menu_update">Update</string>
-    <string name="menu_updated_from">Previous %1$s</string>
     <string name="menu_updated_to">Updated to %1$s</string>
     <string name="menu_updating">Updating</string>
     <string name="menu_version">Current version</string>
@@ -888,7 +885,6 @@
     <string name="summary_warmup_prefix">"Warm-up · "</string>
     <string name="tab_calibrate">Calibrate</string>
     <string name="tab_home">Home</string>
-    <string name="tab_menu">Menu</string>
     <string name="tab_records">Log</string>
     <string name="tab_stats">Stats</string>
     <string name="tax_section_calf">Calves</string>

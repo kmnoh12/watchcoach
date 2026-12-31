@@ -68,12 +68,12 @@ class MainResultNavigationTest {
             .apply { isAccessible = true }.invoke(activity, result)
     }
 
-    @Test fun lateAnalysisKeepsHomeStatsMenuAndRecordListInPlace() {
+    @Test fun lateAnalysisKeepsHomeStatsAndRecordListInPlace() {
         saveFinishedResult()
         val controller = Robolectric.buildActivity(MainActivity::class.java).create().start().resume()
         val activity = controller.get()
         try {
-            for (screen in listOf("showHome", "showStats", "showMenu", "showRecords")) {
+            for (screen in listOf("showHome", "showStats", "showRecords")) {
                 call(activity, screen)
                 val tab = field(activity, "currentTab")
                 val root = field(activity, "root") as FrameLayout

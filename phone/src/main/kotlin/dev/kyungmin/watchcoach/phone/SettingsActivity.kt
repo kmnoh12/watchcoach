@@ -172,7 +172,7 @@ class SettingsActivity : ComponentActivity() {
     }
 }
 
-/** The update rows' connection to the updater, shared by the menu tab and settings; null in a store build. */
+/** The update rows' connection to the updater; null in a store build. */
 internal fun selfUpdateActions(activity: android.app.Activity): UpdateActions? {
     if (!OtaBuild.SELF_UPDATE) return null
     val updates = OtaCoordinator.get(activity)

@@ -44,7 +44,7 @@ class ScreenBackTest {
     }
 
     @Test fun everyTabGoesHomeFirstAndHomeLeavesTheApp() = withActivity { activity ->
-        for (tab in listOf("showRecords", "showStats", "showMenu", "showCalibration")) {
+        for (tab in listOf("showRecords", "showStats", "showCalibration")) {
             call(activity, tab)
             back(activity)
             assertEquals(tab, "ROOT/HOME", place(activity))
@@ -53,7 +53,7 @@ class ScreenBackTest {
         // Home hands back to the system once, and the screens still answer when the app is opened again.
         back(activity)
         assertEquals("ROOT/HOME", place(activity))
-        call(activity, "showMenu"); back(activity)
+        call(activity, "showStats"); back(activity)
         assertEquals("ROOT/HOME", place(activity))
     }
 
@@ -90,14 +90,14 @@ class ScreenBackTest {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup().visible()
         try {
             val activity = controller.get()
-            call(activity, "showMenu")
+            call(activity, "showStats")
             var closed = 0
             val open = object : OnBackPressedCallback(true) { override fun handleOnBackPressed() { closed++; isEnabled = false } }
             activity.onBackPressedDispatcher.addCallback(activity, open)
             controller.pause().stop().start().resume()
             back(activity)
             assertEquals(1, closed)
-            assertEquals("ROOT/MENU", place(activity))
+            assertEquals("ROOT/STATS", place(activity))
             back(activity)
             assertEquals("ROOT/HOME", place(activity))
         } finally { controller.pause().stop().destroy() }

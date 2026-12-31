@@ -109,7 +109,6 @@ internal enum class RootTab(val icon: KIcon, val title: Int) {
     RECORDS(KIcon.Records, R.string.tab_records),
     STATS(KIcon.Stats, R.string.tab_stats),
     CALIBRATION(KIcon.Calibrate, R.string.tab_calibrate),
-    MENU(KIcon.Menu, R.string.tab_menu),
 }
 
 internal val visibleTabs = RootTab.entries.filterNot { it == RootTab.CALIBRATION }

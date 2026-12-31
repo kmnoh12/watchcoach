@@ -61,8 +61,6 @@ import dev.kyungmin.watchcoach.phone.ui.RoutineRowUi2
 import dev.kyungmin.watchcoach.phone.ui.RunningNow
 import dev.kyungmin.watchcoach.phone.ui.HomeScreen
 import dev.kyungmin.watchcoach.phone.ui.Motion
-import dev.kyungmin.watchcoach.phone.ui.MenuActions
-import dev.kyungmin.watchcoach.phone.ui.MenuScreen
 import dev.kyungmin.watchcoach.phone.ui.RecordsActions
 import dev.kyungmin.watchcoach.phone.ui.RecordsScreen
 import dev.kyungmin.watchcoach.phone.ui.FloatingTabBar
@@ -359,8 +357,6 @@ class MainActivity : ComponentActivity() {
 
     /** Settings change what a tab shows (units, rest, watch hand), so the open tab is drawn again on return. */
     private var settingsOpened = false
-    /** Set when this start follows an update; shown once at the top of the menu, then cleared. */
-    private var pendingUpdateNotice: dev.kyungmin.watchcoach.updates.OtaNotice? = null
     private var returnFromLibrary: (() -> Unit)? = null
     private var libraryPicks: LibraryPicks? = null
     private var returnFromExerciseInfo: (() -> Unit)? = null
@@ -372,14 +368,17 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(screenBack)
         lifecycleScope.launch { followFold(this@MainActivity) }
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { wearEventHandler.monitorConnection() } }
-        // Give the first start after an update a longer icon splash, then show the completion notice in the menu.
+        // Give the first start after an update a longer icon splash, then say once that the update is done.
         // OEM update overlays have their own timing; this does not guarantee that they expose our splash.
         val startupUpdates = dev.kyungmin.watchcoach.updates.OtaCoordinator.get(this)
         startupUpdates.recover()
-        pendingUpdateNotice = startupUpdates.store.let { store ->
-            store.notice()?.takeIf { System.currentTimeMillis() - it.atMs < UPDATE_NOTICE_MAX_AGE_MS }.also { if (it == null) store.clearNotice() }
+        val updateNotice = startupUpdates.store.let { store ->
+            store.notice()?.takeIf { System.currentTimeMillis() - it.atMs < UPDATE_NOTICE_MAX_AGE_MS }.also { store.clearNotice() }
         }
-        val splashMinMs = if (pendingUpdateNotice != null) SPLASH_AFTER_UPDATE_MS else SPLASH_MIN_MS
+        val splashMinMs = if (updateNotice != null) SPLASH_AFTER_UPDATE_MS else SPLASH_MIN_MS
+        if (updateNotice != null) handler.postDelayed({
+            Toast.makeText(this, getString(R.string.menu_updated_to, updateNotice.to), Toast.LENGTH_LONG).show()
+        }, splashMinMs)
         // Cold start only: keep the system splash (icon on the app background) up for a beat so the
         // home screen never just pops in; the listener does not fire on a resume.
         if (android.os.Build.VERSION.SDK_INT >= 31) {
@@ -435,9 +434,9 @@ class MainActivity : ComponentActivity() {
         val resultShown = requestedResultShown || restoredResult != null
         selectedCalibrationExerciseId = restorationState?.getString(STATE_CALIBRATION_EXERCISE)
             ?: selectedCalibrationExerciseId
-        val restoredTab = if (pendingUpdateNotice != null && activeWorkout == null) RootTab.MENU else
-            restorationState?.getString(STATE_ROOT_TAB)
-                ?.let { saved -> visibleTabs.firstOrNull { it.name == saved } }
+        val restoredTab = restorationState?.getString(STATE_ROOT_TAB)
+            // The menu tab is gone; a state saved on it opens home.
+            ?.let { saved -> visibleTabs.firstOrNull { it.name == saved } ?: RootTab.HOME.takeIf { saved == "MENU" } }
         if (!resultShown && restoredTab != null) {
             showTab(restoredTab)
         }
@@ -1336,21 +1335,6 @@ class MainActivity : ComponentActivity() {
         RootTab.RECORDS -> showRecords()
         RootTab.STATS -> showStats()
         RootTab.CALIBRATION -> showCalibration()
-        RootTab.MENU -> showMenu()
-    }
-
-    private fun showMenu() {
-        stopTicker()
-        currentTab = RootTab.MENU
-        currentScreen = Screen.ROOT
-        val actions = MenuActions(::openSettings, selfUpdateActions(this))
-        showScaffold(ComposeView(this).apply {
-            setContent {
-                MenuScreen(BuildConfig.VERSION_NAME, actions, pendingUpdateNotice) {
-                    otaCoordinator.store.clearNotice(); pendingUpdateNotice = null
-                }
-            }
-        }, null, RootTab.MENU)
     }
 
     @Composable
