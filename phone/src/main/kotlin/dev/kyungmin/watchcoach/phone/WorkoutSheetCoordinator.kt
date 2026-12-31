@@ -182,7 +182,8 @@ internal class WorkoutSheetCoordinator(
                             host.showActiveWorkout(forceRebuild = true)
                         }
                     },
-                ) + (if (CameraBodyweightRepCounter.isSupported(routineExercise.exercise.id) &&
+                    // 카메라 측정은 나중에 유료 기능으로 낼 예정이라 스토어판에서는 아직 열지 않는다
+                ) + (if (!BuildConfig.STORE_BUILD && CameraBodyweightRepCounter.isSupported(routineExercise.exercise.id) &&
                     routineExercise.sets.any { !it.completed }
                 ) {
                     listOf(

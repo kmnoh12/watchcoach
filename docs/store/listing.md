@@ -34,10 +34,6 @@ Wear OS 워치를 차고 운동하면 손목 움직임으로 횟수 측정
 주간 볼륨과 지난주 비교
 근육별 피로도 추정
 
-■ 카메라 측정(베타)
-일부 푸시업과 스쿼트는 폰 카메라로 횟수 측정
-자세 분석은 기기에서 처리, MediaPipe의 사용량과 성능 통계는 Google로 전송
-
 ■ 안내
 회원가입 없이 사용
 워치 기능은 Wear OS 워치와 연결된 Android 폰 필요
@@ -77,10 +73,6 @@ Time, speed, calories and heart rate
 ■ Stats
 Weekly volume compared with last week
 Estimated fatigue by muscle
-
-■ Camera counting (beta)
-Counts selected push-ups and squats with your phone camera
-Pose analysis runs on your device, MediaPipe sends usage and performance metrics to Google
 
 ■ Good to know
 No account needed
