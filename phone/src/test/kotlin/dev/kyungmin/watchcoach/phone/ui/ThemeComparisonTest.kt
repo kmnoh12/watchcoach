@@ -16,12 +16,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnySibling
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -381,7 +385,9 @@ class ThemeComparisonTest {
         val model = workout(false).copy(exerciseIndex = 1)
         compose.setContent { val context = LocalContext.current; ActiveWorkoutScreen(model, actions, live, LiveLine("", "t")) { View(context) } }
         compose.onNodeWithText("시티드 로우").assertIsDisplayed()
-        compose.onRoot().performTouchInput { click(Offset(411f, 1415f)) } // the third set's weight
+        val thirdSet = hasAnyAncestor(hasTestTag("setRow-3"))
+        val currentWeight = thirdSet and hasText("5") and hasClickAction() and hasAnySibling(hasText("7"))
+        compose.onNode(currentWeight).performScrollTo().performClick()
         compose.mainClock.advanceTimeBy(600)
         repeat(2) { compose.onAllNodesWithText("9").filterToOne(hasSetTextAction().not()).performClick() }
         compose.waitForIdle()
@@ -390,7 +396,8 @@ class ThemeComparisonTest {
             compose.mainClock.advanceTimeBy(600)
             compose.onNodeWithTag("setValueHero").assertTextContains("99")
             compose.onNodeWithText("시티드 로우").assertIsDisplayed()
-            compose.onAllNodesWithText("7").assertCountEquals(2) // the live count and the key
+            compose.onNode(hasAnyAncestor(hasTestTag("livePanel")) and hasText("7")).assertIsDisplayed()
+            compose.onNode(thirdSet and hasText("7")).assertIsDisplayed()
         }
     }
 }
