@@ -3890,6 +3890,68 @@ def cable_external_rotation(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def one_arm_cable_row_grip(rig, c, acts, P, S, info):
+    """Close the working right hand tightly around the vertical D-handle in a neutral grip and align handle, cable and stack."""
+    F = len(S)
+    side = "r"
+    g_recs, l1_recs, l2_recs = c.pick("grip.011"), c.pick("handle_link.004"), c.pick("handle_link.005")
+    rope_recs = c.pick("cable.025")
+    e0 = c.ends(g_recs[0])
+    grip0, axis0 = e0.mean(0), nrm(e0[1] - e0[0])
+    if axis0[2] < 0:
+        axis0 = -axis0
+    pulley, ring0 = sorted(c.ends(rope_recs[0]), key=lambda p: -p[1])
+
+    wrist = joint(rig, S, "hand_" + side).copy()
+    elbow0 = info[side]["elbow"].copy()
+    # Keep the neutral vertical grip aimed smoothly toward the low pulley while preserving the pull path.
+    to_pulley = nrm(pulley - wrist)
+    up = np.broadcast_to(np.array([0.0, 0.0, 1.0]), (F, 3))
+    fingers = nrm(to_pulley)
+    palm = nrm(np.cross(up, fingers))  # inward (-X) for right hand facing +Y
+    if palm[0, 0] > 0:
+        palm = -palm
+    grip = grasp(rig, P, S, info, side, wrist, fingers, palm, .022, (.070, .033), curl=True)
+    # Keep the elbow slightly outside the right ribcage to eliminate torso overlap while preserving the row pull.
+    sh = joint(rig, S, "upperarm_" + side)
+    elbow_target = elbow0 + np.array([.075, 0.0, 0.0])
+    x = nrm(wrist - sh)
+    a = nrm(info[side]["elbow"] - sh - ((info[side]["elbow"] - sh) * x).sum(1)[:, None] * x)
+    b = nrm(elbow_target - sh - ((elbow_target - sh) * x).sum(1)[:, None] * x)
+    place_arm(rig, S, info, side, turn=np.arctan2((x * np.cross(a, b)).sum(1), (a * b).sum(1)))
+
+    grip_ax = nrm(np.cross(fingers, palm))
+    if grip_ax[0, 2] < 0:
+        grip_ax = -grip_ax
+    G = play(grip[:, None], acts, c.acts)[:, 0]
+    ax = nrm(play(grip_ax[:, None], acts, c.acts)[:, 0])
+
+    def frame(a_v, d_v):
+        d_v = nrm(d_v - a_v * (d_v * a_v).sum(-1, keepdims=True))
+        return np.stack([a_v, d_v, np.cross(a_v, d_v)], -1)
+
+    R = frame(ax, pulley - G) @ frame(axis0, ring0 - grip0).T
+    recs = [*g_recs, *l1_recs, *l2_recs]
+    names = ("grip.011", "handle_link.004", "handle_link.005")
+    for i in recs:
+        c.hold(i)
+    for i in c.objects(*names, "cable.025"):
+        c.objs[i] = (*c.objs[i][:2], c.objs[i][2][:1])
+    t_h = G - np.einsum("fij,j->fi", R, grip0)
+    c.rigid(recs, c.objects(*names), R, t_h)
+    ring = np.einsum("fij,j->fi", R, ring0) + t_h
+    for ci in rope_recs:
+        c.hold(ci)
+        c.aim(ci, ring, near=pulley)
+    from retarget_app3d_cable_hands import span
+    for i in c.objects("cable.025"):
+        obj, verts, matrices = c.objs[i]
+        span(obj, np.broadcast_to(pulley, ring.shape), ring, axis=1, radial=np.linalg.norm(matrices[0, 0, :3]))
+        c.objs[i] = (obj, verts, np.asarray(obj["m"]).reshape(-1, 4, 4))
+    stack_follows(c, np.linalg.norm(ring - pulley, axis=1))
+    return P, S, info
+
+
 MOTIONS = {
     "assisted_dip": assisted_dip_motion,
     "cable_er_both": cable_external_rotation,
@@ -3935,6 +3997,7 @@ MOTIONS = {
     "spider_curl": both(spider_legs, spider_arms),
     "single_arm_dumbbell_kickback": both(kneeling_foot, neutral_grip("r"), arm_clear_of_flank("r", .08),
                                          bench_rear_foot),
+    "cable_tower~h=low~g=d~p=row_floor": one_arm_cable_row_grip,
     "cable_tower~h=low~g=d~p=kick": both(kickback_cable, free_hand_on_thigh),
     "inverted_row": inverted_row,
     "cable_standing_crunch": both(end_early(.94), crunch_rope_clear(-.118, .088)),
