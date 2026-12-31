@@ -125,7 +125,7 @@ function below(){
   for(const i of [3,4])phone[i][2]=y;
   k=Math.min(1.08,(H*.98-c)/(.78*h));watch[7].splice(2,2,Math.max(.62,(c+.39*h*k)/H),k);
 }
-let rowNow,shown=-1,done=null,restShown=-1;
+let rowNow,shown=-1,done=null,doneAt=0,restShown=-1;
 const pop=el=>!still&&el.animate([{transform:'scale(1.16)'},{transform:'scale(1)'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'});
 for(const id of ['wCount','pCount'])Object.assign($(id).style,{transformBox:'fill-box',transformOrigin:'50% 60%'});
 const LAND=6.05;
@@ -341,10 +341,18 @@ function scene(t,now){
   // 기록
   const d=t>LAND+.08;
   if(d!==done){
-    done=d;
+    done=d;doneAt=now;
     $('pDone').setAttribute('opacity',d?1:0);
     $('pHead').textContent=d?A.rest:A.head;shrink($('pHead'));
     $('pTotal').textContent=d?30:20;
+  }
+  // 앱처럼 체크 선이 그려지고, '자동'은 잠깐 남았다가 체크가 칸 가운데로 오며 사라진다
+  if(d){
+    const s=still?9e3:now-doneAt,gone=smooth(span(s,1200,1500)),tick=$('pTick');
+    tick.setAttribute('stroke-dashoffset',1-smooth(span(s,0,260)));
+    tick.setAttribute('stroke',`rgb(${[[99,185],[214,190],[222,195]].map(([a,b])=>Math.round(mix(a,b,gone)))})`);
+    tick.setAttribute('transform',`translate(1247 ${mix(1857,1890,gone)}) scale(${mix(1,.8,gone)})`);
+    $('pAuto').setAttribute('opacity',gone);
   }
   const v=smooth(span(t,LAND+.05,LAND+.4)),kg=Math.round((280+140*v)/2)*2;
   $('pVol').textContent=kg;$('pBar').setAttribute('width',kg/532*1312);

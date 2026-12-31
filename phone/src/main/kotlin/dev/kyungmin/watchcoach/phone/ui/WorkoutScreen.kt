@@ -68,6 +68,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -1064,13 +1065,19 @@ private fun ExercisePage(
         currentSet.warmup -> stringResource(R.string.set_type_warmup)
         else -> stringResource(R.string.workout_heading_set_in_progress, currentSet.label)
     }
+    val autoDone = remember(exerciseIndex, exercise.id) { AutoDone() }
+    val held = exercise.sets.firstOrNull { autoDone.holds(it) }?.uid
+    LaunchedEffect(autoDone, held) { if (held != null) { delay(AUTO_DONE_MS); autoDone.shown = held } }
     val headingKorean = dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(androidx.compose.ui.platform.LocalContext.current)
     val tableHeading: @Composable () -> Unit = {
         // Timed exercises finish set by set, so they never offer this.
         val finishAll: @Composable () -> Unit = {
             if (exercise.sets.any { !it.completed } && !exercise.hold) {
                 TextAction(stringResource(if (model.isPreview) R.string.workout_action_start_and_finish_all else R.string.workout_action_finish_remaining), KColors.Soft,
-                    Modifier.padding(start = 6.dp), KIcon.Check) { actions.onAllSetsDone(exerciseIndex) }
+                    Modifier.padding(start = 6.dp), KIcon.Check) {
+                    currentSet?.let(autoDone::tapped)
+                    actions.onAllSetsDone(exerciseIndex)
+                }
             }
         }
         if (headingKorean) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1130,16 +1137,18 @@ private fun ExercisePage(
                         .then(if (set.uid == shownSet?.uid) Modifier.onGloballyPositioned { shownRow = it } else Modifier)) {
                         val liveCount = live.text.takeIf { live.suffix.isNotEmpty() && !model.isPreview && liveCountVisible(live.countSet, exerciseIndex,
                             resting = model.restEndAtMs > 0L || model.pausedRestRemainingMs > 0L, setCompleted = set.completed) && live.countSet?.second == setIndex }
+                        if (liveCount != null) autoDone.counted = set.uid
                         SetRow(
                             set = set,
                             columns = columns,
                             manual = model.restingSet == null && (exercise.manual || !exercise.hold && liveCount == null),
                             liveCount = liveCount,
+                            autoDone = held == set.uid,
                             weighted = exercise.weighted,
                             // A rest points ahead: the set after it is the one to look at (the finished one if none follows).
-                            isCurrent = !model.isPreview && (if (model.restingSet != null) (model.nextSet ?: model.restingSet) == (exerciseIndex to setIndex)
+                            isCurrent = !model.isPreview && (if (held != null) held == set.uid else if (model.restingSet != null) (model.nextSet ?: model.restingSet) == (exerciseIndex to setIndex)
                                 else exerciseIndex == model.exerciseIndex && setIndex == exercise.currentSetIndex && !set.completed),
-                            active = !model.isPreview && (model.nextSet == (exerciseIndex to setIndex) || !resting && model.restingSet == null &&
+                            active = !model.isPreview && (if (held != null) held == set.uid else model.nextSet == (exerciseIndex to setIndex) || !resting && model.restingSet == null &&
                                 exerciseIndex == model.exerciseIndex && setIndex == exercise.currentSetIndex && !set.completed),
                             editingField = editing?.takeIf { it.setIndex == setIndex }?.field,
                             editValue = editValue,
@@ -1147,7 +1156,7 @@ private fun ExercisePage(
                             onLabel = { actions.onSetMenu(exerciseIndex, setIndex) },
                             onWeight = { onOpenEditor(EditTarget(exerciseIndex, setIndex, SetField.WEIGHT)) },
                             onReps = { onOpenEditor(EditTarget(exerciseIndex, setIndex, SetField.REPS)) },
-                            onCheck = { if (onCloseEditor()) actions.onToggleSet(exerciseIndex, setIndex) },
+                            onCheck = { if (onCloseEditor()) { autoDone.tapped(set); actions.onToggleSet(exerciseIndex, setIndex) } },
                         )
                     }
                     if (set.otherSideWorking && !model.isPreview && !model.paused) {
@@ -1262,12 +1271,30 @@ private fun androidx.compose.foundation.layout.RowScope.HeaderCell(text: String,
 
 private const val ACTIVE_SET_GROW = 1.25f
 
+/** How long a set the watch counted stays large and marked "auto" after it is ticked, before the next set takes over. */
+private const val AUTO_DONE_MS = 1200L
+
+/** Tells a set ticked by the automatic count from one ticked by hand, and remembers whether its moment has passed. */
+private class AutoDone {
+    var counted: Int? = null
+    var byHand: Int? = null
+    var shown by mutableStateOf<Int?>(null)
+
+    fun holds(set: SetUi) = set.completed && set.uid == counted && set.uid != byHand && set.uid != shown
+
+    fun tapped(set: SetUi) {
+        byHand = set.uid.takeIf { !set.completed }
+        if (set.completed) { counted = null; shown = null }
+    }
+}
+
 @Composable
 private fun SetRow(
     set: SetUi,
     columns: SetColumns,
     manual: Boolean,
     liveCount: String?,
+    autoDone: Boolean,
     weighted: Boolean,
     isCurrent: Boolean,
     active: Boolean,
@@ -1281,6 +1308,8 @@ private fun SetRow(
 ) {
     // The set being worked on swells a little, and shrinks back as soon as its rest starts.
     val grow by animateFloatAsState(if (active) ACTIVE_SET_GROW else 1f, Motion.panel(), label = "activeSet")
+    // "Auto" stays through the tick of a set the watch counted, then fades out as the row shrinks.
+    val auto by animateFloatAsState(if (autoDone || liveCount != null && !set.otherSideWorking) 1f else 0f, Motion.panel(), label = "auto")
     // Larger system text needs a taller row, or the previous-record line under the set number is cut.
     val veryLarge = veryLargeText()
     val rowScale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, if (veryLarge) 1.7f else 1.5f)
@@ -1301,10 +1330,14 @@ private fun SetRow(
                 .semantics { contentDescription = context.getString(if (set.completed) R.string.cd_set_completed else R.string.cd_set_complete, spoken) }
                 .tapClickable(onCheck)
             if (manual && active && !set.completed) ManualDoneButton(stringResource(R.string.col_done), done)
-            else if (liveCount != null && !set.otherSideWorking) Column(done, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            else if (auto > 0f) Column(done, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 CheckCell(set.completed, half = set.halfDone, highlighted = isCurrent, grow = grow)
                 Text(stringResource(R.string.workout_auto_short), color = KColors.Accent, fontSize = 10.sp, lineHeight = 12.sp,
-                    fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+                    fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.alpha(auto).layout { measurable, constraints ->
+                        // Its room closes with it, so the tick glides back to the middle.
+                        val text = measurable.measure(constraints)
+                        layout(text.width, (text.height * auto).roundToInt()) { text.place(0, 0) }
+                    }.padding(top = 2.dp))
             } else CheckCell(set.completed, half = set.halfDone, modifier = done, highlighted = isCurrent, grow = grow)
         }
         if (isCurrent) {

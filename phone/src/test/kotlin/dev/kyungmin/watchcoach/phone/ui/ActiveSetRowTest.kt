@@ -2,6 +2,9 @@ package dev.kyungmin.watchcoach.phone.ui
 
 import android.view.View
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -72,6 +75,59 @@ class ActiveSetRowTest {
         compose.onNodeWithTag("setRow-1").assertHeightIsEqualTo(44.dp)
         compose.onNodeWithTag("setRow-3").assertHeightIsEqualTo(44.dp)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/active_set.png")
+    }
+
+    /** Counts set 2, ticks it (by the watch, or by a tap) and starts its rest, with the clock held still. */
+    private fun finishSetTwo(byHand: Boolean) {
+        val now = System.currentTimeMillis()
+        fun model(done: Boolean) = WorkoutUiModel("등 루틴", false, false, now, 0, 0, 0,
+            listOf(ExerciseUi("lat_pulldown", "랫풀다운", "등", true, 60, 28, 10, if (done) 2 else 1, 3, if (done) 2 else 1, listOf(
+                SetUi(1, "1", "50", 10, true, false, "", 60, false),
+                SetUi(2, "2", "55", 10, done, false, "", 60, false),
+                SetUi(3, "3", "55", 8, false, false, "", 60, false)), 500, 1500, null)),
+            if (done) now else 0, if (done) now + 60_000 else 0, 0, null, restingSet = if (done) 0 to 1 else null, nextSet = if (done) 0 to 2 else null)
+        var shown by mutableStateOf(model(false))
+        val actions = java.lang.reflect.Proxy.newProxyInstance(WorkoutActions::class.java.classLoader,
+            arrayOf(WorkoutActions::class.java)) { proxy, method, args ->
+            when (method.name) {
+                "equals" -> proxy === args?.get(0)
+                "hashCode" -> System.identityHashCode(proxy)
+                "toString" -> "Actions"
+                "onToggleSet" -> { shown = model(true); null }
+                else -> null
+            }
+        } as WorkoutActions
+        val live = LivePanelText.of(org.robolectric.RuntimeEnvironment.getApplication(), "WORKING_START_CONFIRMED", 7, 10, 112)
+        val line = LiveLine("", "t").also { it.show(live.copy(set = 0 to 1)) }
+        compose.setContent { val context = LocalContext.current; ActiveWorkoutScreen(shown, actions, line, LiveLine(live.detail, "t")) { View(context) } }
+        compose.mainClock.advanceTimeBy(600)
+        compose.onNodeWithText("자동", useUnmergedTree = true).assertExists()
+        compose.mainClock.autoAdvance = false
+        if (byHand) compose.onNodeWithContentDescription("2세트 완료").performClick() else compose.runOnUiThread { shown = model(true) }
+    }
+
+    @Test
+    fun aSetTheWatchTickedKeepsItsAutoMarkForAMoment() {
+        finishSetTwo(byHand = false)
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithText("자동", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("setRow-2").assertHeightIsEqualTo(55.dp)
+        compose.onNodeWithTag("setRow-3").assertHeightIsEqualTo(44.dp)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/auto_done_held.png")
+        compose.mainClock.advanceTimeBy(1200)
+        compose.onNodeWithText("자동", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("setRow-2").assertHeightIsEqualTo(44.dp)
+        compose.onNodeWithTag("setRow-3").assertHeightIsEqualTo(55.dp)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/auto_done_after.png")
+    }
+
+    @Test
+    fun aSetTickedByHandMovesOnAtOnce() {
+        finishSetTwo(byHand = true)
+        compose.mainClock.advanceTimeBy(600)
+        compose.onNodeWithText("자동", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("setRow-2").assertHeightIsEqualTo(44.dp)
+        compose.onNodeWithTag("setRow-3").assertHeightIsEqualTo(55.dp)
     }
 
     @Test
