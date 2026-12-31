@@ -2137,7 +2137,7 @@ def ez_lying_extension(rig, c, acts, P, S, info):
 def plate_front_raise(rig, c, acts, P, S, info):
     """Raise the plate on a front-raise arc with nearly straight arms instead of curling the elbows."""
     t = acts
-    theta = np.radians(34 + 58 * t)  # 0: clear of thighs (34 deg forward), 1: shoulder height (92 deg)
+    theta = np.radians(42 + 50 * t)  # 0: clear of thighs (42 deg forward), 1: shoulder height (92 deg)
     # Direction along the arm raise arc in YZ (character faces -Y).
     arm_dir = np.stack([np.zeros_like(t), -np.sin(theta), -np.cos(theta)], 1)
     # Normal to the arc pointing downward/forward-outward for a subtle ~15 deg soft elbow bend.
