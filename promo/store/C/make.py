@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 """구글 플레이 시안 C: 바닥과 기기는 앱 색 하나, 읽을 것(제목과 앱 화면)만 검게.
 
-  python3 promo/store/C/make.py                       # 한국어·영어 전부 최종 품질
+  python3 promo/store/C/make.py                       # 여덟 언어 전부 최종 품질
   python3 promo/store/C/make.py --only 01_ko --draft  # 작은 크기로 구도만
   python3 promo/store/C/make.py --no-render           # 지난 렌더에 글자만 다시
 
 입력: raw/의 실제 앱 캡처, promo/models/galaxy_watch8.blend, galaxy_s25_ultra.blend. tmp/는 다시 만들어지는 중간 렌더.
+한국어·영어 밖의 화면은 capture.sh가 찍는다.
 """
 import argparse
 import json
 import math
 import subprocess
+import sys
+import zipfile
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -18,8 +21,9 @@ from PIL import Image, ImageDraw, ImageFont
 REPO = Path(__file__).resolve().parents[3]
 WORK = REPO / "promo/store/C"
 RAW, TMP, OUT = WORK / "raw", WORK / "tmp", WORK / "out"
-BLENDER = "/Applications/Blender.app/Contents/MacOS/Blender"
+BLENDER = "/Applications/Blender.app/Contents/MacOS/Blender" if sys.platform == "darwin" else r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"
 FONT = REPO / "promo/parts/fonts/NotoSansKR.ttf"
+CJK = {"ja": 0, "zh-Hans": 2, "zh-Hant": 3}   # 같은 집안 글꼴 Noto Sans CJK에서 언어별 글자 모양의 번호
 
 SUB = 48
 AQUA, YELLOW, INK = "63d6de", "ffd75f", (8, 12, 14)
@@ -45,6 +49,42 @@ LANG = {
               "05": ("Cardio", "Time · Speed · Incline · Heart rate"), "06": ("Stats", "Weekly volume · Muscle fatigue")},
         feature=(("WatchCoach", 56, 190, 61), ("Watch counts\nPhone logs", 58, 280, 40, 700, -.02))),
 }
+
+
+def more(code, table, chart, tagline, *text):
+    """capture.sh로 찍은 언어. 숫자는 한국어 캡처와 같고 글자 배치는 영어를 따른다."""
+    LANG[code] = dict(
+        count=WEAR / f"wear_{code}_01_counting_hi.png", rest=WEAR / f"wear_{code}_02_rest_hi.png", cardio=WEAR / f"wear_{code}_03_cardio_hi.png",
+        sets=PHONE / f"store_{code}_06_watch_phone.png", pair=PHONE / f"store_{code}_06_watch_phone.png", form=PHONE / f"store_{code}_02_workout_3d.png", stats=PHONE / f"store_{code}_05_stats.png",
+        table=(63, table, 1377, table + 916), table_w=884, chart=chart, text={f"{i:02}": t for i, t in enumerate(text, 1)},
+        feature=(("WatchCoach", 56, 190, 61), (tagline, 58, 280, 40, 700, -.02)))
+
+
+more("de", 1307, 991, "Uhr zählt\nHandy speichert",
+     ("Rep-Zähler", "Automatisch · Handgelenk · Puls"), ("Satzprotokoll", "Gewicht · Wdh. · Letztes Mal · Volumen"),
+     ("3D-Übungen", "Bewegung · Zielmuskeln · Geräte"), ("Pausentimer", "Restzeit · Nächster Satz · ±10 s"),
+     ("Cardio", "Zeit · Tempo · Steigung · Puls"), ("Statistik", "Wochenvolumen · Muskelermüdung"))
+more("es", 1307, 991, "El reloj cuenta\nEl móvil registra",
+     ("Conteo auto", "Repeticiones · Movimiento · Pulso"), ("Registro", "Series · Peso · Reps · Última vez"),
+     ("Técnica 3D", "Movimiento · Músculos · Equipo"), ("Descanso", "Tiempo · Próxima serie · ±10 s"),
+     ("Cardio", "Tiempo · Velocidad · Pendiente · Pulso"), ("Estadísticas", "Volumen semanal · Fatiga muscular"))
+more("ja", 1284, 1030, "ウォッチで数えて\nスマホに記録",
+     ("自動カウント", "手首の動き · 回数 · 心拍数"), ("セット記録", "重量 · 回数 · 前回 · ボリューム"),
+     ("3Dフォーム", "動き · 使う筋肉 · 器具"), ("休憩タイマー", "残り時間 · 次のセット · ±10秒"),
+     ("有酸素", "時間 · 速度 · 傾斜 · 心拍数"), ("統計", "週間ボリューム · 筋肉疲労"))
+more("pt-BR", 1307, 1057, "O relógio conta\nO celular registra",
+     ("Contagem auto", "Repetições · Movimento · Batimentos"), ("Registro", "Séries · Carga · Reps · Última vez"),
+     ("Técnica 3D", "Movimento · Músculos · Equipamento"), ("Descanso", "Tempo · Próxima série · ±10 s"),
+     ("Cardio", "Tempo · Velocidade · Inclinação"), ("Estatísticas", "Volume semanal · Fadiga muscular"))
+more("zh-Hans", 1284, 1030, "手表计数\n手机记录",
+     ("自动计数", "手腕动作 · 次数 · 心率"), ("组数记录", "重量 · 次数 · 上次 · 容量"),
+     ("3D动作", "动作过程 · 目标肌肉 · 器械"), ("休息计时", "剩余时间 · 下一组 · ±10秒"),
+     ("有氧", "时间 · 速度 · 坡度 · 心率"), ("统计", "每周容量 · 肌肉疲劳度"))
+more("zh-Hant", 1284, 1030, "手錶計數\n手機記錄",
+     ("自動計數", "手腕動作 · 次數 · 心率"), ("組數記錄", "重量 · 次數 · 上次 · 容量"),
+     ("3D動作", "動作過程 · 目標肌肉 · 器材"), ("休息計時", "剩餘時間 · 下一組 · ±10秒"),
+     ("有氧", "時間 · 速度 · 坡度 · 心率"), ("統計", "每週容量 · 肌肉疲勞度"))
+
 
 def piece(name, source, box, pad=(0, 0)):
     """앱 캡처에서 그대로 잘라 낸 조각. pad는 위아래에 같은 바탕색으로 두는 여백. 크기 비율(높이/폭)도 돌려준다."""
@@ -201,33 +241,51 @@ def tracked(draw, xy, text, font, fill, tracking):
     return x
 
 
-def black(size, weight=900):
+def cjk(style):
+    """Noto Sans CJK는 커서 저장소에 두지 않고, 앱 테스트가 받아 둔 Robolectric 묶음에서 꺼낸다."""
+    out = TMP / f"NotoSansCJK-{style}.ttc"
+    if not out.is_file():
+        jars = sorted(Path.home().glob(".gradle/caches/modules-2/files-2.1/org.robolectric/nativeruntime-dist-compat/*/*/*.jar"))
+        if not jars:
+            raise SystemExit("Noto Sans CJK가 없어: 앱 테스트를 한 번 돌리면 Robolectric 묶음이 받아진다")
+        TMP.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(jars[-1]) as jar:
+            out.write_bytes(jar.read(f"fonts/{out.name}"))
+    return str(out)
+
+
+def black(size, weight=900, code="ko"):
+    if code in CJK:
+        return ImageFont.truetype(cjk("Black" if weight == 900 else "Bold"), size, index=CJK[code])
     f = ImageFont.truetype(str(FONT), size)
     f.set_variation_by_axes([weight])
     return f
 
 
-def title(img, text, x, top, size, weight=900, tracking=-.045):
+def title(img, text, x, top, size, weight=900, tracking=-.045, code="ko"):
     """첫 줄 글자의 실제 위쪽을 top에, 왼쪽 획을 x에 맞춘다."""
-    d, f = ImageDraw.Draw(img), black(size, weight)
+    d, f = ImageDraw.Draw(img), black(size, weight, code)
     for i, line in enumerate(text.split("\n")):
         box = f.getbbox(line[0])
         tracked(d, (x - box[0], top - f.getbbox("횟")[1] + round(i * size * LEAD)), line, f, INK, size * tracking)
 
 
 def compose(name, shot):
+    code = name.rsplit("_", 1)[1]
     img = Image.open(TMP / f"C_{name}.png").convert("RGB")
     if img.size != tuple(shot["size"]):
         img = img.resize(shot["size"], Image.LANCZOS)
     if "title" in shot:
         size, room = TITLE, img.width - 2 * MARGIN
-        while black(size).getlength(shot["title"]) - .045 * size * len(shot["title"]) > room:
+        while black(size, code=code).getlength(shot["title"]) - .045 * size * len(shot["title"]) > room:
             size -= 1
-        title(img, shot["title"], MARGIN, 104, size)
-        title(img, shot["sub"], MARGIN + 4, 296, SUB, 700, -.02)
+        title(img, shot["title"], MARGIN, 104, size, code=code)
+        title(img, shot["sub"], MARGIN + 4, 296, SUB, 700, -.02, code)
+        if black(SUB, 700, code).getlength(shot["sub"]) - .02 * SUB * len(shot["sub"]) > room:
+            raise SystemExit(f"{name}: 둘째 줄이 넘쳐: {shot['sub']}")
     if "draw" in shot:
         for line in shot["draw"]:
-            title(img, *line)
+            title(img, *line, code=code)
     OUT.mkdir(parents=True, exist_ok=True)
     img.save(OUT / f"{name}.png", optimize=True)
 
@@ -262,17 +320,17 @@ def main():
         TMP.mkdir(parents=True, exist_ok=True)
         jobs = [{**{k: v for k, v in s.items() if k not in ("title", "sub", "draw")}, "out": str(TMP / f"C_{n}.png")} for n, s in todo.items()]
         path = TMP / "C_jobs.json"
-        path.write_text(json.dumps(jobs, ensure_ascii=False))
+        path.write_text(json.dumps(jobs, ensure_ascii=False), encoding="utf-8")
         run = subprocess.run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "--python", str(WORK / "render.py"),
-                              "--", str(path), *(("0.4", "48") if a.draft else (str(a.scale), "80"))], capture_output=True, text=True)
+                              "--", str(path), *(("0.4", "48") if a.draft else (str(a.scale), "80"))], capture_output=True, text=True, encoding="utf-8", errors="replace")
         if run.returncode or run.stdout.count("RENDERED") != len(jobs):
             raise SystemExit(run.stdout[-2500:] + run.stderr[-2500:])
     for n, s in todo.items():
         compose(n, s)
         print(OUT / f"{n}.png")
     for code in LANG:
-        names = [n for n in every if n.endswith(code)]
-        if all((OUT / f"{n}.png").is_file() for n in names):
+        names = [n for n in every if n.endswith("_" + code)]
+        if any(n in todo for n in names) and all((OUT / f"{n}.png").is_file() for n in names):
             sheet(code, names)
 
 

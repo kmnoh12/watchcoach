@@ -77,10 +77,15 @@ class Stage:
         self.gray = principled("gray", linear("70787c"), .5, spec=.3)
         s.render.engine = "CYCLES"
         prefs = bpy.context.preferences.addons["cycles"].preferences
-        prefs.compute_device_type = "METAL"
+        for kind in ("METAL", "OPTIX", "CUDA"):              # 맥은 METAL, 윈도우는 OPTIX
+            try:
+                prefs.compute_device_type = kind
+                break
+            except TypeError:
+                pass
         prefs.get_devices()
         for d in prefs.devices:
-            d.use = True
+            d.use = d.type != "CPU" or sys.platform == "darwin"
         s.cycles.device = "GPU"
         s.cycles.samples = samples
         s.cycles.use_adaptive_sampling = True
@@ -281,7 +286,7 @@ def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     scale = float(args[1]) if len(args) > 1 else 1
     samples = int(args[2]) if len(args) > 2 else 256
-    for job in json.loads(Path(args[0]).read_text()):
+    for job in json.loads(Path(args[0]).read_text(encoding="utf-8")):
         stage = Stage(job, scale, samples)
         for item in job["items"]:
             getattr(stage, item["kind"])(item)
