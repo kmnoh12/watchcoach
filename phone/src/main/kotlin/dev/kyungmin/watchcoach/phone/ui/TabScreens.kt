@@ -642,7 +642,7 @@ private fun RecordCard(record: WorkoutRecord, selecting: Boolean, checked: Boole
             if (stackVolume && (!record.cardioOnly || metric != null)) volume(Alignment.Start)
         }
         if (!stackVolume && (!record.cardioOnly || metric != null)) volume(Alignment.End)
-        if (!selecting) Box(Modifier.size(48.dp).semantics { contentDescription = menuDescription }.pressable(onMenu),
+        if (!selecting) Box(Modifier.size(34.dp, 48.dp).semantics { contentDescription = menuDescription }.pressable(onMenu),
             contentAlignment = Alignment.Center) { KIcon(KIcon.Dots, KColors.Muted, size = 20.dp) }
     }
 }
