@@ -633,29 +633,28 @@ document.querySelectorAll('[data-t]').forEach(a=>a.addEventListener('click',e=>{
 }));
 document.querySelector('a[href="#moves"]').addEventListener('click',e=>{e.preventDefault();const m=$('moves');scrollTo({top:m.offsetTop+(m.offsetHeight-H)*.55,behavior:still?'auto':'smooth'})});
 
-/* ---------- 출시 문자 신청 ---------- */
-if(KO){
-const form=$('notify'),tel=$('tel'),told=$('told'),terms=$('terms');
-tel.addEventListener('input',()=>{const d=tel.value.replace(/\D/g,'').slice(0,11);tel.value=[d.slice(0,3),d.slice(3,7),d.slice(7)].filter(Boolean).join('-')});
+/* ---------- 출시 알림 신청 ---------- */
+const form=$('notify'),email=$('email'),told=$('told'),terms=$('terms');
+const [NO_MAIL,NO_AGREE,WAIT,DONE,FAIL]=say('join.msg',['이메일 주소를 확인해 주세요','동의에 체크해 주세요','잠시 뒤에 다시 시도해 주세요','신청했어요. 출시일에 메일로 알려드릴게요','신청하지 못했어요. 잠시 뒤에 다시 시도해 주세요']);
 $('why').addEventListener('click',()=>terms.showModal());
 form.addEventListener('submit',async e=>{
   e.preventDefault();
-  if(!/^010-\d{4}-\d{4}$/.test(tel.value)){told.textContent='휴대폰 번호를 확인해 주세요';tel.focus();return}
-  if(!$('agree').checked){told.textContent='동의에 체크해 주세요';$('agree').focus();return}
+  const to=email.value.trim();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)){told.textContent=NO_MAIL;email.focus();return}
+  if(!$('agree').checked){told.textContent=NO_AGREE;$('agree').focus();return}
   const b=form.querySelector('div button');b.disabled=true;told.textContent='';
   try{
-    const r=await fetch('/api/notify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({phone:tel.value,agree:true})});
-    if(r.status===429)told.textContent='잠시 뒤에 다시 시도해 주세요';
+    const r=await fetch('/api/notify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:to,lang:LANG.code,agree:true})});
+    if(r.status===429)told.textContent=WAIT;
     else if(!r.ok)throw 0;
-    else{form.classList.add('done');told.textContent='신청했어요. 출시일에 문자로 알려드릴게요'}
-  }catch{told.textContent='신청하지 못했어요. 잠시 뒤에 다시 시도해 주세요'}
+    else{form.classList.add('done');told.textContent=DONE}
+  }catch{told.textContent=FAIL}
   b.disabled=false;
 });
 document.querySelectorAll('a[href="#notify"]').forEach(a=>a.addEventListener('click',e=>{
   e.preventDefault();scrollTo({top:0,behavior:'instant'});t=0;
-  intro.style.visibility='visible';tel.focus({preventScroll:true}); // 바로 잡아야 폰 자판이 올라온다
+  intro.style.visibility='visible';email.focus({preventScroll:true}); // 바로 잡아야 폰 자판이 올라온다
 }));
-}
 // 이메일은 누르면 복사된다. 복사를 막은 브라우저에서는 메일 앱이 열린다
 const mail=$('mail'),MAIL=mail.textContent;let mailWait;
 mail.addEventListener('click',async e=>{

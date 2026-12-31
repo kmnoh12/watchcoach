@@ -11,9 +11,9 @@ if(code!=='ko'){
   each('[data-aria]',e=>e.setAttribute('aria-label',L[e.dataset.aria]));
   each('#more dl',e=>{e.innerHTML=L.more.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')});
   each('#faq details',(e,i)=>{e.children[0].textContent=L.faq[i][0];e.children[1].textContent=L.faq[i][1]});
-  // 출시 문자는 한국 번호로만 보낼 수 있어 다른 언어에서는 신청칸을 두지 않는다
-  each('.kr',e=>e.remove());
-  each('.badge',e=>{e.removeAttribute('href');e.removeAttribute('aria-label')});
+  each('#terms dl',e=>{e.innerHTML=L['join.dl'].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')});
+  each('.kr',e=>e.remove()); // 메뉴의 알림 단추는 글이 긴 언어에서 자리가 없어 한국어에만 둔다
+  each('.badge',e=>e.setAttribute('aria-label','Google Play. '+L['join.btn']));
   each('img[alt]:not([alt=""])',e=>{e.alt=A.name});
   each('canvas[aria-label]',e=>e.setAttribute('aria-label',e.id==='run'?A.incline:e.id==='solo'?L.moves.lat_pull_down[0]:A.curl));
 }
