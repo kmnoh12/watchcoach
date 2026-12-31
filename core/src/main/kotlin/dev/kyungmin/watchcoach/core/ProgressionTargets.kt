@@ -49,8 +49,11 @@ object ProgressionDefaults {
     private val compound = setOf("vertical_pull", "row", "chest_press", "shoulder_press", "leg_press", "squat", "deadlift", "hinge", "lunge", "push_up", "dip")
     private val isolation = setOf("chest_fly", "lateral_raise", "rear_delt", "curl", "triceps_pushdown", "triceps_extension", "leg_curl", "leg_extension", "hip", "pullover", "rotation",
         "front_raise", "shrug", "calf", "forearm", "core_flexion", "core_stability", "core_rotation")
-    /** Small shoulder muscles: weight is not raised automatically when one step is more than 15% of the load. */
-    val cautiousPatterns = setOf("lateral_raise", "rear_delt", "rotation", "front_raise")
+    /**
+     * Only cable lateral raises and cable external rotations keep their weight when one step is more than 15% of the load
+     * (5 -> 10 kg). Every other exercise is raised, whatever the step.
+     */
+    fun keepsWeightOnBigStep(pattern: String, equipment: String) = equipment == "케이블" && (pattern == "lateral_raise" || pattern == "rotation")
     /** Without added weight these only gain reps, also past the usual ceiling. */
     val repsOnlyPatterns = setOf("push_up", "dip", "vertical_pull", "squat", "row", "leg_curl", "hip", "core_flexion", "core_stability", "core_rotation")
     /** Recorded in reps for now, but its measure is distance or time. */
@@ -122,8 +125,8 @@ object EstimatedOneRepMax {
     fun epley(weightKg: Double?, reps: Int): Double? =
         weightKg?.takeIf { it.isFinite() && it > 0 && reps in 2..10 }?.let { it * (1 + reps / 30.0) }
 
-    /** Brzycki: the reps at [newWeightKg] matching [reps] at [weightKg]. Null where the formula says nothing. */
+    /** Brzycki: the reps at [newWeightKg] matching [reps] at [weightKg], to the nearest rep. Null where the formula says nothing. */
     fun repsAt(weightKg: Double, reps: Int, newWeightKg: Double): Int? =
         if (weightKg <= 0 || reps !in 1..36) null
-        else kotlin.math.floor(37 - newWeightKg * (37 - reps) / weightKg + 1e-9).toInt()
+        else kotlin.math.floor(37 - newWeightKg * (37 - reps) / weightKg + 0.5 + 1e-9).toInt()
 }

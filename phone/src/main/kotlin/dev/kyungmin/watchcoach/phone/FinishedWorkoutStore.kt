@@ -485,6 +485,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
             val pending = deletedSessions(records, PROJECTION_DELETED)
             val removed = deletedSessions(records, DELETED)
             removeDeletedProjections(pending + removed, pending)
+            recheckHeldSets()
             var recovered = pending.size
             val unchanged = prefs.edit()
             var needsCommit = false
@@ -509,6 +510,19 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
             if (needsCommit) check(unchanged.commit()) { "Failed to persist finished recovery revisions" }
             recovered
         }
+    }
+
+    /** Once: sets an older rule kept out of progression are judged again, or their exercises would stay stuck one more session. */
+    private fun recheckHeldSets() {
+        if (prefs.getInt(PROGRESSION_TRUST, 1) >= 2) return
+        val edit = prefs.edit()
+        ExerciseHistoryStore(context).load().all.filter { log -> log.sets.any { it.completed && !it.progressionEligible } }
+            .mapNotNullTo(mutableSetOf()) { it.sessionId }.forEach { session ->
+                val key = "session:$session"
+                val record = prefs.getString(key, null)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@forEach
+                edit.putString(key, record.put("projected", false).toString())
+            }
+        check(edit.putInt(PROGRESSION_TRUST, 2).commit()) { "Failed to mark held sets" }
     }
 
     fun recordHits(sessionId: String): List<Pair<String, RecordHit>> = synchronized(lock) {
@@ -675,6 +689,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
 
     companion object {
         private val lock = Any()
+        private const val PROGRESSION_TRUST = "progression-trust"
         private const val WEIGHT_CUTOFF = "legacy-weight-cutoff-ms"
         private const val DELETED = "deleted:"
         private const val UNRECORDED = "unrecorded:"

@@ -71,8 +71,8 @@ class NumberAuditTest {
     @Test fun estimatedOneRepMaxAndOverload() {
         assertTrue(abs(EstimatedOneRepMax.epley(60.0, 9)!! - 78.0) < 1e-9)   // 60 * (1 + 9/30)
         assertNull(EstimatedOneRepMax.epley(60.0, 11))
-        // Brzycki: 37 - 65 * (37 - 10) / 60 = 7.75 -> 7 reps at 65 kg.
-        assertEquals(7, EstimatedOneRepMax.repsAt(60.0, 10, 65.0))
+        // Brzycki: 37 - 65 * (37 - 10) / 60 = 7.75 -> 8 reps at 65 kg.
+        assertEquals(8, EstimatedOneRepMax.repsAt(60.0, 10, 65.0))
     }
 
     @Test fun fatigueValuesOverTime() {

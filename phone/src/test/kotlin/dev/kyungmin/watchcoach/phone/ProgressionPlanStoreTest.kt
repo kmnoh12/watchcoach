@@ -107,12 +107,37 @@ class ProgressionPlanStoreTest {
         val r = routine()
         val snapshot = record(r)
         val set = snapshot.plannedSets[1]
-        val analysis = SetAnalysisUi(set.exerciseId, "벤치", 1, 8, 8, 8, 0.2,
+        val analysis = SetAnalysisUi(set.exerciseId, "벤치", 1, 8, 5, null, 0.2,
             repConfidence = 0.2, setId = set.setId, attemptId = set.attemptId)
         val sensor = snapshot.copy(plannedSets = snapshot.plannedSets.map { it.copy(repSource = SetRepSource.PHONE_ANALYSIS) })
         val store = ProgressionPlanStore(context)
         assertFalse(store.logs(sensor, 1, mapOf(analysis.key to analysis)).single().sets[1].progressionEligible)
         assertTrue(store.logs(snapshot, 1, mapOf(analysis.key to analysis)).single().sets[1].progressionEligible)
+    }
+    @Test fun aMatchingRecountConfirmsAWatchCountWhateverItsConfidence() {
+        val snapshot = record(routine())
+        val set = snapshot.plannedSets[1]
+        val sensor = snapshot.copy(plannedSets = snapshot.plannedSets.map { it.copy(repSource = SetRepSource.WATCH) })
+        fun eligible(recount: Int): Boolean {
+            val analysis = SetAnalysisUi(set.exerciseId, "벤치", 1, 8, recount, null, 0.55,
+                repConfidence = 0.55, setId = set.setId, attemptId = set.attemptId)
+            return ProgressionPlanStore(context).logs(sensor, 1, mapOf(analysis.key to analysis)).single().sets[1].progressionEligible
+        }
+        assertEquals(listOf(true, true, true, false), listOf(8, 7, 9, 6).map(::eligible))
+    }
+    @Test fun setsHeldByTheOldRuleAreJudgedAgainOnce() {
+        val snapshot = record(routine())
+        val finished = FinishedWorkoutStore(context)
+        finished.finish(snapshot, "루틴", 1)
+        val history = ExerciseHistoryStore(context)
+        fun hold() = history.load().all.single().let { log -> history.add(log.copy(sets = log.sets.map { it.copy(progressionEligible = false) })) }
+        fun held() = history.load().all.single().sets.any { !it.progressionEligible }
+        hold()
+        finished.replay()
+        assertFalse(held())
+        hold()
+        finished.replay()
+        assertTrue(held())
     }
     @Test fun firstDayAndSwitchOffPreserveInputs() {
         val r = routine()
@@ -578,7 +603,7 @@ class ProgressionPlanStoreTest {
             .put("upper", org.json.JSONArray(listOf(20))).put("manual", org.json.JSONArray(listOf(false)))
         prefs.edit().putString("plan:r:0:flat_machine_bench_press", saved.toString()).commit()
         ProgressionPlanStore(context).prefill(r).getOrThrow()
-        assertEquals(45.0 to 14, row.weightKg to row.targetReps)
+        assertEquals(45.0 to 15, row.weightKg to row.targetReps)
     }
 
     @Test fun aOneOffSetCountGivesTheSameGoalOnTheResultAndInTheNextPlan() {

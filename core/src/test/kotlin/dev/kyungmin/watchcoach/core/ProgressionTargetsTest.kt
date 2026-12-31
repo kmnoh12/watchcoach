@@ -40,18 +40,29 @@ class ProgressionTargetsTest {
         val p = base.copy(key = base.key.copy(equipment = "케이블"))
         val history = arrayOf(log(p, 1), log(p, 2))
         val raised = p.copy(sets = next(p, *history)!!)
-        assertEquals(listOf(25.0, 25.0, 40.0, 35.0), raised.sets.map { it.weightKg })
-        assertEquals(listOf(15, 15, 8, 12), raised.sets.map { it.targetReps })
+        assertEquals(listOf(25.0, 25.0, 35.0, 40.0), raised.sets.map { it.weightKg })
+        assertEquals(listOf(15, 15, 12, 8), raised.sets.map { it.targetReps })
 
         // A miss at the new weight keeps the other set where it is, however often it succeeds.
-        val missed = log(raised, 3, listOf(15, 15, 7, 12))
-        val missedAgain = log(raised, 4, listOf(15, 15, 7, 12))
+        val missed = log(raised, 3, listOf(15, 15, 12, 7))
+        val missedAgain = log(raised, 4, listOf(15, 15, 12, 7))
         val held = next(raised, *history, missed, missedAgain)!!.drop(2)
-        assertEquals(listOf(40.0 to 8, 35.0 to 12), held.map { it.weightKg to it.targetReps })
+        assertEquals(listOf(35.0 to 12, 40.0 to 8), held.map { it.weightKg to it.targetReps })
 
         val moved = next(raised, *history, log(raised, 3))!!
         assertEquals(listOf(25.0, 25.0, 40.0, 40.0), moved.map { it.weightKg })
         assertEquals(listOf(15, 15, 8, 8), moved.map { it.targetReps })
+    }
+    @Test fun climbingSetsRaiseTheLastOneAndRoundTheNewReps() {
+        val base = plan(30.0 to 20, 40.0 to 12, 40.0 to 12, 40.0 to 12, pattern = "rear_delt")
+        val climbing = base.copy(key = base.key.copy(equipment = "머신"))
+        assertEquals(listOf(30.0 to 20, 40.0 to 12, 40.0 to 12, 45.0 to 9),
+            next(climbing, log(climbing, 1), log(climbing, 2))!!.map { it.weightKg to it.targetReps })
+        // Straight sets and a heavy start still raise the first one.
+        val straight = base.copy(sets = base.sets.drop(1))
+        assertEquals(listOf(45.0, 40.0, 40.0), next(straight, log(straight, 1), log(straight, 2))!!.map { it.weightKg })
+        val falling = base.copy(sets = base.sets.drop(1) + base.sets.first())
+        assertEquals(listOf(45.0, 40.0, 40.0, 30.0), next(falling, log(falling, 1), log(falling, 2))!!.map { it.weightKg })
     }
     @Test fun aSetThatMissedTheOldWeightDoesNotFollowTheRaise() {
         val p = plan(70.0 to 10, 70.0 to 10, 70.0 to 10)
@@ -98,8 +109,15 @@ class ProgressionTargetsTest {
         assertEquals(85.0, result.weightKg)
         assertEquals(8, result.targetReps)
     }
-    @Test fun shoulderIsolationDoesNotAutoJumpMoreThanFifteenPercent() {
-        val p = plan(5.0 to 20, 5.0 to 20, pattern = "rotation")
+    @Test fun onlyCableLateralsAndRotationsStayOnABigStep() {
+        fun on(equipment: String, pattern: String) = plan(5.0 to 20, 5.0 to 20, pattern = pattern).let { it.copy(key = it.key.copy(equipment = equipment)) }
+        for ((equipment, pattern) in listOf("핀 머신" to "lateral_raise", "핀 머신" to "rear_delt", "케이블" to "rear_delt", "케이블" to "front_raise")) {
+            val free = on(equipment, pattern)
+            assertEquals(listOf(10.0, 5.0), next(free, log(free, 1), log(free, 2))!!.map { it.weightKg }, "$equipment $pattern")
+        }
+        val lateral = on("케이블", "lateral_raise")
+        assertEquals(listOf(5.0, 5.0), next(lateral, log(lateral, 1), log(lateral, 2))!!.map { it.weightKg })
+        val p = on("케이블", "rotation")
         val held = next(p, log(p, 1), log(p, 2))!!
         assertEquals(listOf(5.0, 5.0), held.map { it.weightKg })
         assertEquals(listOf(20, 20), held.map { it.targetReps })
@@ -111,20 +129,20 @@ class ProgressionTargetsTest {
         val p = base.copy(key = base.key.copy(equipment = "덤벨"))
         val r = next(p, log(p, 1), log(p, 2), increment = IncrementCandidate(2.0, false))!!.single()
         assertEquals(22.0, r.weightKg)
-        assertEquals(9, r.targetReps)
+        assertEquals(10, r.targetReps)
     }
     @Test fun curlWithSmallStepStillUsesTwelveToSix() {
         val p = plan(40.0 to 12, pattern = "curl")
         val result = next(p, log(p, 1), log(p, 2))!!.single()
         assertEquals(45.0, result.weightKg)
-        assertEquals(8, result.targetReps)
+        assertEquals(9, result.targetReps)
     }
     @Test fun pyramidOnlyRaisesTheHeaviestGroupAndPreservesWarmup() {
         val p = plan(20.0 to 15, 60.0 to 12, 60.0 to 8, 70.0 to 10, 70.0 to 10, warmup = true)
         assertEquals(p.sets.map { it.weightKg }, next(p, log(p))!!.map { it.weightKg })
         val result = next(p, log(p, 1), log(p, 2))!!
-        assertEquals(listOf(20.0, 60.0, 60.0, 75.0, 70.0), result.map { it.weightKg })
-        assertEquals(listOf(15, 12, 8, 8, 10), result.map { it.targetReps })
+        assertEquals(listOf(20.0, 60.0, 60.0, 70.0, 75.0), result.map { it.weightKg })
+        assertEquals(listOf(15, 12, 8, 10, 8), result.map { it.targetReps })
     }
     @Test fun onlyFirstBelowUpperGainsOneRep() {
         var p = plan(70.0 to 8, 70.0 to 4, 70.0 to 10)
@@ -429,14 +447,14 @@ class ProgressionTargetsTest {
         val hinge = plan(100.0 to 8, pattern = "hinge")
         assertEquals(9, next(hinge, log(hinge))!!.single().targetReps)
         val top = plan(100.0 to 10, pattern = "hinge")
-        assertEquals(105.0 to 8, next(top, log(top, 1), log(top, 2))!!.single().let { it.weightKg to it.targetReps })
+        assertEquals(105.0 to 9, next(top, log(top, 1), log(top, 2))!!.single().let { it.weightKg to it.targetReps })
         for (pattern in listOf("shrug", "calf", "forearm", "core_flexion", "core_stability", "core_rotation")) {
             val p = plan(50.0 to 12, pattern = pattern)
-            assertEquals(55.0 to 9, next(p, log(p, 1), log(p, 2))!!.single().let { it.weightKg to it.targetReps }, pattern)
+            assertEquals(55.0 to 10, next(p, log(p, 1), log(p, 2))!!.single().let { it.weightKg to it.targetReps }, pattern)
         }
         val base = plan(10.0 to 20, pattern = "front_raise")
         val front = base.copy(key = base.key.copy(equipment = "케이블"))
-        assertEquals(10.0 to 20, next(front, log(front, 1), log(front, 2))!!.single().let { it.weightKg to it.targetReps })
+        assertEquals(15.0 to 12, next(front, log(front, 1), log(front, 2))!!.single().let { it.weightKg to it.targetReps })
     }
     @Test fun bodyweightPushUpsDipsPullUpsSquatsAndCoreKeepGainingRepsWithoutWeight() {
         for (pattern in listOf("push_up", "dip", "vertical_pull", "squat", "core_flexion", "core_stability", "core_rotation")) {

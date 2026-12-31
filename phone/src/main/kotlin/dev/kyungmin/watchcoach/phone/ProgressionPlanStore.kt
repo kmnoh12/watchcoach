@@ -171,9 +171,11 @@ internal class ProgressionPlanStore(private val context: Context) {
             ExerciseLog(sets.first().exerciseId, day, sets.sortedBy { it.setIndex }.map { set ->
                 val row = rowsBySet[set.setId]
                 val analysis = analyses[SetIdentity.key(set.exerciseId, set.setIndex, set.setId, set.attemptId)]
-                // Matches the analyzer's existing adoption threshold; explicit manual input always wins.
-                val eligible = set.repSource != SetRepSource.ESTIMATED &&
-                    (set.repSource == SetRepSource.MANUAL || analysis?.repConfidence?.let { it.isFinite() && it >= 0.72 } != false)
+                // The confidence is nearly a constant per exercise (lateral raises 0.59, shoulder presses 0.55), so a recount
+                // that agrees with the saved reps is enough on its own. Explicit manual input always wins.
+                val recounted = analysis?.phoneReps?.let { kotlin.math.abs(it - (set.performedReps ?: 0)) <= 1 } == true
+                val eligible = set.repSource != SetRepSource.ESTIMATED && (set.repSource == SetRepSource.MANUAL || recounted ||
+                    analysis?.repConfidence?.let { it.isFinite() && it >= 0.72 } != false)
                 LoggedSet(set.weightKg, set.performedReps ?: 0, set.targetReps, set.setType == "WARMUP", set.completed,
                     set.performedReps != null, row?.getString("position")?.substringBefore(":")?.let { "$it:${set.setType}:${set.gripType}" }.orEmpty(),
                     // The ceiling the plan had. Reps already above it must not lift it, or the result shows another goal.
@@ -267,8 +269,10 @@ internal class ProgressionPlanStore(private val context: Context) {
          * 10: a set that failed at the old weight no longer follows a raise; a skipped repeat keeps its own record.
          * 11: hinges, loaded small moves and bodyweight reps progress; kettlebells and plates have a step; the 20-rep ceiling
          *     ends with the big step; sets at or over the ceiling confirm a raise; a one-off set count still counts.
+         * 12: the reps after a raise are rounded to the nearest; climbing sets raise the last one; only cable lateral raises and
+         *     rotations still keep their weight on a big step.
          */
-        private const val ENGINE_RULES = "rules11"
+        private const val ENGINE_RULES = "rules12"
     }
 }
 

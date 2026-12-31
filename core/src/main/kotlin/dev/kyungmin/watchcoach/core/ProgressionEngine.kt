@@ -176,12 +176,16 @@ class ProgressionEngine {
             if (plan.load == ProgressionLoad.BODYWEIGHT || increment.needsConfirmation || increment.kg == null || weight == null) return targets
             val nextWeight = ProgressionDefaults.nextWeight(weight, increment, plan.load == ProgressionLoad.ASSISTANCE)
             if (nextWeight == weight) return targets
-            // Cable/machine shoulder isolation is never auto-loaded by a big relative jump (e.g. 5 -> 10 kg); dumbbells keep the normal small step.
-            if (plan.pattern in ProgressionDefaults.cautiousPatterns && plan.key.equipment != "덤벨" && plan.load != ProgressionLoad.BODYWEIGHT &&
+            if (ProgressionDefaults.keepsWeightOnBigStep(plan.pattern, plan.key.equipment) &&
                 weight > 0.0 && kotlin.math.abs(nextWeight - weight) > weight * 0.15) return targets
-            val first = indices.first()
-            val reps = if (plan.load == ProgressionLoad.EXTERNAL) raisedReps(first, nextWeight) else floor(first)
-            targets[first] = targets[first].copy(weightKg = nextWeight, targetReps = reps)
+            // Sets that climb to this weight keep climbing: the last one goes up. Straight sets raise the first, freshest one.
+            val climbs = indices.first() > 0 && (0 until indices.first()).all { i ->
+                val before = targets[i].weightKg ?: return@all false
+                if (plan.load == ProgressionLoad.ASSISTANCE) before > weight else before < weight
+            }
+            val raised = if (climbs) indices.last() else indices.first()
+            val reps = if (plan.load == ProgressionLoad.EXTERNAL) raisedReps(raised, nextWeight) else floor(raised)
+            targets[raised] = targets[raised].copy(weightKg = nextWeight, targetReps = reps)
             return targets
         }
         return targets
