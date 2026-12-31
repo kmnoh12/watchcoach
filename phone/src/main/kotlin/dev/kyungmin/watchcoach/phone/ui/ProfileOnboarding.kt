@@ -40,7 +40,7 @@ import dev.kyungmin.watchcoach.phone.R
 
 private const val STEPS = 3
 
-/** Someone new starts from an average build and changes what differs. A profile that already holds a body fact is left alone. */
+/** Someone new starts from an average build, without body fat or muscle: few know theirs, and muscle sets the first weights. A profile that already holds a body fact is left alone. */
 private fun WorkoutProfile.hasNoBodyFacts() = gender.isEmpty() && ageYears == null &&
     listOf(heightCm, weightKg, bodyFatPercent, skeletalMuscleKg).all { it == null }
 
@@ -65,10 +65,8 @@ internal fun ProfileOnboarding(profile: WorkoutProfile, watchSide: String?, onSk
     var inches by rememberSaveable(pounds) { mutableStateOf(
         if (starting && pounds) "9" else measurements.inchText(profile.heightCm)) }
     var age by rememberSaveable { mutableStateOf(if (starting) "25" else profile.ageYears?.toString().orEmpty()) }
-    var fat by rememberSaveable { mutableStateOf(
-        if (starting) "20" else LocaleFormat.localizeDecimalString(profile.bodyFatPercent?.toString().orEmpty(), locale)) }
-    var muscle by rememberSaveable(pounds) { mutableStateOf(
-        if (!starting) measurements.muscleText(profile.skeletalMuscleKg) else if (pounds) "66" else "30") }
+    var fat by rememberSaveable { mutableStateOf(LocaleFormat.localizeDecimalString(profile.bodyFatPercent?.toString().orEmpty(), locale)) }
+    var muscle by rememberSaveable(pounds) { mutableStateOf(measurements.muscleText(profile.skeletalMuscleKg)) }
     var error by rememberSaveable { mutableStateOf("") }
 
     fun go(next: Int) { focus.clearFocus(); error = ""; step = next }

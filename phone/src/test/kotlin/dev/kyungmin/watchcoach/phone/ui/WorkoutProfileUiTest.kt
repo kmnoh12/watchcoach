@@ -92,7 +92,7 @@ class WorkoutProfileUiTest {
         compose.onNodeWithText("다음").performClick()
         compose.onNodeWithText("루틴 만들기").performClick()
         assertEquals(WorkoutWearingSelection("RIGHT", "OUTSIDE"), saved!!.wearing)
-        assertEquals(20.0, saved!!.profile.bodyFatPercent!!, 0.0); assertEquals(30.0, saved!!.profile.skeletalMuscleKg!!, 0.0)
+        assertNull(saved!!.profile.bodyFatPercent); assertNull(saved!!.profile.skeletalMuscleKg)
         assertEquals(70.0, saved!!.profile.weightKg!!, 0.0); assertEquals("MALE", saved!!.profile.gender)
     }
 }
