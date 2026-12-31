@@ -95,6 +95,7 @@ function measure(force){
   const top=Math.max(H*.38,intro.offsetTop+intro.offsetHeight+10);
   PATH.tall.phone[0][2]=(top+size.phone[1]*.51)/H;PATH.tall.watch[0][2]=Math.max(.8,(top+size.phone[1]*.42)/H);
   if(tall)below();
+  if(duo.api)duo.lay();
   wall();
 }
 const put=(el,k,[x,y,s])=>{
@@ -244,6 +245,49 @@ function resting(t,now){
   return rest;
 }
 
+// 루틴 장면의 폰 두 대. 가까워지면 미리 켜고 지나가면 그래픽 메모리를 놓아준다. 못 켜는 기기는 한 장짜리 그림이 남는다
+const duo={canvas:$('duo'),box:$('routine'),txt:$('routine').querySelector('.txt'),api:null,want:false,busy:false,dead:false,since:0,aim:[0,0],to:[0,0],dpr:2,slowest:0,last:0,
+  async load(){
+    this.want=true;if(this.api||this.busy||this.dead)return;this.busy=true;
+    try{
+      const {open}=await import('./run/phones.js');
+      this.api=await open(this.canvas,['home','routine'].map(n=>`img/${LANG.code}/${n}.webp`));
+      this.box.classList.add('on');this.lay();
+    }catch(e){console.warn('3D 폰을 켜지 못했다',e);this.dead=true}
+    this.busy=false;if(!this.want)this.drop();
+  },
+  drop(){
+    this.want=false;if(!this.api)return;
+    this.api.close();this.api=null;this.box.classList.remove('on');
+    const fresh=this.canvas.cloneNode();this.canvas.replaceWith(fresh);this.canvas=fresh; // 닫은 캔버스는 다시 못 쓴다
+  },
+  lay(){
+    const {txt}=this;let P,x,y;
+    if(tall){
+      const a=txt.offsetTop+txt.offsetHeight+18,room=H-a;
+      P=Math.min(room/1.16,W*1.02);x=.485;y=(a+P*.54+(room-P*1.14)*.42)/H;
+    }else{const l=txt.offsetLeft;P=Math.min(H*.77,l*1.12);x=l*.5/W+.01;y=.535}
+    this.at={x,y,tall:P/H};this.box.style.setProperty('--gx',x*100+'%');this.box.style.setProperty('--gy',y*100+'%');
+  },
+  draw(t,now){
+    if(!this.api&&(t>4||this.idle)&&set.getBoundingClientRect().bottom>-H)this.load();
+    if(t<=OPEN[0]){this.since=0;return}
+    this.since||=now;
+    const time=still?9:(now-this.since)/1000,p=smooth(span(time,.35,1.15));
+    this.txt.style.opacity=p;this.txt.style.transform=p<1?`translateY(${(1-p)*36}px)`:'';
+    const left=set.getBoundingClientRect().bottom;
+    if(!this.api||left<=0||this.api.lost())return;
+    // 버거운 기기는 그림을 조금 거칠게 해서 움직임을 지킨다
+    const dt=now-this.last;this.last=now;
+    if(dt<200){this.slowest+=((dt>26)-this.slowest)*.04;if(this.slowest>.6&&this.dpr>1){this.dpr-=.5;this.slowest=0}}
+    const k=Math.min(devicePixelRatio||1,this.dpr);this.api.size(Math.round(W*k),Math.round(H*k));
+    this.aim=this.aim.map((v,i)=>v+(this.to[i]-v)*.07);
+    this.api.draw({...this.at,time,drift:still?0:clamp(1-left/H),aim:this.aim,calm:still});
+  }
+};
+// 첫 화면을 보는 동안 미리 준비해 둔다
+addEventListener('load',()=>setTimeout(()=>{duo.idle=true},900));
+addEventListener('pointermove',e=>{if(e.pointerType==='mouse')duo.to=[e.clientX/innerWidth*2-1,e.clientY/innerHeight*2-1]},{passive:true});
 function scene(t,now){
   const path=PATH[tall?'tall':'wide'];
   const w=track(t,path.watch),ph=track(t,path.phone);
@@ -326,6 +370,7 @@ function scene(t,now){
   // 휴식이 끝나면 워치의 검은 화면이 커지고, 그 안에 루틴 화면이 바로 보인다
   $('routine').style.opacity=smooth(span(t,8.64,8.85));
   const z=Math.pow(span(t,8.62,9.25),1.6),dial=size.watch[0]*.54682*w[2]/2;
+  duo.draw(t,now);
   dive.style.clipPath=z>0?`circle(${dial+z*R}px at ${spot})`:'circle(0 at 50% 50%)';
 }
 
@@ -547,7 +592,7 @@ function paint(){
 }
 
 /* ---------- 보이는 구역만 그린다 ---------- */
-const live=new Set(),clips={set:[curl],moves:[lat,mural]},seen=new IntersectionObserver(es=>es.forEach(e=>{
+const live=new Set(),clips={set:[curl,{load(){},drop(){duo.drop()}}],moves:[lat,mural]},seen=new IntersectionObserver(es=>es.forEach(e=>{
   const id=e.target.id;
   e.isIntersecting?live.add(id):live.delete(id);
   (clips[id]||[]).forEach(c=>e.isIntersecting?c.load():c.drop());

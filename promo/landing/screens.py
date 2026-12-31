@@ -166,6 +166,8 @@ def make(lang):
 
     save(body(shot["stats"]), out / "stats.webp")
     pair("pair_routine", [shot["home"], shot["routine"]], out / "pair_routine.webp")
+    save(shot["home"], out / "home.webp")        # 루틴 장면의 3D 폰에 입힌다
+    save(shot["routine"], out / "routine.webp")
 
     data = {} if lang == "ko" else json.loads((HERE / f"lang/{lang}.json").read_text(encoding="utf-8"))
     app = dict(name=P["app_name"], head=head, rest=fill(P["workout_heading_rest_after_set"], 3), curl=ex["hammer_curl"][1], incline=ex["cardio_incline"][1],

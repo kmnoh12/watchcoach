@@ -109,5 +109,9 @@ subprocess.run(["node", sys.argv[1], str(entry), "--bundle", "--minify", "--form
                 f"--alias:three={(SRC / 'three/three.module.min.js').as_posix()}", f"--alias:cardio={(SRC / 'cardio/cardio.js').as_posix()}",
                 # 앱 뷰어는 주소의 lang으로 기계 글씨를 고른다. 페이지는 lang.js가 정한 언어를 넘긴다
                 "--define:location.search=RUN_LANG", f"--outfile={OUT / 'run.js'}"], check=True)
+# 루틴 장면의 폰 두 대. 폰 모델(phone.glb)은 phone_glb.py로 뽑는다
+subprocess.run(["node", sys.argv[1], str(REPO / "promo/landing/phones.js"), "--bundle", "--minify", "--format=esm", "--target=es2022", "--legal-comments=inline",
+                f"--alias:three={(SRC / 'three/three.module.min.js').as_posix()}", f"--alias:gltf-loader={(SRC / 'cardio/loaders/GLTFLoader.js').as_posix()}",
+                f"--outfile={OUT / 'phones.js'}"], check=True)
 for f in sorted(OUT.iterdir()):
     print(f.name, f.stat().st_size // 1024, "KB")
