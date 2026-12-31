@@ -283,7 +283,7 @@ function moves(now){
   const dt=Math.min(now-last,100);last=now; // 다른 탭에 다녀와도 건너뛰지 않는다
   if(k<1){if(peekOf)show(null);if(playing){if(part)light(0);spent=0}}
   else if(playing&&(spent+=dt)>=HOLD)light((part+1)%PARTS.length);
-  fill.style.transform=`scaleX(${spent/HOLD})`;
+  fill.style.transform=`scaleX(${(part+spent/HOLD)/PARTS.length})`;
 }
 
 /* ---------- 유산소, 통계 ---------- */

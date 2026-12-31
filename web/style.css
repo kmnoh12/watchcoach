@@ -103,15 +103,15 @@ section .fine{font-size:clamp(12px,.9vw,14px);font-weight:500;letter-spacing:-.0
 .grid button.off{opacity:.1}
 .grid button:hover{outline:2px solid var(--aqua);outline-offset:-2px}
 .grid button:focus-visible{outline:3px solid var(--aqua);outline-offset:-3px}
-.parts{left:0;right:0;bottom:0;padding:10px var(--edge) max(20px,2.6vh);background:var(--bg,#34322e);display:flex;justify-content:space-between;gap:4px 18px;flex-wrap:wrap;z-index:3}
-.parts button{all:unset;cursor:pointer;padding:9px 0;font-size:clamp(17px,1.5vw,24px);font-weight:900;letter-spacing:-.045em;color:#a29e95;transition:color .25s}
-.parts small{margin-left:.3em;font:500 .72em/1 Roboto,sans-serif;letter-spacing:0}
+.parts{left:0;right:0;bottom:0;padding:10px calc(var(--edge) + 42px) max(20px,2.6vh) var(--edge);background:var(--bg,#34322e);display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px 0;z-index:3}
+.parts button{all:unset;cursor:pointer;white-space:nowrap;padding:9px 0;font-size:clamp(17px,1.5vw,24px);font-weight:900;letter-spacing:-.045em;color:#a29e95;transition:color .25s}
+.parts small{display:block;margin-top:.45em;font:500 .72em/1 Roboto,sans-serif;letter-spacing:0}
 .parts button:hover{color:#fff}
 .parts button[aria-pressed=true]{color:var(--aqua)}
 .parts button:focus-visible{outline:3px solid var(--aqua);outline-offset:4px;border-radius:4px}
-/* 다음 부위로 넘어갈 때까지 남은 시간 */
-.meter{flex:0 0 100%;display:flex;align-items:center;gap:14px}
-.meter i{flex:1;height:2px;background:#ffffff2b;overflow:hidden}
+/* 모든 부위를 한 바퀴 도는 동안 한 번 찬다. 부위마다 한 칸, 이름은 제 칸 아래 */
+.meter{grid-column:1/-1;flex:0 0 100%;margin-right:-42px;display:flex;align-items:center;gap:14px}
+.meter i{flex:1;height:2px;background:#ffffff2b;overflow:hidden;-webkit-mask:repeating-linear-gradient(90deg,#000 0 calc(10% - 4px),#0000 0 10%);mask:repeating-linear-gradient(90deg,#000 0 calc(10% - 4px),#0000 0 10%)}
 .meter b{display:block;height:100%;background:var(--aqua);transform:scaleX(0);transform-origin:0 50%}
 .paused .meter b{background:#a29e95}
 .parts .meter button{position:relative;flex:none;width:28px;height:28px;padding:0;display:grid;place-items:center;color:#fff}
@@ -192,7 +192,9 @@ section p{font-size:clamp(16px,2.5vw,23px)}
 .head{top:56px;gap:2px 32px}
 .head h2{font-size:clamp(38px,9.6vw,80px)}
 .solo{height:56svh}
-.parts{gap:0 18px;justify-content:flex-start}
+.parts{display:flex;flex-wrap:wrap;gap:0 18px;padding-right:var(--edge)}
+.parts small{display:inline;margin:0 0 0 .3em}
+.meter{margin-right:0}
 .parts button{padding:7px 0;font-size:clamp(17px,2.9vw,24px)}
 .cardio{padding-block:15vh 6vh;text-align:left}
 .floor{grid-template-columns:minmax(0,1fr)}
@@ -233,6 +235,6 @@ h2,.say h2{font-size:40px}
 .routine{padding-top:46px}.routine img{width:84svh}
 section p{font-size:15px}
 .head{top:46px;padding-block:6px}.head h2{font-size:28px}
-.parts{padding-block:4px 8px}.parts button{font-size:15px;padding:4px 0}
+.parts{padding-block:4px 8px}.parts button{font-size:13.5px;padding:4px 0}
 }
 @media(prefers-reduced-motion:reduce){.js .rise{opacity:1;transform:none;transition:none}}
