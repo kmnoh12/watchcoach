@@ -70,7 +70,9 @@ dialog button{all:unset;cursor:pointer;margin-top:18px;padding:8px 0;font-weight
 .say ol{list-style:none;padding:0;margin-top:clamp(18px,2.2vw,34px);font-size:clamp(18px,1.6vw,26px);font-weight:700;letter-spacing:-.035em;line-height:1.75}
 .say li{color:#0b4f56a6;transition:color .25s}
 .say li.on{color:var(--ink)}
-.say .fact{margin-top:clamp(18px,2.2vw,34px);font-size:clamp(15px,1.1vw,18px)}
+.say .fine{margin-top:clamp(18px,2.2vw,34px)}
+section .fine{font-size:clamp(12px,.9vw,14px);font-weight:500;letter-spacing:-.02em;line-height:1.5;color:#2b5a60}
+.stats .fine{display:block;margin-top:10px;color:#8d989b}
 
 .man canvas{position:relative;width:100%;height:100%}
 .man::before{content:"";position:absolute;left:-12%;right:-22%;bottom:-2.5%;height:9%;border-radius:50%;background:radial-gradient(closest-side,#0a4a5299,#0a4a5200)}
@@ -156,7 +158,6 @@ dialog button{all:unset;cursor:pointer;margin-top:18px;padding:8px 0;font-weight
 .end .foot{font-size:15px}
 .foot b{margin-right:auto;font-size:20px;font-weight:900;letter-spacing:-.05em}
 .foot a{padding-block:12px}
-.end .note{font-size:13.5px;color:#0a3f45}
 
 /* 좁은 가로 화면: 메뉴를 줄인다 */
 @media(max-width:860px){.top nav a:not(:last-child){display:none}.top{gap:18px;height:56px}}
@@ -174,7 +175,7 @@ dialog button{all:unset;cursor:pointer;margin-top:18px;padding:8px 0;font-weight
 h2,.say h2{font-size:clamp(40px,10.8vw,88px)}
 section p{font-size:clamp(16px,2.5vw,23px)}
 .say ol{margin-top:12px;font-size:clamp(16px,2.7vw,25px);line-height:1.6}
-.say .fact{margin-top:8px;font-size:clamp(14px,2.1vw,18px)}
+.say .fine{margin-top:10px}
 .say h2+p{margin-top:12px}
 .routine{grid-template-columns:minmax(0,1fr);padding:14vh 0 14vh;min-height:0}
 .routine .txt{padding:0 var(--edge)}
@@ -218,7 +219,7 @@ h2,.say h2{font-size:40px}
 .notify>div{height:44px}
 .notify label,.notify .link{padding-block:6px}
 .say ol{line-height:1.5;font-size:16px;margin-top:10px}
-.say .fact{margin-top:8px;font-size:14px}
+.say .fine{margin-top:8px}
 .say h2+p{margin-top:10px}
 .say{top:54%}
 .say h2 br{display:none}
