@@ -1,7 +1,7 @@
 *{box-sizing:border-box;min-width:0;margin:0}
 :root{--aqua:#63d6de;--gold:#ffd45c;--ink:#080d10;--edge:max(5.5vw,22px)}
 html{-webkit-text-size-adjust:100%;background:var(--ink);scroll-padding-top:64px}
-body{background:var(--bg,#63d6de);color:var(--ink);font:500 17px/1.6 var(--font,"Noto Sans KR"),"Apple SD Gothic Neo",sans-serif;word-break:keep-all;overflow-x:clip}
+body{background:var(--page,#63d6de);color:var(--ink);font:500 17px/1.6 var(--font,"Noto Sans KR"),"Apple SD Gothic Neo",sans-serif;word-break:keep-all;overflow-x:clip}
 img,canvas,svg{display:block}
 a{color:inherit;text-underline-offset:4px}
 h1,h2{font-weight:900;letter-spacing:-.055em;line-height:1.08}
@@ -40,7 +40,7 @@ p,li,dd{text-wrap:pretty}
 
 /* 운동 한 번 */
 .set{height:800vh}
-.stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:var(--aqua)}
+.stage{position:sticky;top:0;height:var(--full,100vh);overflow:hidden;background:var(--aqua)}
 .stage>*{position:absolute}
 .gold,.dive{inset:0;clip-path:circle(0 at 50% 50%)}
 .gold{background:var(--gold)}
@@ -106,8 +106,8 @@ section .fine{font-size:clamp(12px,.9vw,14px);font-weight:500;letter-spacing:-.0
 .routine p{color:#c7d0d2}
 
 /* 3D 운동 벽 */
-.moves{height:330vh;color:#fff}
-.hall{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
+.moves{height:calc(var(--full,100vh)*3.3);color:#fff}
+.hall{position:sticky;top:0;height:var(--full,100vh);overflow:hidden}
 .hall>*{position:absolute}
 .head{left:0;right:0;top:64px;padding:16px var(--edge) 12px;background:var(--bg,#34322e);display:flex;align-items:baseline;gap:8px 32px;flex-wrap:wrap;z-index:3}
 .head h2{font-size:clamp(38px,4.4vw,72px);font-variant-numeric:tabular-nums}
@@ -118,7 +118,7 @@ section .fine{font-size:clamp(12px,.9vw,14px);font-weight:500;letter-spacing:-.0
 .grid button.off{opacity:.1}
 .grid button:hover{outline:2px solid var(--aqua);outline-offset:-2px}
 .grid button:focus-visible{outline:3px solid var(--aqua);outline-offset:-3px}
-.parts{left:0;right:0;bottom:0;padding:10px calc(var(--edge) + 42px) max(20px,2.6vh) var(--edge);background:var(--bg,#34322e);display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px 0;z-index:3}
+.parts{left:0;right:0;bottom:0;padding:10px calc(var(--edge) + 42px) max(20px,2.6vh) var(--edge);background:var(--bg,#34322e);display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px 0;z-index:3;transform:translateY(calc(var(--cut,0px)*-1))}
 .parts button{all:unset;cursor:pointer;white-space:nowrap;padding:9px 0;font-size:clamp(17px,1.5vw,24px);font-weight:900;letter-spacing:-.045em;color:#a29e95;transition:color .25s}
 .parts small{display:block;margin-top:.45em;font:500 .72em/1 Roboto,sans-serif;letter-spacing:0}
 .parts button:hover{color:#fff}
@@ -166,8 +166,8 @@ section .fine{font-size:clamp(12px,.9vw,14px);font-weight:500;letter-spacing:-.0
 @media(max-width:1100px){.cardio{--p:clamp(300px,37vw,430px)}.cardio p{font-size:clamp(14px,1.9vw,18px)}}
 
 /* 통계 */
-.stats{height:200vh;color:#fff}
-.hold{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:center;padding-left:var(--edge)}
+.stats{height:calc(var(--full,100vh)*2);color:#fff}
+.hold{position:sticky;top:0;height:var(--full,100vh);overflow:hidden;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:center;padding-left:var(--edge)}
 .sum li{color:#7f8b8e}
 .sum li.on{color:#fff}
 .view{position:relative;height:100%;overflow:hidden}
@@ -229,7 +229,7 @@ section p{font-size:clamp(16px,2.5vw,23px)}
 .routine{grid-template:auto minmax(0,1fr)/minmax(0,1fr);padding:max(10svh,74px) 0 0;gap:0}
 .routine .txt{padding:0 var(--edge)}
 .routine img{width:min(128%,66svh);margin:0;order:2}
-.moves{height:300vh}
+.moves{height:calc(var(--full,100vh)*3)}
 .head{top:56px;gap:2px 32px}
 .head h2{font-size:clamp(38px,9.6vw,80px)}
 .solo{height:56svh}
@@ -238,11 +238,11 @@ section p{font-size:clamp(16px,2.5vw,23px)}
 .meter{margin-right:0}
 .parts button{padding:7px 0;font-size:clamp(17px,2.9vw,24px)}
 .cardio p{font-size:clamp(16px,2.5vw,23px)}
-.cardio{--p:min(128vw,820px,106svh);grid-template:auto auto auto/minmax(0,5fr) minmax(0,4fr);height:auto;padding-top:15vh}
+.cardio{--p:min(128vw,820px,106svh);grid-template:auto auto auto/minmax(0,5fr) minmax(0,4fr);height:auto;padding-top:calc(var(--full,100vh)*.15)}
 .cardio .txt{grid-area:1/1/2/3;padding:0}
-.run{grid-area:2/1;width:106%;margin:3vh 0 0 -6%}
+.run{grid-area:2/1;width:106%;margin:calc(var(--full,100vh)*.03) 0 0 -6%}
 .wrist{grid-area:2/2;width:auto;margin:0 -12% 0 -2%}
-.deck{grid-area:3/1/4/3;height:calc(var(--p)*1.26);justify-self:center;margin:1vh -30vw 0}
+.deck{grid-area:3/1/4/3;height:calc(var(--p)*1.26);justify-self:center;margin:calc(var(--full,100vh)*.01) -30vw 0}
 .hold{grid-template:auto minmax(0,1fr)/minmax(0,1fr);padding:68px 0 0}
 .sum{padding-inline:var(--edge)}
 .view{margin-top:18px;-webkit-mask:linear-gradient(#0000,#000 24px);mask:linear-gradient(#0000,#000 24px)}

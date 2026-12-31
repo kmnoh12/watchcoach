@@ -55,11 +55,21 @@ const set=$('set'),stage=$('stage'),man=$('man'),watch=$('watch'),phone=$('phone
 const intro=$('intro'),says=[...document.querySelectorAll('.say')],steps=[...$('steps').children];
 const manCanvas=man.firstElementChild,card=phone.querySelector('.card');
 const END=9.3,REPS=[2.1,4.6],REST=[7.35,8.6];
-let W,H,tall,size,pace;
+let W,H,tall,size,pace,far; // far: 스크롤 거리의 기준 높이. 폭이 바뀔 때만 다시 정한다
+// 폰은 주소창이 접히면 화면이 길어진다. 장면은 늘 접힌 높이(--full)로 채우고, 주소창에 가린 만큼(--cut)만 아래 단추를 올린다
+const touch=matchMedia('(hover:none) and (pointer:coarse)');let tallest=0,wideAt=0;
+function fill100(){
+  const st=document.documentElement.style,h=innerHeight;
+  st.removeProperty('--full');
+  if(!touch.matches){st.removeProperty('--cut');return}
+  if(innerWidth!==wideAt||h<tallest*.7){tallest=0;wideAt=innerWidth}
+  tallest=Math.max(tallest,stage.offsetHeight,h);
+  st.setProperty('--full',tallest+'px');st.setProperty('--cut',tallest-h+'px');
+}
 // 장면 시각과 스크롤 거리(px)의 짝. 마우스 휠 한 칸이 100px. 횟수는 스스로 세므로 두 칸만 머물고, 휴식은 네 칸이면 끝난다
 const NOTCH=100,setPace=()=>{
   pace=[[0,0]];
-  for(const [t,px] of [[REPS[0],H*1.5],[REPS[1],NOTCH*2],[6.75,H*1.5],[REST[0],NOTCH*2],[REST[1],NOTCH*4],[9.25,NOTCH*3],[END,NOTCH*2]])pace.push([t,pace.at(-1)[1]+px]);
+  for(const [t,px] of [[REPS[0],far*1.5],[REPS[1],NOTCH*2],[6.75,far*1.5],[REST[0],NOTCH*2],[REST[1],NOTCH*4],[9.25,NOTCH*3],[END,NOTCH*2]])pace.push([t,pace.at(-1)[1]+px]);
   stretch();
 };
 let spare=false;
@@ -71,8 +81,12 @@ const along=(v,from,to)=>{ // 짝지은 표에서 한쪽 값을 다른 쪽 값�
 const sceneY=window.sceneY=t=>set.offsetTop+along(clamp(t,0,END),0,1);
 // 세로 배치. 폴드 외부 화면처럼 짧거나 정사각형에 가까운 좁은 화면도 여기에 든다(style.css와 같은 조건)
 const portrait=matchMedia('(max-aspect-ratio:1/1),(max-width:900px) and (max-aspect-ratio:5/4)');
-function measure(){
-  W=stage.clientWidth;H=stage.clientHeight;tall=portrait.matches;setPace();
+function measure(force){
+  fill100();
+  const w0=W,h0=H;W=stage.clientWidth;H=stage.clientHeight;
+  if(W!==w0||!touch.matches)far=H;
+  else if(H===h0&&!force)return; // 주소창만 움직였다
+  tall=portrait.matches;setPace();
   const m=tall?H*.6:H*.9,w=tall?Math.min(W*1.4,H*.68):Math.min(H*1.02,W*.62),p=tall?Math.min(H*.76,W*1.72):Math.min(H*1.0,W*.62);
   size={man:[m*.423,m],watch:[w*.8,w],phone:[p*1100/1900,p],pie:[Math.max(W,H)*.62,Math.max(W,H)*.62]};
   if(tall)size.pie=[W*1.25,W*1.25];
@@ -430,7 +444,7 @@ function fitText(){
 }
 /* ---------- 배경색은 다음 구역이 올라오는 만큼만 섞인다 ---------- */
 const zones=[...document.querySelectorAll('[data-bg]')],rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
-const root=document.documentElement;let bgNow='';
+const root=document.documentElement,theme=document.querySelector('meta[name=theme-color]');let bgNow='';
 const GOLD=rgb('#ffd45c');
 function paint(){
   const inSet=set.getBoundingClientRect().bottom>H*.98;
@@ -445,9 +459,10 @@ function paint(){
     const g=span(t,7,7.3);diving=t>8.72;
     bar=diving?[0,0,0]:rgb('#63d6de').map((v,j)=>mix(v,GOLD[j],g));c=t>8.6?[0,0,0]:rgb('#63d6de');
   }
+  const page=inSet?diving?c:bar:c; // 화면 밖 틈과 상태 표시줄도 지금 장면 색
   const f=v=>`rgb(${v.map(Math.round)})`,key=f(c)+f(bar)+diving;
   if(key===bgNow)return;bgNow=key;
-  root.style.setProperty('--bg',f(c));root.style.setProperty('--bar',diving?'#0000':f(bar));
+  root.style.setProperty('--bg',f(c));root.style.setProperty('--page',f(page));theme.content=f(page);root.style.setProperty('--bar',diving?'#0000':f(bar));
   root.style.setProperty('--fg',bar[0]*.3+bar[1]*.59+bar[2]*.11>110?'#080d10':'#fff');
 }
 
@@ -513,6 +528,6 @@ function frame(now){
   paint();
   requestAnimationFrame(frame);
 }
-addEventListener('resize',()=>{show(null);measure()});
-light(0);measure();fitText();document.fonts?.ready.then(()=>{measure();fitText()});requestAnimationFrame(frame);
+addEventListener('resize',()=>{const w=W,h=H;measure();if(W!==w||H!==h)show(null)});
+light(0);measure(true);fitText();document.fonts?.ready.then(()=>{measure(true);fitText()});requestAnimationFrame(frame);
 }
