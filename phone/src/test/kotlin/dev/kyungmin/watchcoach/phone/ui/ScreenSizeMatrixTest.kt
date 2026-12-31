@@ -43,7 +43,7 @@ abstract class ScreenSizeMatrixBase {
 
     private fun shot(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {
         var withTabs by mutableStateOf(false)
-        val tab = when (name) { "home" -> 0; "records" -> 1; "stats" -> 2; "menu" -> 4; else -> null }
+        val tab = when (name) { "home" -> 0; "records" -> 1; "stats" -> 2; "menu" -> 3; else -> null }
         compose.setContent {
             Box(Modifier.fillMaxSize().background(KColors.Bg)) {
                 Box(Modifier.fillMaxSize().padding(bottom = if (withTabs && tab != 2) 86.dp else 0.dp)) { content() }
@@ -265,7 +265,7 @@ abstract class ScreenSizeMatrixBase {
     }
 
     @Test
-    fun menu() = shot("menu") { MenuScreen("0.2.40", MenuActions({}, { null }, {})) }
+    fun menu() = shot("menu") { MenuScreen("0.2.40", MenuActions(update = UpdateActions({}, { null }))) }
 
     @Test
     fun savedResult() {

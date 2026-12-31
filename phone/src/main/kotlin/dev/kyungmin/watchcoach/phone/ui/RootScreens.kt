@@ -260,8 +260,17 @@ fun FloatingTabBar(selected: Int, visible: Boolean, onSelect: (Int) -> Unit) {
     }
 }
 
-/** Four tabs do not need the whole screen; this includes the 14 dp margin on each side. */
-private val TabBarMaxWidth = 300.dp
+/**
+ * The bar has the size of One UI's own bottom bar: the same distance between tabs and the same height for any number of
+ * tabs, so only its width follows the count (247 dp for three, 324 dp for four). Narrower screens shrink the distance.
+ */
+private val TabPitch = 77.dp
+private val TabThumbWidth = 85.dp
+private val TabThumbHeight = 51.dp
+private val TabBarInnerHeight = 51.5.dp // 59.5 dp with the 4 dp padding
+private val TabBarPadding = 4.dp
+private val TabBarSideMargin = 14.dp
+private fun tabBarWidth(count: Int) = TabPitch * (count - 1) + TabThumbWidth + TabBarPadding * 2
 
 @Composable
 private fun TabBarBody(selected: Int, onSelect: (Int) -> Unit) {
@@ -286,24 +295,24 @@ private fun TabBarBody(selected: Int, onSelect: (Int) -> Unit) {
     val shape = KShape.Panel
     Box(
         Modifier
-            .centeredContent(TabBarMaxWidth)
+            .centeredContent(tabBarWidth(count) + TabBarSideMargin * 2)
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .padding(start = TabBarSideMargin, end = TabBarSideMargin, top = 12.dp, bottom = 9.dp)
             .then(if (!KTheme.palette.isDark) Modifier.lightCardShadow(shape) else Modifier)
             .clip(shape)
             .background(KColors.NavBar)
-            .padding(4.dp),
+            .padding(TabBarPadding),
     ) {
         val measurer = rememberTextMeasurer()
         val labels = visibleTabs.map { stringResource(it.title) }
         val longestLabel = labels.maxOf { measurer.measure(it, TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)).size.width }
-        BoxWithConstraints(Modifier.fillMaxWidth().height(48.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().height(TabBarInnerHeight)) {
             val innerPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-            // Selected button is 86.2 x 45.3 dp, independent of the phone's width. It only grows when the longest name
+            // Selected button is 85 x 51 dp, independent of the phone's width. It only grows when the longest name
             // (a longer language, a larger system font) would not fit beside its icon, leaving 40 dp for each other tab.
             val maxThumb = with(density) { (innerPx - 24.dp.toPx() * (count - 1)).coerceAtLeast(innerPx / count) }
             val thumbWidth = with(density) {
-                maxOf(86.2.dp.toPx(), minOf(longestLabel + 44.dp.toPx(), innerPx - 40.dp.toPx() * (count - 1)))
+                maxOf(TabThumbWidth.toPx(), minOf(longestLabel + 44.dp.toPx(), innerPx - 40.dp.toPx() * (count - 1)))
             }.coerceAtMost(maxThumb)
             val unit = ((innerPx - thumbWidth) / (count - 1)).coerceAtLeast(1f)
             val expansion = (thumbWidth / unit - 1f).coerceAtLeast(0f)
@@ -325,7 +334,7 @@ private fun TabBarBody(selected: Int, onSelect: (Int) -> Unit) {
                     .align(Alignment.CenterStart)
                     .offset { IntOffset(thumbLeft.roundToInt(), 0) }
                     .width(with(density) { thumbWidth.toDp() })
-                    .height(45.3.dp)
+                    .height(TabThumbHeight)
                     .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
                     .then(if (KTheme.palette.isDark) Modifier.shadow(3.dp, KShape.Control, ambientColor = Color.Black, spotColor = Color.Black) else Modifier)
                     .clip(KShape.Control).then(if (KTheme.palette.isDark) Modifier.background(Brush.linearGradient(listOf(KColors.NavPillTop, KColors.NavPillBottom))) else Modifier.background(KColors.NavPillTop)),
@@ -397,6 +406,7 @@ class HomeActions(
     val togglePause: () -> Unit,
     val stop: () -> Unit,
     val startRoutine: (WorkoutRoutine) -> Unit,
+    val openSettings: () -> Unit = {},
 )
 
 class RunningUi(val routineName: String, val detail: String, val paused: Boolean, val now: RunningNow? = null, val elapsedSeconds: () -> Long)
@@ -486,7 +496,7 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions, watch: Boo
                                 .verticalScroll(leftScroll)
                                 .padding(top = 18.dp),
                         ) {
-                            HomeHeader(ui, weeks, watch, running != null, PaneEdge, PaneInner, watchAppMissing, openWatchStore)
+                            HomeHeader(ui, weeks, watch, running != null, actions.openSettings, PaneEdge, PaneInner, watchAppMissing, openWatchStore)
                             Spacer(Modifier.height(10.dp))
                             WeekStrip(ui, weeks, PaneEdge, PaneInner)
                             Spacer(Modifier.height(14.dp))
@@ -534,7 +544,7 @@ fun HomeScreen(ui: HomeUi, running: RunningUi?, actions: HomeActions, watch: Boo
                         .verticalScroll(columnScroll)
                         .padding(top = 18.dp),
                 ) {
-                    HomeHeader(ui, weeks, watch, running != null,
+                    HomeHeader(ui, weeks, watch, running != null, actions.openSettings,
                         watchAppMissing = watchAppMissing, openWatchStore = openWatchStore)
                     Spacer(Modifier.height(10.dp))
                     WeekStrip(ui, weeks)

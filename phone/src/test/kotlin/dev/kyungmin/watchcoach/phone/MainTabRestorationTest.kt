@@ -35,6 +35,21 @@ class MainTabRestorationTest {
         }
     }
 
+    @Test fun settingsOpensFromATabAndTheTabIsDrawnAgainOnReturn() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).create().start().resume().visible()
+        try {
+            val activity = controller.get()
+            call(activity, "showStats")
+            val before = (field(activity, "root") as android.view.ViewGroup).getChildAt(0)
+            call(activity, "openSettings")
+            assertEquals(SettingsActivity::class.java.name,
+                org.robolectric.Shadows.shadowOf(activity).nextStartedActivity.component!!.className)
+            controller.pause().stop().start().resume()
+            assertEquals("STATS", field(activity, "currentTab").toString())
+            assertNotEquals(before, (field(activity, "root") as android.view.ViewGroup).getChildAt(0))
+        } finally { controller.pause().stop().destroy() }
+    }
+
     @Test fun hiddenCalibrationTabIsNotRestored() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).create().start().resume().visible()
         try {

@@ -17,10 +17,10 @@ import dev.kyungmin.watchcoach.phone.LocaleFormat
 import dev.kyungmin.watchcoach.phone.DisplayLabels
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -29,7 +29,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -44,6 +43,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -53,6 +53,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -86,7 +87,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import dev.kyungmin.watchcoach.phone.WorkoutRecord
-import dev.kyungmin.watchcoach.updates.OtaBuild
 import dev.kyungmin.watchcoach.updates.OtaAction
 import dev.kyungmin.watchcoach.updates.OtaCard
 import dev.kyungmin.watchcoach.updates.OtaMessages
@@ -96,12 +96,21 @@ import dev.kyungmin.watchcoach.updates.OtaRowKind
 import java.time.LocalDate
 import java.time.YearMonth
 
+/** The gear at the top right of every tab. The icon lines up with the page edge; the 48 dp touch area reaches past it. */
+@Composable
+internal fun SettingsButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val label = stringResource(R.string.cd_settings)
+    Box(modifier.offset(x = 12.dp).size(48.dp).clip(KShape.Control).semantics { contentDescription = label }
+        .tapClickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+        KIcon(KIcon.Settings, KColors.White, size = 24.dp)
+    }
+}
+
 @Composable
 private fun TabPage(
     title: String,
     right: String,
-    rightIcon: KIcon? = null,
-    rightAction: (() -> Unit)? = null,
+    openSettings: (() -> Unit)? = null,
     scroll: ScrollState? = rememberScrollState(), // null: the content scrolls itself
     panes: Boolean = false,
     back: (() -> Unit)? = null,
@@ -124,12 +133,7 @@ private fun TabPage(
             }
             Text(title, color = KColors.White, fontSize = 32.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             if (right.isNotEmpty()) Text(right, color = KColors.Muted, fontSize = 14.sp)
-            if (rightIcon != null) {
-                val settingsDescription = stringResource(R.string.cd_settings)
-                if (rightAction == null) KIcon(rightIcon, KColors.Muted, Modifier.padding(start = 4.dp), 22.dp)
-                else Box(Modifier.size(48.dp).clip(KShape.Control).semantics { contentDescription = settingsDescription }
-                    .tapClickable(rightAction), contentAlignment = Alignment.Center) { KIcon(rightIcon, KColors.White, size = 24.dp) }
-            }
+            if (openSettings != null) SettingsButton(openSettings, Modifier.padding(start = 4.dp))
         }
         content()
     }
@@ -181,6 +185,7 @@ class RecordsActions(
     val recordMenu: (WorkoutRecord) -> Unit = {},
     /** Delete the chosen rows after a confirmation; the flag is true when the user asked for every record of every month. */
     val deleteRecords: (List<WorkoutRecord>, Boolean) -> Unit = { _, _ -> },
+    val openSettings: () -> Unit = {},
 )
 
 @Composable
@@ -263,7 +268,9 @@ fun RecordsScreen(
         } else {
             Row(Modifier.fillMaxWidth().heightIn(min = 76.dp).padding(top = 14.dp).testTag("records-header"),
                 verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.records_title), color = KColors.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp)
+                Text(stringResource(R.string.records_title), color = KColors.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp,
+                    modifier = Modifier.weight(1f))
+                SettingsButton(actions.openSettings)
             }
         }
     }
@@ -670,10 +677,10 @@ private fun StatsPanel(title: String, heading: @Composable (String) -> Unit = { 
 }
 
 @Composable
-fun StatsScreen(ui: StatsUi) {
+fun StatsScreen(ui: StatsUi, openSettings: () -> Unit = {}) {
     val scroll = rememberScrollState()
     if (ui.workouts.isEmpty() && ui.history.isEmpty()) {
-        TabPage(stringResource(R.string.stats_title), ui.monthLabel, scroll = scroll) {
+        TabPage(stringResource(R.string.stats_title), ui.monthLabel, openSettings, scroll = scroll) {
             Spacer(Modifier.height(12.dp))
             HairlineRule()
             Text(stringResource(R.string.records_empty), color = KColors.Muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 18.dp))
@@ -699,7 +706,7 @@ fun StatsScreen(ui: StatsUi) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // The stats tab has no spacer for the tab bar under it, so its height is the whole window.
         val panes = rememberTwoPanes(maxWidth, maxHeight)
-        TabPage(stringResource(R.string.stats_title), ui.monthLabel, scroll = scroll, panes = panes) {
+        TabPage(stringResource(R.string.stats_title), ui.monthLabel, openSettings, scroll = scroll, panes = panes) {
             StatsColumns(panes, listOf(
                 {
                     StatsPanel(stringResource(R.string.stats_week_volume)) {
@@ -802,47 +809,56 @@ class UpdateUi(val message: String, val readyToInstall: Boolean, val busy: Boole
         actionLabel = if (busy) context.getString(R.string.menu_checking) else if (readyToInstall) context.getString(R.string.menu_install) else context.getString(R.string.menu_check_update))
 }
 
-class MenuActions(
-    val checkUpdate: ((UpdateUi) -> Unit) -> Unit,
+internal class UpdateActions(
+    val check: ((UpdateUi) -> Unit) -> Unit,
     val install: () -> String?,
+    val observe: (((UpdateUi) -> Unit) -> (() -> Unit))? = null,
+)
+
+/** The self-update rows and their button. A store build has no self-update (the store updates the app). */
+@Composable
+internal fun UpdateSection(actions: UpdateActions) {
+    val context = LocalContext.current
+    var state by remember { mutableStateOf(UpdateUi("", false)) }
+    DisposableEffect(actions.observe) {
+        val unsubscribe = actions.observe?.invoke { state = it }
+        onDispose { unsubscribe?.invoke() }
+    }
+    val card = state.asCard(context)
+    UpdateCard(card) {
+        when (card.action) {
+            OtaAction.WORKING -> Unit
+            OtaAction.INSTALL -> {
+                // The button answers at once; the coordinator's own states replace this a moment later.
+                state = UpdateUi(card.headline, true, true, card.copy(headline = context.getString(R.string.menu_updating), action = OtaAction.WORKING, actionLabel = context.getString(R.string.menu_installing)))
+                val refusal = actions.install()
+                if (OtaMessages.isRefusal(context, refusal))
+                    state = UpdateUi(refusal!!, false, false, card.copy(headline = refusal, action = OtaAction.CHECK, actionLabel = context.getString(R.string.menu_check_update)))
+            }
+            else -> {
+                state = UpdateUi(context.getString(R.string.menu_checking_update), false, busy = true)
+                actions.check { result -> state = result }
+            }
+        }
+    }
+}
+
+internal class MenuActions(
     val openSettings: () -> Unit = {},
-    val observeUpdate: (((UpdateUi) -> Unit) -> (() -> Unit))? = null,
+    val update: UpdateActions? = null,
 )
 
 @Composable
-fun MenuScreen(version: String, actions: MenuActions, notice: OtaNotice? = null,
+internal fun MenuScreen(version: String, actions: MenuActions, notice: OtaNotice? = null,
     onNoticeShown: () -> Unit = {}) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    var state by remember { mutableStateOf(UpdateUi("", false)) }
-    DisposableEffect(actions.observeUpdate) {
-        val unsubscribe = actions.observeUpdate?.invoke { state = it }
-        onDispose { unsubscribe?.invoke() }
-    }
-    TabPage(stringResource(R.string.menu_title), "", KIcon.Settings, actions.openSettings) {
+    TabPage(stringResource(R.string.menu_title), "", actions.openSettings) {
         Spacer(Modifier.height(20.dp))
         UpdatedBanner(notice, onNoticeShown)
         Spacer(Modifier.height(28.dp))
         SectionCard(stringResource(R.string.menu_app), listOf(stringResource(R.string.menu_version) to version))
-        // A store build has no self-update, so no card (the store updates the app).
-        if (OtaBuild.SELF_UPDATE) {
+        if (actions.update != null) {
             Spacer(Modifier.height(28.dp))
-            val card = state.asCard(context)
-            UpdateCard(card) {
-                when (card.action) {
-                    OtaAction.WORKING -> Unit
-                    OtaAction.INSTALL -> {
-                        // The button answers at once; the coordinator's own states replace this a moment later.
-                        state = UpdateUi(card.headline, true, true, card.copy(headline = context.getString(R.string.menu_updating), action = OtaAction.WORKING, actionLabel = context.getString(R.string.menu_installing)))
-                        val refusal = actions.install()
-                        if (OtaMessages.isRefusal(context, refusal))
-                            state = UpdateUi(refusal!!, false, false, card.copy(headline = refusal, action = OtaAction.CHECK, actionLabel = context.getString(R.string.menu_check_update)))
-                    }
-                    else -> {
-                        state = UpdateUi(context.getString(R.string.menu_checking_update), false, busy = true)
-                        actions.checkUpdate { result -> state = result }
-                    }
-                }
-            }
+            UpdateSection(actions.update)
         }
     }
 }

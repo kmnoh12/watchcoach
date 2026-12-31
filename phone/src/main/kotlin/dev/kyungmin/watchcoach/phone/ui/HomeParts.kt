@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -38,7 +39,7 @@ class RunningNow(val exercise: String, val set: Int, val exerciseNumber: Int, va
 
 /** "Home", the watch beside it, and how often this week. The watch is shown only once the phone has answered. */
 @Composable
-internal fun HomeHeader(ui: HomeUi, weeks: PagerState, watch: Boolean?, running: Boolean,
+internal fun HomeHeader(ui: HomeUi, weeks: PagerState, watch: Boolean?, running: Boolean, openSettings: () -> Unit,
     startPadding: Dp = 16.dp, endPadding: Dp = 16.dp,
     watchAppMissing: Boolean = false, openWatchStore: (() -> Unit)? = null) {
     val gapPx = with(LocalDensity.current) { 8.dp.roundToPx() }
@@ -51,23 +52,30 @@ internal fun HomeHeader(ui: HomeUi, weeks: PagerState, watch: Boolean?, running:
                 if (watch != null || watchAppMissing) WatchState(watch == true, running, watchAppMissing, openWatchStore)
             }
             Row(verticalAlignment = Alignment.CenterVertically) { WeekCount(ui, weeks) }
+            SettingsButton(openSettings)
         },
     ) { measurables, constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val left = measurables[0].measure(loose)
         val right = measurables[1].measure(loose)
+        val settings = measurables[2].measure(loose)
         val width = constraints.maxWidth
-        if (left.width + gapPx + right.width <= width) {
+        val left = measurables[0].measure(loose.copy(maxWidth = (width - settings.width - gapPx).coerceAtLeast(0)))
+        // The settings button keeps the top right corner; its touch area may reach past the short title row.
+        fun Placeable.PlacementScope.placeSettings() = settings.placeRelative(width - settings.width, (left.height - settings.height) / 2)
+        val beside = width - settings.width
+        if (left.width + gapPx + right.width <= beside) {
             val height = maxOf(left.height, right.height)
             layout(width, height) {
                 left.placeRelative(0, (height - left.height) / 2)
-                right.placeRelative(width - right.width, height - right.height)
+                right.placeRelative(beside - right.width, (height - right.height) / 2)
+                placeSettings()
             }
         } else {
             val height = left.height + wrapGapPx + right.height
             layout(width, height) {
                 left.placeRelative(0, 0)
                 right.placeRelative((width - right.width).coerceAtLeast(0), left.height + wrapGapPx)
+                placeSettings()
             }
         }
     }

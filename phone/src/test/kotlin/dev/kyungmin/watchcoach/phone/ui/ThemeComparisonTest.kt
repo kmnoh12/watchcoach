@@ -313,7 +313,7 @@ class ThemeComparisonTest {
         }, "시작", KIcon.Play, false, RoutineDetailActions({}, {}, {}, {}, { _, _ -> }, {}, {}, {}, chains = { List(routine.exercises.size - 1) { it == 1 } }))
     }
 
-    @Test fun menu() = shots("menu") { MenuScreen("0.7.1", MenuActions({}, { null }, {})) }
+    @Test fun menu() = shots("menu") { MenuScreen("0.7.1", MenuActions(update = UpdateActions({}, { null }))) }
     @Test fun statsEmpty() = shots("stats_empty") { StatsScreen(StatsUi("12월")) }
     @Test fun recordsEmpty() = shots("records_empty") { RecordsScreen(emptyList(), YearMonth.now(), null, RecordsActions({}, {}, {})) }
     @Test fun restPanel() = shots("rest_panel") {

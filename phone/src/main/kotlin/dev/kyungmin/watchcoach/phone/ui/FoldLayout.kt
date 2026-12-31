@@ -34,7 +34,7 @@ internal val PaneInner = 7.dp
 
 /** Floating tab bar room under tab screens, counted back so tab screens switch at the same window size as the workout. */
 internal val TabBarRoom = 86.dp
-internal val HomeTabBarRoom = 68.dp
+internal val HomeTabBarRoom = 69.dp
 
 private val PaneMinWidth = 660.dp
 private val PaneMinHeight = 540.dp

@@ -105,7 +105,7 @@ class ScreenshotTest {
     fun statsEmpty() = shot("stats_empty") { StatsScreen(StatsUi("10월")) }
 
     @Test
-    fun menu() = shot("menu") { MenuScreen("0.7.1", MenuActions({}, { null }, {})) }
+    fun menu() = shot("menu") { MenuScreen("0.7.1", MenuActions(update = UpdateActions({}, { null }))) }
 
     @Test
     fun records() {

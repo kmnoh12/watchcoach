@@ -17,7 +17,7 @@ class UpdateProgressUiTest {
         var checks = 0
         var installs = 0
         lateinit var report: (UpdateUi) -> Unit
-        compose.setContent { MenuScreen("test", MenuActions({ checks++; report = it }, { installs++; null }, {})) }
+        compose.setContent { SettingsScreen(SettingsActions({}), update = UpdateActions({ checks++; report = it }, { installs++; null })) }
         compose.onNodeWithText("업데이트 확인").performScrollTo().performClick()
         compose.runOnIdle { report(UpdateUi("manifest 확인 중", false, busy = true)) }
         compose.onNodeWithTag("updateAction").performTouchInput { click() }
@@ -25,17 +25,22 @@ class UpdateProgressUiTest {
         compose.onNodeWithTag("updateAction").performTouchInput { click() }
         assertEquals(1, checks)
         compose.runOnIdle { report(UpdateUi("다운로드 완료", true)) }
-        compose.onNodeWithText("설치").performClick()
+        compose.onNodeWithText("설치").performScrollTo().performClick()
         assertEquals(1, installs)
         assertEquals(1, checks)
+    }
+    @Test fun aStoreBuildShowsItsVersionWithoutAnUpdateButton() {
+        compose.setContent { SettingsScreen(SettingsActions({}), version = "9.8.7") }
+        compose.onNodeWithText("9.8.7").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("업데이트 확인").assertDoesNotExist()
     }
     @Test fun failedCheckAllowsAnExplicitRetry() {
         var checks = 0
         lateinit var report: (UpdateUi) -> Unit
-        compose.setContent { MenuScreen("test", MenuActions({ checks++; report = it }, { null }, {})) }
+        compose.setContent { SettingsScreen(SettingsActions({}), update = UpdateActions({ checks++; report = it }, { null })) }
         compose.onNodeWithText("업데이트 확인").performScrollTo().performClick()
         compose.runOnIdle { report(UpdateUi("연결 실패", false)) }
-        compose.onNodeWithText("업데이트 확인").performClick()
+        compose.onNodeWithText("업데이트 확인").performScrollTo().performClick()
         assertEquals(2, checks)
     }
 }

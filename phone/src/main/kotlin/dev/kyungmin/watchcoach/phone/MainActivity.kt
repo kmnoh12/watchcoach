@@ -75,7 +75,6 @@ import dev.kyungmin.watchcoach.phone.ui.MAX_SET_REST_SECONDS
 import dev.kyungmin.watchcoach.phone.ui.SetField
 import dev.kyungmin.watchcoach.phone.ui.StatsScreen
 import dev.kyungmin.watchcoach.phone.ui.StatsUi
-import dev.kyungmin.watchcoach.phone.ui.UpdateUi
 import dev.kyungmin.watchcoach.phone.ui.WorkoutActions
 import dev.kyungmin.watchcoach.phone.ui.WorkoutUiModel
 import android.content.Context
@@ -358,6 +357,8 @@ class MainActivity : ComponentActivity() {
     private val calibrationButtonOverride = mutableStateOf<CalibrationButtonUi?>(null)
     private var calibrationSaveTimeoutTask: Runnable? = null
 
+    /** Settings change what a tab shows (units, rest, watch hand), so the open tab is drawn again on return. */
+    private var settingsOpened = false
     /** Set when this start follows an update; shown once at the top of the menu, then cleared. */
     private var pendingUpdateNotice: dev.kyungmin.watchcoach.updates.OtaNotice? = null
     private var returnFromLibrary: (() -> Unit)? = null
@@ -438,13 +439,7 @@ class MainActivity : ComponentActivity() {
             restorationState?.getString(STATE_ROOT_TAB)
                 ?.let { saved -> visibleTabs.firstOrNull { it.name == saved } }
         if (!resultShown && restoredTab != null) {
-            when (restoredTab) {
-                RootTab.HOME -> showHome()
-                RootTab.RECORDS -> showRecords()
-                RootTab.STATS -> showStats()
-                RootTab.CALIBRATION -> showCalibration()
-                RootTab.MENU -> showMenu()
-            }
+            showTab(restoredTab)
         }
         val placeRestored = !resultShown && restoredTab == null && restorationState?.getString(STATE_PLACE)
             ?.let { restorePlace(it, restorationState.getStringArrayList(STATE_FREE_EXERCISES).orEmpty(),
@@ -555,7 +550,8 @@ class MainActivity : ComponentActivity() {
         } else if (StarterRoutines.consumeReload(this)) {
             restoreRoutineLibrary()
             showHome()
-        }
+        } else if (settingsOpened && currentScreen == Screen.ROOT) showTab(currentTab)
+        settingsOpened = false
     }
 
     override fun onTrimMemory(level: Int) {
@@ -679,6 +675,7 @@ class MainActivity : ComponentActivity() {
                 selectedRoutine = routine
                 startWorkout(routine)
             },
+            openSettings = ::openSettings,
         )
         val home = ComposeView(this).apply {
             setContent {
@@ -950,6 +947,7 @@ class MainActivity : ComponentActivity() {
             monthChanged = { recordMonth = it },
             recordMenu = { record -> sheetCoordinator.showRecordMenu(record, ::showRecords) },
             deleteRecords = { list, all -> confirmDeleteRecords(list, all) { showRecords() } },
+            openSettings = ::openSettings,
         )
         val title = lastWorkoutResult?.title
         showScaffold(ComposeView(this).apply {
@@ -1215,7 +1213,7 @@ class MainActivity : ComponentActivity() {
         currentTab = RootTab.STATS
         currentScreen = Screen.ROOT
         showScaffold(ComposeView(this).apply { val stats = statsUi()
-            setContent { StatsScreen(stats) } }, null, RootTab.STATS)
+            setContent { StatsScreen(stats, ::openSettings) } }, null, RootTab.STATS)
     }
 
     private fun startOrStopCalibration() {
@@ -1328,20 +1326,24 @@ class MainActivity : ComponentActivity() {
 
     private fun showPopup(content: @Composable (dismiss: () -> Unit) -> Unit) = sheetCoordinator.showPopup(content)
 
+    private fun openSettings() {
+        settingsOpened = true
+        startActivity(Intent(this, SettingsActivity::class.java))
+    }
+
+    private fun showTab(tab: RootTab) = when (tab) {
+        RootTab.HOME -> showHome()
+        RootTab.RECORDS -> showRecords()
+        RootTab.STATS -> showStats()
+        RootTab.CALIBRATION -> showCalibration()
+        RootTab.MENU -> showMenu()
+    }
+
     private fun showMenu() {
         stopTicker()
         currentTab = RootTab.MENU
         currentScreen = Screen.ROOT
-        val actions = MenuActions(
-            checkUpdate = { report ->
-                otaCoordinator.checkBoth()
-                val state = otaCoordinator.ui()
-                report(UpdateUi(state.message, state.readyToInstall, state.busy, state.card))
-            },
-            install = { otaCoordinator.installBoth(this) },
-            openSettings = { startActivity(Intent(this, SettingsActivity::class.java)) },
-            observeUpdate = { report -> otaCoordinator.observe { state -> report(UpdateUi(state.message, state.readyToInstall, state.busy, state.card)) } },
-        )
+        val actions = MenuActions(::openSettings, selfUpdateActions(this))
         showScaffold(ComposeView(this).apply {
             setContent {
                 MenuScreen(BuildConfig.VERSION_NAME, actions, pendingUpdateNotice) {
@@ -3125,9 +3127,9 @@ class MainActivity : ComponentActivity() {
         column.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         actions?.let { column.addView(it) }
         // Room under the content for the floating bar, which is drawn by the app-level tab bar view.
-        // The bar is 80dp tall but its pill starts 12dp below the top, so home reserves only up to the pill (68dp);
+        // The bar is 80.5dp tall but its pill starts 12dp below the top, so home reserves only up to the pill (69dp);
         // the home buttons' own 12dp bottom padding then leaves the gap. Other tabs keep 86dp.
-        if (selected != RootTab.STATS) column.addView(View(this), matchParams(if (selected == RootTab.HOME) 68 else 86))
+        if (selected != RootTab.STATS) column.addView(View(this), matchParams(if (selected == RootTab.HOME) 69 else 86))
         root.addView(column, FrameLayout.LayoutParams(-1, -1))
         navSelected.intValue = visibleTabs.indexOf(selected)
         navVisible.value = true
@@ -3238,14 +3240,10 @@ class MainActivity : ComponentActivity() {
     private fun tabBarView(): View = ComposeView(this).apply {
         setContent {
             FloatingTabBar(navSelected.intValue, navVisible.value) { index ->
-                when (visibleTabs[index]) {
-                    RootTab.HOME -> showHome()
-                    // Coming from another tab always opens the current month; tapping the tab again keeps the month being browsed.
-                    RootTab.RECORDS -> { if (currentTab != RootTab.RECORDS) recordMonth = YearMonth.now(); showRecords() }
-                    RootTab.STATS -> showStats()
-                    RootTab.CALIBRATION -> showCalibration()
-                    RootTab.MENU -> showMenu()
-                }
+                val tab = visibleTabs[index]
+                // Coming from another tab always opens the current month; tapping the tab again keeps the month being browsed.
+                if (tab == RootTab.RECORDS && currentTab != RootTab.RECORDS) recordMonth = YearMonth.now()
+                showTab(tab)
             }
         }
     }

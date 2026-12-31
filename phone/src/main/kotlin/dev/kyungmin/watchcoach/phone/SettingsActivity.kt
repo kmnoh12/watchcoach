@@ -23,6 +23,11 @@ import dev.kyungmin.watchcoach.phone.ui.OverlayHost
 import dev.kyungmin.watchcoach.phone.ui.OverlayState
 import dev.kyungmin.watchcoach.phone.ui.SettingsActions
 import dev.kyungmin.watchcoach.phone.ui.SettingsScreen
+import dev.kyungmin.watchcoach.phone.ui.UpdateActions
+import dev.kyungmin.watchcoach.phone.ui.UpdateUi
+import dev.kyungmin.watchcoach.updates.OtaBuild
+import dev.kyungmin.watchcoach.updates.OtaCoordinator
+import dev.kyungmin.watchcoach.updates.OtaUi
 
 class SettingsActivity : ComponentActivity() {
     private val saveDiagnostics = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
@@ -82,6 +87,7 @@ class SettingsActivity : ComponentActivity() {
             Log.w("WatchCoachEvent", "progression settings unreadable; using defaults", it)
             ProgressionSettings()
         }
+        val update = selfUpdateActions(this)
         setContent {
             var language by remember { mutableStateOf(AppLanguage.choice(this@SettingsActivity)) }
             var restSeconds by remember { mutableStateOf(RestMuscleGroup.entries.associateWith {
@@ -150,6 +156,7 @@ class SettingsActivity : ComponentActivity() {
                             saveFailed()
                         }.isSuccess
                     },
+                    update = update,
                 )
                 OverlayHost(overlays)
                 val picked = backupPick.contents
@@ -163,4 +170,16 @@ class SettingsActivity : ComponentActivity() {
             }
         }
     }
+}
+
+/** The update rows' connection to the updater, shared by the menu tab and settings; null in a store build. */
+internal fun selfUpdateActions(activity: android.app.Activity): UpdateActions? {
+    if (!OtaBuild.SELF_UPDATE) return null
+    val updates = OtaCoordinator.get(activity)
+    fun shown(state: OtaUi) = UpdateUi(state.message, state.readyToInstall, state.busy, state.card)
+    return UpdateActions(
+        check = { report -> updates.checkBoth(); report(shown(updates.ui())) },
+        install = { updates.installBoth(activity) },
+        observe = { report -> updates.observe { report(shown(it)) } },
+    )
 }

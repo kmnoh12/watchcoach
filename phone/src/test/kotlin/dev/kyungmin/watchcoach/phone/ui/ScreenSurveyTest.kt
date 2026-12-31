@@ -211,7 +211,7 @@ class ScreenSurveyTest(private val variant: String, private val w: Int, private 
 
     @Test
     fun menu() {
-        frame(4) { MenuScreen("0.2.53", MenuActions({}, { null }, {})) }
+        frame(3) { MenuScreen("0.2.53", MenuActions(update = UpdateActions({}, { null }))) }
         capture("10_menu")
     }
 

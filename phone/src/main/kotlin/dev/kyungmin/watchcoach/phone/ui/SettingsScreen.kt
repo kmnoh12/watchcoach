@@ -85,6 +85,9 @@ internal fun SettingsScreen(
     onPoundsChange: (Boolean) -> Unit = {},
     languageLabel: String? = null,
     onLanguageClick: (() -> Unit)? = null,
+    version: String = BuildConfig.VERSION_NAME,
+    /** Null in a store build. */
+    update: UpdateActions? = null,
     /** Each change callback returns whether the setting was saved; a refused save leaves the control where it was. */
     onProgressionChange: (ProgressionSettings) -> Boolean = { true },
 ) {
@@ -145,7 +148,15 @@ internal fun SettingsScreen(
                 }
                 Text(stringResource(R.string.settings_sensor_export_note), color = KColors.Muted, fontSize = 13.sp)
             }
+            if (update != null) {
+                Spacer(Modifier.height(32.dp))
+                UpdateSection(update)
+            }
             Spacer(Modifier.height(32.dp))
+            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.menu_version), color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text(version, color = KColors.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            }
             for (title in listOf(R.string.store_privacy, R.string.store_health, R.string.store_licenses)) {
                 Text(
                     stringResource(title), color = KColors.Muted, fontSize = 13.sp,
