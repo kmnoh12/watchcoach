@@ -5,6 +5,8 @@ import dev.kyungmin.watchcoach.core.LoggedSet
 import org.junit.Assert.*
 import org.junit.Test
 
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [34])
 class ExerciseDefaultsTest {
     private fun exercise(pattern: String, equipment: String = "머신") =
         ExerciseDefinition("test", "테스트", "", "", equipment, pattern = pattern)
@@ -46,6 +48,27 @@ class ExerciseDefaultsTest {
             if (ExerciseDefaults.restGroup(e) == RestMuscleGroup.HEAVY) 150 else null }
         assertTrue(changed)
         assertEquals(listOf(150, 180, 200, 180), r.exercises.map { it.restSeconds })
+    }
+
+    @Test fun oneArmShoulderAndArmWorkRestsAMinuteAndOtherOneSideWorkKeepsItsTier() {
+        fun rest(id: String) = ExerciseDefaults.restSeconds(WorkoutData.catalog.single { it.id == id })
+        for (id in listOf("one_arm_cable_lateral", "single_arm_cable_reverse_fly", "single_arm_dumbbell_shoulder_press", "single_arm_cable_curl",
+            "concentration_curl", "single_arm_cable_pushdown", "single_arm_cable_external_rotation")) assertEquals(id, 60, rest(id))
+        for (id in listOf("dumbbell_lateral_raise", "alternating_dumbbell_curl", "cable_pushdown")) assertEquals(id, 90, rest(id))
+        for (id in listOf("one_arm_dumbbell_row", "single_arm_dumbbell_bench_press", "cable_glute_kickback")) assertEquals(id, 120, rest(id))
+    }
+
+    @Test fun savedOneArmRestsMoveToAMinuteOnceAndChosenOnesStay() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        fun item(id: String, rest: Int) = RoutineExercise(WorkoutData.catalog.single { it.id == id }, mutableListOf(), rest)
+        val r = WorkoutRoutine("r", "루틴", "", "", mutableListOf(item("one_arm_cable_lateral", 90), item("single_arm_cable_curl", 120),
+            item("dumbbell_lateral_raise", 90), item("one_arm_dumbbell_row", 90)))
+        var saves = 0
+        DefaultRestSetting.shortenOneArmRests(context, listOf(r)) { saves++; true }
+        assertEquals(listOf(60, 120, 90, 90), r.exercises.map { it.restSeconds })
+        r.exercises[0].restSeconds = 90
+        DefaultRestSetting.shortenOneArmRests(context, listOf(r)) { saves++; true }
+        assertEquals(90, r.exercises[0].restSeconds); assertEquals(1, saves)
     }
 
     @Test fun liftRaisesRestsToTheTierFloorAndNeverLowersThem() {

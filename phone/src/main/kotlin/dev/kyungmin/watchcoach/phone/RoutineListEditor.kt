@@ -233,5 +233,6 @@ internal object RoutineListEditor {
             if (WorkoutData.catalog.none { it.id == item.exercise.id }) WorkoutData.catalog += item.exercise
         }
         DefaultRestSetting.liftSavedRoutines(context, routines) { saveLibrary() }   // one time: 3-tier rest floor
+        DefaultRestSetting.shortenOneArmRests(context, routines) { saveLibrary() }
     }
 }

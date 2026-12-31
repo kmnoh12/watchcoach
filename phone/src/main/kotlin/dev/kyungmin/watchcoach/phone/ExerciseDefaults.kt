@@ -5,6 +5,7 @@ import dev.kyungmin.watchcoach.core.AssistedExercise
 import dev.kyungmin.watchcoach.core.ExerciseHistoryCodec
 import dev.kyungmin.watchcoach.core.ExerciseLog
 import dev.kyungmin.watchcoach.core.ProgressionDefaults
+import dev.kyungmin.watchcoach.core.UnilateralExercises
 import dev.kyungmin.watchcoach.core.roundPounds
 
 /** Product starting estimates, not measured strength norms. Dumbbells use one dumbbell's mass. */
@@ -41,11 +42,17 @@ internal object ExerciseDefaults {
         else -> RestMuscleGroup.SMALL
     }
 
-    /** Rotator-cuff rotations are light warm-ups: one minute, whatever their body category. */
-    private const val WARMUP_REST_SECONDS = 60
+    const val SHORT_REST_SECONDS = 60
+
+    /**
+     * One minute is enough for rotator-cuff rotations, which are light warm-ups, and for one-arm shoulder and arm work,
+     * where each arm also rests while the other one works. One-arm back and chest work and one-leg work keep their tier.
+     */
+    fun restsShort(exercise: ExerciseDefinition): Boolean = exercise.pattern == "rotation" ||
+        exercise.id in UnilateralExercises.ids && restGroup(exercise) == RestMuscleGroup.SMALL
 
     fun restSeconds(exercise: ExerciseDefinition): Int =
-        if (exercise.pattern == "rotation") WARMUP_REST_SECONDS else restGroup(exercise).defaultSeconds
+        if (restsShort(exercise)) SHORT_REST_SECONDS else restGroup(exercise).defaultSeconds
 
     /** Stored in [WorkoutProfile.experience]; anything else (blank or older free text) counts as [NEW]. */
     enum class TrainingLevel { NEW, NOVICE, INTERMEDIATE, ADVANCED }

@@ -1855,7 +1855,7 @@ class MainActivity : ComponentActivity() {
     private fun newRoutineExercise(exercise: ExerciseDefinition): RoutineExercise =
         ExerciseDefaults.newExercise(exercise, UserProfileStore(this).workoutProfile(),
             ExerciseHistoryStore(this).loadForCarry().all,
-            DefaultRestSetting.seconds(this, ExerciseDefaults.restGroup(exercise))).also { item ->
+            DefaultRestSetting.seconds(this, exercise)).also { item ->
             exercise.cardioMachine?.let { machine ->
                 CardioHistory(this).load().firstOrNull { it.settings.machine == machine }?.let {
                     item.sets.single().cardioSettings = it.settings

@@ -30,6 +30,10 @@ internal object DefaultRestSetting {
         context.getSharedPreferences("ui-settings", Context.MODE_PRIVATE)
             .getInt(group.preferenceKey, group.defaultSeconds)
 
+    /** The rest a newly added exercise gets: its tier's setting, or a minute at most where that is enough. */
+    fun seconds(context: Context, exercise: ExerciseDefinition): Int = seconds(context, ExerciseDefaults.restGroup(exercise))
+        .let { if (ExerciseDefaults.restsShort(exercise)) minOf(it, ExerciseDefaults.SHORT_REST_SECONDS) else it }
+
     fun save(context: Context, group: RestMuscleGroup, seconds: Int): Boolean =
         seconds in choices && context.getSharedPreferences("ui-settings", Context.MODE_PRIVATE)
             .edit().putInt(group.preferenceKey, seconds).commit()
@@ -43,9 +47,7 @@ internal object DefaultRestSetting {
     fun liftSavedRoutines(context: Context, routines: List<WorkoutRoutine>, save: () -> Boolean) {
         val prefs = context.getSharedPreferences("ui-settings", Context.MODE_PRIVATE)
         if (prefs.getBoolean(TIERS_APPLIED_KEY, false)) return
-        val changed = liftRests(routines) { exercise ->
-            if (exercise.pattern == "rotation") ExerciseDefaults.restSeconds(exercise) else seconds(context, ExerciseDefaults.restGroup(exercise))
-        }
+        val changed = liftRests(routines) { seconds(context, it) }
         if (!changed || save()) prefs.edit().putBoolean(TIERS_APPLIED_KEY, true).commit()
         lowerOldHeavyDefault(context, routines, save)
     }
@@ -63,6 +65,18 @@ internal object DefaultRestSetting {
             if (ExerciseDefaults.restGroup(exercise) == RestMuscleGroup.HEAVY) seconds(context, RestMuscleGroup.HEAVY) else null
         }
         if (!changed || save()) prefs.edit().putBoolean(HEAVY_150_APPLIED_KEY, true).commit()
+    }
+
+    private const val SHORT_REST_APPLIED_KEY = "oneArmRest60AppliedV1"
+
+    /** One time: saved one-arm shoulder and arm exercises still on the old 90 s default move to a minute; other values stay. */
+    fun shortenOneArmRests(context: Context, routines: List<WorkoutRoutine>, save: () -> Boolean) {
+        val prefs = context.getSharedPreferences("ui-settings", Context.MODE_PRIVATE)
+        if (prefs.getBoolean(SHORT_REST_APPLIED_KEY, false)) return
+        val changed = lowerRests(routines, from = RestMuscleGroup.SMALL.defaultSeconds) { exercise ->
+            if (ExerciseDefaults.restsShort(exercise)) seconds(context, exercise) else null
+        }
+        if (!changed || save()) prefs.edit().putBoolean(SHORT_REST_APPLIED_KEY, true).commit()
     }
 
     /** Sets each rest that equals [from] to [target] when [target] gives a lower value; returns whether anything changed. */
