@@ -108,14 +108,14 @@
      0
     ],
     "scale": 1,
-    "screen": "promo/store/C/raw/phone/store_ko_06_watch_phone.png"
+    "screen": "promo/landing/black.png"
    }
   ],
-  "out": "promo/landing/tmp/dev/phone_set.png"
+  "out": "promo/landing/tmp/dev/phone.png"
  },
  {
   "size": [
-   1100,
+   2000,
    1900
   ],
   "color": "63d6de",
@@ -126,34 +126,49 @@
     0
    ],
    "dist": 900,
-   "ppm": 10.6,
+   "ppm": 8.6,
    "px": [
-    550.0,
-    950.0
+    900,
+    900
    ]
   },
   "items": [
    {
     "kind": "phone",
     "at": [
-     0,
-     0,
-     12
+     -46,
+     8,
+     34
     ],
     "rot": [
-     -90,
-     0,
-     0
+     -84,
+     9,
+     14
     ],
     "scale": 1,
-    "screen": "promo/store/C/raw/phone/store_ko_05_stats.png"
+    "screen": "promo/landing/black.png"
+   },
+   {
+    "kind": "phone",
+    "at": [
+     36,
+     -6,
+     70
+    ],
+    "rot": [
+     -84,
+     9,
+     14
+    ],
+    "scale": 1,
+    "screen": "promo/landing/black.png"
    }
   ],
-  "out": "promo/landing/tmp/dev/phone_stats.png"
+  "out": "promo/landing/tmp/dev/pair_routine.png"
  },
  {
   "size": [
-   1100,
+   2000,
    1900
   ],
   "color": "63d6de",
@@ -164,29 +179,44 @@
     0
    ],
    "dist": 900,
-   "ppm": 10.6,
+   "ppm": 8.6,
    "px": [
-    550.0,
-    950.0
+    900,
+    900
    ]
   },
   "items": [
    {
     "kind": "phone",
     "at": [
-     0,
-     0,
-     12
+     -24,
+     4,
+     40
     ],
     "rot": [
-     -90,
-     0,
-     0
+     -84,
+     8,
+     14
     ],
     "scale": 1,
-    "screen": "promo/landing/screens/cardio_live.png"
+    "screen": "promo/landing/black.png"
+   },
+   {
+    "kind": "watch",
+    "at": [
+     48,
+     -30,
+     92
+    ],
+    "rot": [
+     -84,
+     8,
+     14
+    ],
+    "scale": 1.22,
+    "screen": "promo/landing/black.png"
    }
   ],
-  "out": "promo/landing/tmp/dev/phone_run.png"
+  "out": "promo/landing/tmp/dev/pair_end.png"
  }
 ]

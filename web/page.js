@@ -2,6 +2,7 @@
 const $=id=>document.getElementById(id);
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 document.documentElement.classList.add('js');
+const {app:A,at:SPOT}=L,KO=LANG.code==='ko',say=(k,ko)=>KO?ko:L[k];
 const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
 const smooth=v=>{v=clamp(v);return v*v*(3-2*v)};
 const span=(t,a,b)=>clamp((t-a)/(b-a));
@@ -109,7 +110,7 @@ function below(){
   for(const i of [3,4])phone[i][2]=y;
   k=Math.min(1.08,(H*.98-c)/(.78*h));watch[7].splice(2,2,Math.max(.62,(c+.39*h*k)/H),k);
 }
-let shown=-1,done=null,restShown=-1;
+let rowNow,shown=-1,done=null,restShown=-1;
 const pop=el=>!still&&el.animate([{transform:'scale(1.16)'},{transform:'scale(1)'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'});
 for(const id of ['wCount','pCount'])Object.assign($(id).style,{transformBox:'fill-box',transformOrigin:'50% 60%'});
 const LAND=6.05;
@@ -210,7 +211,8 @@ function scene(t,now){
     if(shown>=0&&n>shown&&t>1)pop($('wCount'));
     shown=n;
   }
-  if($('pRow').textContent!==String(row)){
+  if(rowNow!==row+'|'+landed){
+    rowNow=row+'|'+landed;
     $('pRow').textContent=row;
     // 앱은 세는 동안 '7 / 10'을, 끝나면 숫자만 칸 가운데에 둔다
     $('pOf').textContent=row===''||landed?'':'/ 10';
@@ -223,7 +225,7 @@ function scene(t,now){
     const [ww,wh]=size.watch,[pw,phh]=size.phone,k=smooth(f),z=smooth(span(f,.2,1));
     const face=ww*.54682*w[2]/900,cell=pw*.71638*ph[2]/1440;
     const A=[w[0]*W+(-.5+.22659)*ww*w[2]+350*face,w[1]*H+(-.5+.28127)*wh*w[2]+604*face,366*face];
-    const B=[ph[0]*W+(-.5+.14181)*pw*ph[2]+987*cell,ph[1]*H+(-.5+.0506)*phh*ph[2]+1918*cell,80*cell];
+    const B=[ph[0]*W+(-.5+.14181)*pw*ph[2]+987*cell,ph[1]*H+(-.5+.0506)*phh*ph[2]+SPOT.cell[0]*cell,80*cell];
     const C=[mix(A[0],B[0],.55),Math.min(A[1],B[1])-H*.3];
     const at=i=>(1-k)*(1-k)*A[i]+2*k*(1-k)*C[i]+k*k*B[i];
     // 청록 배경 위에서도 보이게 나는 동안만 희게, 앉을 때는 앱의 색으로
@@ -237,7 +239,7 @@ function scene(t,now){
   if(d!==done){
     done=d;
     $('pDone').setAttribute('opacity',d?1:0);
-    $('pHead').textContent=d?'3세트 후 휴식':'3세트 진행 중';
+    $('pHead').textContent=d?A.rest:A.head;shrink($('pHead'));
     $('pTotal').textContent=d?30:20;
   }
   const v=smooth(span(t,LAND+.05,LAND+.4)),kg=Math.round((280+140*v)/2)*2;
@@ -268,9 +270,10 @@ function scene(t,now){
 }
 
 /* ---------- 3D 운동 벽 ---------- */
+if(!KO)for(const m of window.MOVES)[m[1],m[2]='']=L.moves[m[0]];
 const DATA=window.MOVES,grid=$('grid'),hall=$('hall'),solo=$('solo'),peek=$('peek'),parts=$('parts');
 const lat=new Clip('lat_pull_down',436,640,4,32);
-const PARTS=[['전체',()=>true],['자동',m=>m[4]],...['가슴','등','어깨','이두','삼두','하체','코어','유산소'].map(p=>[p,m=>m[3]===p])];
+const NAMES=say('parts',['전체','자동','가슴','등','어깨','이두','삼두','하체','코어','유산소']),PARTS=[()=>true,m=>m[4],...['가슴','등','어깨','이두','삼두','하체','코어','유산소'].map(p=>m=>m[3]===p)].map((f,i)=>[NAMES[i],f]);
 const tiles=DATA.map((m,i)=>{
   const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',m[1]);
   b.style.backgroundPosition=`${i%16/15*100}% ${Math.floor(i/16)/15*100}%`;b.m=m;return b;
@@ -282,7 +285,7 @@ const fill=parts.querySelector('.meter b'),toggle=parts.querySelector('.meter bu
 let part=0,spent=0,last=0,playing=!still,box=null; // spent: 지금 부위가 켜져 있던 시간. 멈추면 그대로 둔다
 function play(on){
   playing=on;parts.classList.toggle('paused',!on);
-  toggle.setAttribute('aria-label',on?'자동 전환 일시정지':'자동 전환 시작');
+  toggle.setAttribute('aria-label',on?say('aria.pause','자동 전환 일시정지'):say('aria.play','자동 전환 시작'));
   toggle.querySelector('path').setAttribute('d',on?'M3 2h3.4v12H3zM9.6 2H13v12H9.6z':'M4 1.8v12.4L14 8z');
 }
 play(playing);
@@ -309,7 +312,7 @@ function show(b){
   peekOf=b;b.style.outline='2px solid var(--aqua)';b.style.outlineOffset='-2px';
   const m=b.m;peek.querySelector('img').src=`moves/${m[0]}.webp`;
   peek.querySelector('b').textContent=m[1];
-  peek.querySelector('span').textContent=(m[3]==='유산소'?'유산소':m[2]+(m[4]?' · 자동 측정':' · 직접 입력'));
+  peek.querySelector('span').textContent=m[3]==='유산소'?NAMES[9]:`${m[2]} · ${m[4]?say('auto','자동 측정'):say('manual','직접 입력')}`;
   peek.hidden=false;
   const r=b.getBoundingClientRect(),o=hall.getBoundingClientRect(),pw=peek.offsetWidth,ph=peek.offsetHeight;
   let x=r.right-o.left+10;if(x+pw>W-12)x=r.left-o.left-pw-10;
@@ -339,6 +342,7 @@ function moves(now){
 /* ---------- 유산소, 통계 ---------- */
 // 앱 뷰어의 러닝머신을 그대로 묶은 것(web/run). 왼쪽 인물과 폰 화면이 같은 한 사람을 그린다
 const cardio={speed:55,grade:10,ms:754000,on:true,busy:false,last:0,shown:''},runs=[{canvas:$('run')},{canvas:$('cView'),bg:0x34322e,follow:true}],scr=$('cView').parentElement;
+const kmh=v=>A.kmh.replace(/5([.,])5/,(_,dot)=>v.toFixed(1).replace('.',dot));
 const cadence=(v,g)=>{const r=smooth((v-6)/3);return 120*mix(.55+.07*v,1.3+.022*v,r)};
 const burn=(v,g)=>{ // 앱과 같은 식(70kg, 평균 심박 118). 분당 kcal
   const m=v*1000/60,walk=.1*m+1.8*m*g/100+3.5,run=.2*m+.9*m*g/100+3.5;
@@ -368,11 +372,12 @@ function run(now){
   const key=[time,v,g].join();
   if(key!==cardio.shown){
     cardio.shown=key;
-    const speed=v.toFixed(1)+' km/h';
+    const speed=kmh(v),slope=A.pct.replace('10',g);
     for(const id of ['cTop','cTime','wTime'])$(id).textContent=time;
-    $('cSpeed').textContent=$('cPace').textContent=speed;$('cGrade').textContent=g+'%';
-    $('wLine').innerHTML=`<tspan fill="#63d6de">●</tspan> 1세트 · 속도 ${speed} · 경사 ${g}%`;
-    $('wBurn').textContent=`${Math.round(cardio.kcal)}kcal · ${Math.round(cardio.steps)}걸음`;
+    $('cSpeed').textContent=$('cPace').textContent=speed;$('cGrade').textContent=slope;
+    $('wLine').innerHTML=`<tspan fill="#63d6de">●</tspan> ${A.set1} · ${A.speed} ${speed} · ${A.grade} ${slope}`;
+    $('wBurn').textContent=`${Math.round(cardio.kcal)}kcal · ${A.steps.replace('#',Math.round(cardio.steps))}`;
+    shrink($('wLine'));shrink($('wBurn'));
   }
   const sized=runs.map(r=>fit(r.canvas)).some(Boolean);
   if(cardio.body&&(sized||(cardio.on&&(!still||now<cardio.until))))cardio.body.step(cardio.on?dt:0);
@@ -387,9 +392,9 @@ function turn(b){
 const knobs=[...scr.querySelectorAll('[data-of]')];
 const name=()=>knobs.forEach(b=>{
   const s=b.dataset.of==='speed';
-  b.setAttribute('aria-label',`${s?'속도':'경사'} ${b.dataset.by>0?'올리기':'내리기'}, 지금 ${s?(cardio.speed/10).toFixed(1)+' km/h':cardio.grade+'%'}`);
+  b.setAttribute('aria-label',`${s?A.speed:A.grade} ${b.dataset.by>0?say('aria.up','올리기'):say('aria.down','내리기')}, ${say('aria.now','지금')} ${s?kmh(cardio.speed/10):A.pct.replace('10',cardio.grade)}`);
 });
-name();
+name();$('cPause').setAttribute('aria-label',A.pause);
 for(const b of knobs){ // 한 번 누르면 한 칸, 길게 누르면 계속
   let wait,held;
   const stop=()=>{clearTimeout(wait);clearInterval(wait)};
@@ -401,7 +406,7 @@ for(const b of knobs){ // 한 번 누르면 한 칸, 길게 누르면 계속
 $('cPause').addEventListener('click',()=>{
   cardio.on=!cardio.on;scr.classList.toggle('off',!cardio.on);
   $('cOn').setAttribute('visibility',cardio.on?'visible':'hidden');$('cOff').setAttribute('visibility',cardio.on?'hidden':'visible');
-  $('cPause').setAttribute('aria-label',cardio.on?'일시정지':'재개');
+  $('cPause').setAttribute('aria-label',cardio.on?A.pause:A.resume);
 });
 const statsPhone=$('statsPhone'),view=$('view'),sums=[...$('sum').children];
 function stats(){
@@ -412,6 +417,17 @@ function stats(){
   sums.forEach((s,i)=>s.classList.toggle('on',still||i===+(k>.5)));
 }
 
+// 긴 언어의 글은 제 칸에 맞게 줄이고, 단추의 그림과 글은 함께 가운데에 둔다
+function shrink(e){
+  const size=e._size||(e._size=+e.getAttribute('font-size')),w=e.getComputedTextLength()*size/+e.getAttribute('font-size'),k=Math.min(1,+e.dataset.fit/(w||1));
+  e.setAttribute('font-size',size*k);return w*k;
+}
+function fitText(){
+  document.querySelectorAll('[data-fit]').forEach(e=>{
+    const w=shrink(e),mid=+e.dataset.mid;
+    if(mid){const x=mid-(w-96)/2,icon=e.previousElementSibling;e.setAttribute('x',x);icon.setAttribute('transform',`translate(${x-70-icon.dataset.x} 0)`)}
+  });
+}
 /* ---------- 배경색은 다음 구역이 올라오는 만큼만 섞인다 ---------- */
 const zones=[...document.querySelectorAll('[data-bg]')],rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const root=document.documentElement;let bgNow='';
@@ -450,6 +466,7 @@ document.querySelectorAll('[data-t]').forEach(a=>a.addEventListener('click',e=>{
 document.querySelector('a[href="#moves"]').addEventListener('click',e=>{e.preventDefault();const m=$('moves');scrollTo({top:m.offsetTop+(m.offsetHeight-H)*.55,behavior:still?'auto':'smooth'})});
 
 /* ---------- 출시 문자 신청 ---------- */
+if(KO){
 const form=$('notify'),tel=$('tel'),told=$('told'),terms=$('terms');
 tel.addEventListener('input',()=>{const d=tel.value.replace(/\D/g,'').slice(0,11);tel.value=[d.slice(0,3),d.slice(3,7),d.slice(7)].filter(Boolean).join('-')});
 $('why').addEventListener('click',()=>terms.showModal());
@@ -470,6 +487,16 @@ document.querySelectorAll('a[href="#notify"]').forEach(a=>a.addEventListener('cl
   e.preventDefault();scrollTo({top:0,behavior:'instant'});t=0;
   intro.style.visibility='visible';tel.focus({preventScroll:true}); // 바로 잡아야 폰 자판이 올라온다
 }));
+}
+// 이메일은 누르면 복사된다. 복사를 막은 브라우저에서는 메일 앱이 열린다
+const mail=$('mail'),MAIL=mail.textContent;let mailWait;
+mail.addEventListener('click',async e=>{
+  if(e.ctrlKey||e.metaKey)return;
+  e.preventDefault();
+  try{await navigator.clipboard.writeText(MAIL)}catch{location.href=mail.href;return}
+  mail.style.minWidth=mail.offsetWidth+'px';mail.textContent=say('copied','클립보드에 복사됨');
+  clearTimeout(mailWait);mailWait=setTimeout(()=>{mail.textContent=MAIL},1600);
+});
 
 let t=null;
 const goal=()=>along(clamp(-set.getBoundingClientRect().top,0,pace.at(-1)[1]),1,0);
@@ -487,5 +514,5 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 addEventListener('resize',()=>{show(null);measure()});
-light(0);measure();document.fonts?.ready.then(measure);requestAnimationFrame(frame);
+light(0);measure();fitText();document.fonts?.ready.then(()=>{measure();fitText()});requestAnimationFrame(frame);
 }

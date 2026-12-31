@@ -63,12 +63,9 @@ def screen_material(path, exposure=0.0):
     return mat
 
 
-def job_name(j): return Path(j['out']).stem
-
-
 class Stage:
     def __init__(self, job, scale, samples):
-        self.job, c = job, linear(job["color"])
+        self.job, c, self.spots = job, linear(job["color"]), []
         bpy.ops.wm.read_factory_settings(use_empty=True)
         self.scene = s = bpy.context.scene
         self.paint = principled("paint", c, .62, spec=.35)
@@ -170,8 +167,11 @@ class Stage:
             if "Display" in o.name:
                 import bpy_extras
                 bpy.context.view_layer.update()
-                q=[bpy_extras.object_utils.world_to_camera_view(self.scene,self.scene.camera,o.matrix_world@v.co) for v in o.data.vertices]
-                print("SCREEN",job_name(self.job),[round(f(getattr(p,a) for p in q),5) for a in "xy" for f in (min,max)],flush=True)
+                # 화면이 그림의 어디에 놓이는지 적어 둔다. screens.py가 여기에 앱 화면을 끼운다: [그림 x, y, 화면 u, v]
+                view = lambda v: bpy_extras.object_utils.world_to_camera_view(self.scene, self.scene.camera, o.matrix_world @ o.data.vertices[v].co)
+                uv = o.data.uv_layers.active.data
+                spots = {(round(p.x, 6), round(1 - p.y, 6), round(uv[l.index].uv.x, 5), round(1 - uv[l.index].uv.y, 5)) for l in o.data.loops for p in [view(l.vertex_index)]}
+                self.spots.append(sorted(spots))
                 o.data.materials.clear()
                 o.data.materials.append(screen_material(item["screen"], self.scene.view_settings.exposure))
                 continue
@@ -295,6 +295,7 @@ def main():
         for item in job["items"]:
             getattr(stage, item["kind"])(item)
         stage.scene.render.filepath = str(REPO / job["out"])
+        (REPO / job["out"]).with_suffix(".json").write_text(json.dumps(stage.spots))
         bpy.ops.render.render(write_still=True)
         print("RENDERED", job["out"], flush=True)
 

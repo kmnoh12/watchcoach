@@ -1,7 +1,7 @@
 *{box-sizing:border-box;min-width:0;margin:0}
 :root{--aqua:#63d6de;--gold:#ffd45c;--ink:#080d10;--edge:max(5.5vw,22px)}
 html{-webkit-text-size-adjust:100%;background:var(--ink);scroll-padding-top:64px}
-body{background:var(--bg,#63d6de);color:var(--ink);font:500 17px/1.6 "Noto Sans KR","Apple SD Gothic Neo",sans-serif;word-break:keep-all;overflow-x:clip}
+body{background:var(--bg,#63d6de);color:var(--ink);font:500 17px/1.6 var(--font,"Noto Sans KR"),"Apple SD Gothic Neo",sans-serif;word-break:keep-all;overflow-x:clip}
 img,canvas,svg{display:block}
 a{color:inherit;text-underline-offset:4px}
 h1,h2{font-weight:900;letter-spacing:-.055em;line-height:1.08}
@@ -9,11 +9,25 @@ h2{font-size:clamp(42px,5.8vw,96px)}
 section p{font-size:clamp(17px,1.45vw,23px);font-weight:500;letter-spacing:-.025em;line-height:1.65}
 main{overflow-x:clip}
 section,.hall,.hold{position:relative}
-.live text,.face text,.fly text{font-family:Roboto,"Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums}
+.live text,.face text,.fly text{font-family:Roboto,var(--font,"Noto Sans KR"),sans-serif;font-variant-numeric:tabular-nums}
 .live .ko,.face .ko{letter-spacing:-.02em}
 a:focus-visible,summary:focus-visible,button:focus-visible{outline:3px solid currentColor;outline-offset:3px;border-radius:4px}
 .js .rise{opacity:0;transform:translateY(38px);transition:opacity .7s,transform .9s cubic-bezier(.2,.8,.2,1)}
 .js .rise.in-view{opacity:1;transform:none}
+
+/* 언어 */
+.wait body{visibility:hidden}
+h1,h2{text-wrap:balance}
+p,li,dd{text-wrap:pretty}
+:lang(ja),:lang(zh-Hans),:lang(zh-Hant){line-break:strict}
+:root:is(:lang(zh-Hans),:lang(zh-Hant)) body{word-break:normal}
+:root:lang(ja) body{word-break:normal;word-break:auto-phrase}
+:is(:root:lang(en),:root:lang(es),:root:lang(de),:root:lang(pt-BR)) :is(h1,h2,p,li,dt,dd,summary,.top,.mark,.parts button,.peek figcaption,.badge b,.foot b){letter-spacing:-.022em}
+.lang{position:relative;display:flex;align-items:center;gap:7px;height:44px;white-space:nowrap;cursor:pointer}
+.lang svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8}
+.lang select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer;font-size:16px}
+.lang option{color:#080d10;background:#fff}
+.lang:focus-within{outline:3px solid currentColor;border-radius:4px}
 
 /* 상단 메뉴 */
 .top{position:fixed;z-index:20;inset:0 0 auto;height:64px;padding-inline:var(--edge);display:flex;align-items:center;gap:32px;font-size:15px;font-weight:700;letter-spacing:-.03em;color:var(--fg,var(--ink));background:var(--bar,#63d6de)}
@@ -42,13 +56,13 @@ a:focus-visible,summary:focus-visible,button:focus-visible{outline:3px solid cur
 .play{flex:none;width:34px;height:auto}
 .badge span{font-size:14px;font-weight:500;line-height:1.25;letter-spacing:-.02em}
 .badge b{display:block;font-size:20px;font-weight:700;letter-spacing:-.035em}
-.intro .store p{margin:0;padding-top:8px;font:700 17px/1.3 Roboto,"Noto Sans KR",sans-serif;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.intro .store p{margin:0;padding-top:8px;font:700 17px/1.3 Roboto,var(--font,"Noto Sans KR"),sans-serif;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .notify{margin-top:clamp(14px,1.5vw,24px);width:min(420px,100%);font-size:14px;letter-spacing:-.03em}
-.notify>div{display:flex;height:54px;background:#fff;border-radius:14px;overflow:hidden}
+.notify>div{display:flex;height:54px;background:#fff;border-radius:6px;overflow:hidden}
 .notify>div:focus-within{outline:3px solid var(--ink);outline-offset:2px}
-.notify input[type=tel]{flex:1;border:0;outline:0;background:none;padding:0 18px;font:700 18px/1 Roboto,"Noto Sans KR",sans-serif;color:var(--ink)}
+.notify input[type=tel]{flex:1;border:0;outline:0;background:none;padding:0 18px;font:700 18px/1 Roboto,var(--font,"Noto Sans KR"),sans-serif;color:var(--ink)}
 .notify input::placeholder{color:#6b7d80;font-weight:500}
-.notify div button{border:0;cursor:pointer;padding:0 20px;background:var(--ink);color:#fff;font:900 16px/1 "Noto Sans KR",sans-serif;letter-spacing:-.04em;white-space:nowrap}
+.notify div button{border:0;cursor:pointer;padding:0 20px;background:var(--ink);color:#fff;font:900 16px/1 var(--font,"Noto Sans KR"),sans-serif;letter-spacing:-.04em;white-space:nowrap}
 .notify button:disabled{opacity:.6}
 .notify label{display:inline-flex;align-items:center;gap:8px;padding:10px 0;cursor:pointer}
 .notify label input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--ink)}
@@ -57,7 +71,7 @@ a:focus-visible,summary:focus-visible,button:focus-visible{outline:3px solid cur
 .intro .notify p{margin:0;font-size:15px;font-weight:700;line-height:1.4;min-height:1.4em}
 .notify.done>:not(p){display:none}
 .intro .notify.done p{font-size:18px}
-dialog{margin:auto;width:min(480px,calc(100vw - 32px));max-height:86svh;border:0;border-radius:20px;padding:28px;color:var(--ink);background:#fff;font-size:16px;letter-spacing:-.025em}
+dialog{margin:auto;width:min(480px,calc(100vw - 32px));max-height:86svh;border:0;border-radius:10px;padding:28px;color:var(--ink);background:#fff;font-size:16px;letter-spacing:-.025em}
 dialog::backdrop{background:#000a}
 dialog h2{font-size:22px;line-height:1.3}
 dialog dt{margin-top:16px;font-weight:900}
@@ -78,6 +92,7 @@ section .fine{font-size:clamp(12px,.9vw,14px);font-weight:500;letter-spacing:-.0
 .man canvas{position:relative;width:100%;height:100%}
 .man::before{content:"";position:absolute;left:-12%;right:-22%;bottom:-2.5%;height:9%;border-radius:50%;background:radial-gradient(closest-side,#0a4a5299,#0a4a5200)}
 .watch img,.phone img{width:100%;height:100%}
+.phone .glass,.slab .glass{position:absolute;left:14.181%;top:5.06%;width:71.638%;height:89.88%}
 .watch img+img{position:absolute;inset:0;opacity:0}
 .face{position:absolute;left:22.659%;top:28.127%;width:54.682%;height:43.746%}
 .live{position:absolute;left:14.181%;top:5.06%;width:71.638%;height:89.88%}
@@ -136,11 +151,12 @@ section .fine{font-size:clamp(12px,.9vw,14px);font-weight:500;letter-spacing:-.0
 .deck img{width:100%;height:auto}
 .scr{position:absolute;left:14.181%;top:0;width:71.638%;margin-top:8.74%;aspect-ratio:1440/3120}
 .scr .live{position:absolute;inset:0;width:100%;height:100%}
-.scr canvas{background:#34322e url(img/run.webp) center/contain no-repeat;position:absolute;left:4.444%;top:12.853%;width:91.111%;height:24.359%;border-radius:3cqw}
-.scr button{position:absolute;width:18%;height:7.7%;padding:0;border:0;border-radius:18%;background:none;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.scr>img{position:absolute;inset:0;width:100%;height:100%}
+.scr canvas{background:#34322e url(img/run.webp) center/contain no-repeat;position:absolute;left:4.444%;top:calc(12.853% + var(--dy,0%));width:91.111%;height:24.359%;border-radius:3cqw}
+.scr button{position:absolute;top:calc(var(--y) + var(--dy,0%));width:18%;height:7.7%;padding:0;border:0;border-radius:18%;background:none;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .scr button:hover{background:#ffffff0d}.scr button:active{background:#63d6de2e}
 .scr button:focus-visible{outline:2px solid var(--aqua);outline-offset:-4px}
-.scr #cPause{left:7.778%;top:58.75%;width:41.1%;height:6.15%;border-radius:4%}
+.scr #cPause{left:7.778%;--y:58.75%;width:41.1%;height:6.15%;border-radius:4%}
 .scr.off #cPause{width:84.44%;border-radius:2%}
 .hint::after{content:"";position:absolute;left:50%;top:50%;width:46%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:#63d6de;opacity:0;animation:hint 2s ease-out infinite}
 @keyframes hint{0%{transform:scale(.5);opacity:.5}70%,100%{transform:scale(1.7);opacity:0}}
@@ -155,7 +171,8 @@ section .fine{font-size:clamp(12px,.9vw,14px);font-weight:500;letter-spacing:-.0
 .sum li{color:#7f8b8e}
 .sum li.on{color:#fff}
 .view{position:relative;height:100%;overflow:hidden}
-.view img{position:absolute;left:50%;top:0;width:min(42vw,86svh);height:auto;will-change:transform}
+.slab{position:absolute;left:50%;top:0;width:min(42vw,86svh);will-change:transform}
+.slab img{width:100%;height:auto}
 
 /* 그 밖의 기능, 질문 */
 .in{padding-inline:var(--edge)}
@@ -183,9 +200,18 @@ section .fine{font-size:clamp(12px,.9vw,14px);font-weight:500;letter-spacing:-.0
 .foot b{margin-right:auto;font-size:20px;font-weight:900;letter-spacing:-.05em}
 .foot a{padding-block:12px}
 
+/* 메뉴 글이 긴 언어 */
+@media(max-width:1180px){:is(:root:lang(es),:root:lang(de),:root:lang(pt-BR)) .top nav a:nth-child(-n+3){display:none}}
 /* 좁은 가로 화면: 메뉴를 줄인다 */
-@media(max-width:860px){.top nav a:not(:last-child){display:none}.top{gap:18px;height:56px}}
+@media(max-width:860px){.top nav a:not(:last-child),.lang span{display:none}.lang{width:32px;justify-content:center}.top{gap:18px;height:56px}}
 
+/* 로마자는 폭이 넓어 가로 배치에서 제목과 글을 좁힌다 */
+@media(min-aspect-ratio:1/1){
+:root:not(:lang(ko)) .intro h1{font-size:clamp(46px,6.2vw,116px)}
+:is(:root:lang(en),:root:lang(es),:root:lang(de),:root:lang(pt-BR)) .say h2{font-size:clamp(34px,4.7vw,80px)}
+:is(:root:lang(en),:root:lang(es),:root:lang(de),:root:lang(pt-BR)) .say{max-width:35vw}
+:is(:root:lang(en),:root:lang(es),:root:lang(de),:root:lang(pt-BR)) .say :is(p,ol):not(.fine){font-size:clamp(15px,1.45vw,23px)}
+}
 /* 세로 화면 */
 @media(max-aspect-ratio:1/1),(max-width:900px) and (max-aspect-ratio:5/4){
 .say,.intro{top:max(10svh,74px);translate:none;right:22px}
@@ -220,7 +246,7 @@ section p{font-size:clamp(16px,2.5vw,23px)}
 .hold{grid-template:auto minmax(0,1fr)/minmax(0,1fr);padding:68px 0 0}
 .sum{padding-inline:var(--edge)}
 .view{margin-top:18px;-webkit-mask:linear-gradient(#0000,#000 24px);mask:linear-gradient(#0000,#000 24px)}
-.view img{width:min(96vw,1000px)}
+.slab{width:min(96vw,1000px)}
 .faq .in{grid-template-columns:minmax(0,1fr)}
 .end{padding-top:15vh}
 .end h2 br{display:inline}
@@ -280,4 +306,23 @@ section p{font-size:15px}
 .head{top:46px;padding-block:6px}.head h2{font-size:28px}
 .parts{padding-block:4px 8px}.parts button{font-size:13.5px;padding:4px 0}
 }
+/* 한국어가 아닌 세로 배치와 짧은 화면 */
+@media(max-aspect-ratio:1/1),(max-width:900px) and (max-aspect-ratio:5/4){
+:root:not(:lang(ko)) .intro h1{font-size:clamp(40px,13.4vw,118px)}
+:is(:root:lang(en),:root:lang(es),:root:lang(de),:root:lang(pt-BR)) h2,:is(:root:lang(en),:root:lang(es),:root:lang(de),:root:lang(pt-BR)) .say h2{font-size:clamp(29px,8.3vw,70px)}
+:root:lang(ja) .txt h2 br{display:inline}
+}
+@media(max-height:620px) and (max-aspect-ratio:1/1),(max-height:620px) and (max-width:900px) and (max-aspect-ratio:5/4){
+:root:not(:lang(ko)) .intro h1{font-size:42px}
+:is(:root:lang(en),:root:lang(es),:root:lang(de),:root:lang(pt-BR)) h2,:is(:root:lang(en),:root:lang(es),:root:lang(de),:root:lang(pt-BR)) .say h2{font-size:27px}
+:is(:root:lang(en),:root:lang(es),:root:lang(de),:root:lang(pt-BR)) .say :is(p,ol):not(.fine){font-size:14px;line-height:1.4}
+}
+@media(max-height:560px) and (min-aspect-ratio:5/4){
+:root:not(:lang(ko)) .intro h1{font-size:44px}
+:is(:root:lang(en),:root:lang(es),:root:lang(de),:root:lang(pt-BR)) .store{flex-direction:column;align-items:flex-start;gap:4px}
+:root:not(:lang(ko)) .say{max-width:36vw}
+:is(:root:lang(en),:root:lang(es),:root:lang(de),:root:lang(pt-BR)) h2,:is(:root:lang(en),:root:lang(es),:root:lang(de),:root:lang(pt-BR)) .say h2{font-size:32px}
+:is(:root:lang(en),:root:lang(es),:root:lang(de),:root:lang(pt-BR)) .say :is(p,ol):not(.fine){font-size:14px;line-height:1.4}
+}
+@media(max-width:375px){.top nav{display:none}.lang{margin-left:auto}}
 @media(prefers-reduced-motion:reduce){.js .rise{opacity:1;transform:none;transition:none}}

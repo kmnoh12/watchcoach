@@ -19,7 +19,9 @@
 - 스크롤과 전환(경민 2026-12-31): 횟수 측정은 스크롤로 밀지 않는다. 들어오면 6/10에서 시작해 스스로 10회를 채우고 시작 자세로 멈추며, 그동안 스크롤하면 두 배로 빨라지고 10회 뒤에 다음으로 간다(`page.js`의 `count`). 휴식 타이머도 가만히 두면 실제로 1초씩 줄고 스크롤하면 훅 줄며 넘어간다(`resting`). 세게 굴려도 1:30에서 한 번 멈춰 서고 다시 굴릴 때부터 줄어든다(`gate`). 거리는 `page.js`의 `setPace` 표 한 곳에서 정하고 `sceneY(시각)`으로 찾아간다. 휴식 뒤 검은 원 안에서 루틴 화면이 바로 열린다(중간에 빈 검은 화면 금지). 저절로 바뀌는 것에는 얇은 진행 바와 일시정지 버튼을 둔다. 바는 한 항목마다 처음부터 차는 게 아니라 모든 항목을 한 바퀴 도는 동안 한 번 찬다. 글과 앱 화면은 자리를 나눠 절대 겹치지 않게, 설명은 짧게.
 - 유산소 체험(경민 2026-12-31): 왼쪽 인물, 폰 화면, 워치가 모두 같은 인클라인 러닝머신이다. 페이지 속 폰의 속도·경사 −/+와 일시정지를 누르면 앱처럼 걷고 뛰고 각도가 바뀌며, 시간은 12:34부터 계속 흐른다. 폰은 누를 수 있게 크게 둔다. 앱 뷰어 코드를 그대로 묶은 `web/run/`이 그린다. 러닝머신·몸·근육 색이 바뀌면 `python promo/landing/runner.py <esbuild>`로 다시 묶는다(직접 고치는 파일은 `promo/landing/runner.js`). 3D를 못 켜는 기기는 `web/img/run.webp` 한 장과 숫자만 나온다.
 - 폴드8처럼 주소창을 빼면 3:4쯤 되는 작은 화면도 챙긴다(경민 2026-12-31). 세로 배치에서는 `page.js`의 `below`가 글 길이를 재서 워치·인물·폰을 글 밑에 놓는다. 세로 배치 조건은 `page.js`의 `portrait`와 `style.css`가 같아야 한다. 확인 크기에 416×540, 360×480, 704×780을 더한다. 3D 운동의 부위 이름은 "자동 측정" 대신 "자동"으로 적는다.
-- 공개 연락처는 watchcoach.dev@gmail.com만. 개인 메일은 어디에도 쓰지 않는다.
+- 언어 선택(경민 2026-12-31): 앱과 같은 8개. 주소의 `?lang=` → 고른 언어 → 브라우저 언어 순으로 정하고, 없는 언어는 앱처럼 영어. **폰 속 앱 화면은 틀과 따로라 언제든 갈아 끼울 수 있어야 한다.** 출시 문자는 한국 번호와 한국어 동의문뿐이라 다른 언어에서는 신청칸을 빼고 출시 예정만 보인다.
+- 신청칸과 동의창의 모서리는 앱과 같은 6, 10(`KShape`의 Control, Panel).
+- 공개 연락처는 watchcoach.dev@gmail.com만. 누르면 복사되고 "클립보드에 복사됨"이 뜬다. 개인 메일은 어디에도 쓰지 않는다.
 - 개인정보처리방침 https://kmnoh12.github.io/watchcoach/ 는 구글 심사에 낸 주소라 건드리지 않는다.
 
 ## 레퍼런스 조사 결론
@@ -48,10 +50,12 @@
 
 ## 재료
 - 앱 화면: `promo/store/C/raw/phone`, `promo/store/C/raw/wear` (한국어 홈·운동·세트·유산소·통계·워치). 루틴 화면은 없으면 새로 찍는다.
-- 기기 렌더: `promo/landing/render.py` + `jobs.json`(사용법은 파일 첫머리) → `shadow.py`. 맥에서 작은 크기로 시험함. 완성본은 `web/img/watch_*.webp`, `phone_*.webp`.
+- 기기 렌더: `promo/landing/render.py` + `jobs.json`(사용법은 파일 첫머리) → `shadow.py`. 맥에서 작은 크기로 시험함. 정면 폰은 빈 틀 `web/img/phone.webp` 한 장, 비스듬한 두 장은 빈 틀 `frames/`(화면 자리 좌표 `.json` 포함)다. 틀은 모양을 바꿀 때만 다시 렌더한다.
 - 동작 그림: `capture.py`(앱 뷰어에서 투명 연속 그림) → `pack.py`. **앱 3D 묶음(`phone/src/main/assets/viewer3d`)은 git에 없다.** 윈도우에 없으면 새 동작은 맥에서 뽑아야 한다. 이미 있는 동작: 해머 컬, 랫풀다운, 바벨 스쿼트, 데드리프트, 덤벨 레터럴 레이즈, 러닝머신.
-- 추가한 앱 화면(홈, 루틴, 유산소): `screens/`. 다시 찍으려면 `capture_tests/LandingCaptureTempTest.kt`를 폰 테스트 폴더에 잠깐 복사해 돌리고 지운다.
-- 비스듬한 기기 그림 세 장: `render.py`에 `jobs_pairs.json` → `shadow.py`.
+- **앱 화면 갈아 끼우기(3단계, 저장소 맨 위에서)**: ① `bash promo/landing/capture_screens.sh`(윈도우, 8개 언어 화면과 글자 자리를 `work/landing/cap`에 찍음. `En De`처럼 골라 찍을 수 있음) → ② `python promo/landing/screens.py`(움직일 숫자를 지우고 `web/img/<언어>/`와 `web/lang/<언어>.js`를 만듦) → ③ 페이지를 띄운 채 `PAGE=http://127.0.0.1:8792/ python promo/landing/screens.py --end`(마지막 그림의 워치 화면).
+- 번역: 한국어는 `web/index.html`과 `web/page.js`, 나머지는 `promo/landing/lang/<언어>.json`을 고치고 ②를 돌린다. `web/lang/*.js`는 만들어지는 파일이라 직접 고치지 않는다. 앱 낱말과 운동 이름은 앱에서 읽는다. 한국어 문구를 바꾸면 7개 json도 같이 바꾼다.
+- 시험에서 비는 인체 그림과 해머 컬 인물은 `screens/body.png`, `screens/curl.png`로 채운다.
+- 언어별 확인: `promo/landing`에서 `PAGE=http://127.0.0.1:8792/ node langs.mjs d 1440 900 ko,en,de`. 모든 장면을 찍고 넘친 글을 알린다. 파이썬 서버는 동시에 몰리면 요청을 놓치니 wrangler 쪽을 쓴다.
 - 3D 운동 벽과 256개 움직임 그림: `wall.py`가 `exercises.tsv`와 앱 썸네일로 `web/img/wall.webp`, `web/moves/`, `web/moves.js`를 만든다.
 - 화면 확인: `promo/landing`에서 `npm i` 후 `node shot.mjs ...`(단계별 캡처), `node film.mjs`(녹화). `shot.mjs`는 윈도우에서도 된다. 여러 개를 동시에 켜면 파이썬 서버가 접속을 거절해 그림이 빠지니 2초씩 띄운다. `film.mjs`는 윈도우에서 시험하지 않았다. `capture.py`, `pack.py`, `shadow.py`는 저장소 맨 위에서 실행하고 Pillow가 필요하다. `capture.py`의 크롬 위치는 맥 전용이다.
 - 확인할 크기: 1440×900, 1920×1080, 820×1180, 390×844, 844×390. 실제 폰에서는 아직 못 봤다.
