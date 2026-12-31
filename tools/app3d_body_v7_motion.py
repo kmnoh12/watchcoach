@@ -3952,6 +3952,35 @@ def one_arm_cable_row_grip(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def cable_curl_ez_grip(rig, c, acts, P, S, info):
+    """Wrap both hands tightly around the EZ-bar's angled grips in a supinated curl grip without altering the bar or cable."""
+    F = len(S)
+    # Angled grip segments of the EZ-bar: rec 24 (right, +X) and rec 26 (left, -X) in the 65-frame clip.
+    named = c.named()
+    ez_recs = [i for i, n in named.items() if n == "ez_bar" and len(c.recs[i]["pos"]) > 1]
+    seg_r = next(i for i in ez_recs if c.ends(i).mean(0)[0] > 0.10 and c.ends(i).mean(0)[0] < 0.18)
+    seg_l = next(i for i in ez_recs if c.ends(i).mean(0)[0] < -0.10 and c.ends(i).mean(0)[0] > -0.18)
+    for side, sign, seg in (("l", 1, seg_l), ("r", -1, seg_r)):
+        ends = ends_over_time(c, seg)
+        # Interpolate bar segment endpoints onto the body's acts timeline (1:1 for 65-frame clips).
+        e0 = play(ends[:, 0:1], c.acts, acts)[:, 0]
+        e1 = play(ends[:, 1:2], c.acts, acts)[:, 0]
+        # Orient bar axis with +X so cross(fingers, palm) = +ax matches thumb (+X) on right and pinky (+X) on left.
+        ax = nrm(e1 - e0)
+        if ax[0, 0] < 0:
+            ax = -ax
+            e0, e1 = e1, e0
+        # Place each fist cleanly on the outer-middle of the angled grip (x ≈ ±0.165 m, shoulder width).
+        target = 0.27 * e0 + 0.73 * e1 if side == "r" else 0.73 * e0 + 0.27 * e1
+        elbow = info[side]["elbow"].copy()
+        fore = nrm(target - elbow)
+        fingers = nrm(fore - (fore * ax).sum(1)[:, None] * ax)
+        palm = nrm(np.cross(ax, fingers))
+        wrist = target - (0.070 * fingers + 0.031 * palm + 0.010 * sign * np.cross(fingers, palm))
+        grasp(rig, P, S, info, side, wrist, fingers, palm, .015, (.070, .031), curl=True)
+    return P, S, info
+
+
 MOTIONS = {
     "assisted_dip": assisted_dip_motion,
     "cable_er_both": cable_external_rotation,
@@ -3997,6 +4026,7 @@ MOTIONS = {
     "spider_curl": both(spider_legs, spider_arms),
     "single_arm_dumbbell_kickback": both(kneeling_foot, neutral_grip("r"), arm_clear_of_flank("r", .08),
                                          bench_rear_foot),
+    "cable_curl_ez": cable_curl_ez_grip,
     "cable_tower~h=low~g=d~p=row_floor": one_arm_cable_row_grip,
     "cable_tower~h=low~g=d~p=kick": both(kickback_cable, free_hand_on_thigh),
     "inverted_row": inverted_row,
