@@ -37,10 +37,12 @@ a:focus-visible,summary:focus-visible,button:focus-visible{outline:3px solid cur
 .intro h1{font-size:clamp(64px,8.2vw,150px);letter-spacing:-.075em;margin-left:-.04em}
 .intro p{margin-top:clamp(18px,2vw,32px);font-size:clamp(18px,1.7vw,28px);font-weight:700}
 .intro{z-index:4}
-.when{display:flex;align-items:center;gap:14px;margin-top:clamp(20px,2.6vw,40px)}
-.play{flex:none;width:clamp(38px,3.4vw,54px);height:auto}
-.intro .when p{margin:0;font-size:clamp(14px,1.1vw,18px);font-weight:500;line-height:1.35}
-.when b{display:block;font-size:clamp(22px,2vw,33px);font-weight:900;letter-spacing:-.05em;line-height:1.2}
+.store{width:max-content;margin-top:clamp(18px,2.2vw,34px);text-align:center}
+.badge{display:flex;align-items:center;gap:12px;height:64px;padding:0 20px 0 16px;border:1px solid #a6a6a6;border-radius:12px;background:#000;color:#fff;text-decoration:none;text-align:left}
+.play{flex:none;width:34px;height:auto}
+.badge span{font-size:14px;font-weight:500;line-height:1.25;letter-spacing:-.02em}
+.badge b{display:block;font-size:20px;font-weight:700;letter-spacing:-.035em}
+.intro .store p{margin:0;padding-top:8px;font:700 17px/1.3 Roboto,"Noto Sans KR",sans-serif;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .notify{margin-top:clamp(14px,1.5vw,24px);width:min(420px,100%);font-size:14px;letter-spacing:-.03em}
 .notify>div{display:flex;height:54px;background:#fff;border-radius:14px;overflow:hidden}
 .notify>div:focus-within{outline:3px solid var(--ink);outline-offset:2px}
@@ -166,7 +168,8 @@ dialog button{all:unset;cursor:pointer;margin-top:18px;padding:8px 0;font-weight
 .say h2 br,.txt h2 br{display:none}
 .intro h1{font-size:clamp(60px,17.5vw,140px)}
 .intro p{margin-top:14px;font-size:clamp(16px,2.9vw,27px)}
-.when{margin-top:14px;gap:12px}
+.store{margin-top:14px}
+.badge{height:56px}
 .notify{margin-top:12px}
 h2,.say h2{font-size:clamp(40px,10.8vw,88px)}
 section p{font-size:clamp(16px,2.5vw,23px)}
@@ -205,9 +208,12 @@ h2,.say h2{font-size:40px}
 .intro h1{font-size:50px}
 .intro{top:56%}
 .intro p{margin-top:6px;font-size:15px}
-.when{margin-top:8px}
-.play{width:32px}
-.when b{font-size:20px}
+.store{display:flex;align-items:center;gap:14px;margin-top:8px}
+.badge{height:46px}
+.play{width:25px}
+.badge b{font-size:16px}
+.badge span{font-size:12px}
+.intro .store p{padding:0}
 .notify{margin-top:8px}
 .notify>div{height:44px}
 .notify label,.notify .link{padding-block:6px}
