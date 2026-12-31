@@ -25,7 +25,7 @@
 <header class="top" id="top">
   <a class="mark" href="#set">워치코치</a>
   <nav aria-label="페이지 안">
-    <a href="#count" data-t="2.6">자동 측정</a><a href="#log" data-t="6.25">세트 기록</a><a href="#routine">루틴</a><a href="#moves">3D 운동</a><a href="#cardio">유산소</a><a href="#stats">통계</a><a href="#faq">자주 묻는 질문</a>
+    <a href="#count" data-t="2.6">자동 측정</a><a href="#log" data-t="6.25">세트 기록</a><a href="#routine" data-t="9.3">루틴</a><a href="#moves">3D 운동</a><a href="#cardio">유산소</a><a href="#stats">통계</a><a href="#faq">자주 묻는 질문</a>
   </nav>
   <a class="soon" href="#notify">출시 알림</a>
 </header>
@@ -123,15 +123,15 @@
       </svg>
     </div>
     <svg class="fly" aria-hidden="true"><text id="fly" text-anchor="middle" font-size="100" font-weight="700" fill="#63d6de">10</text></svg>
-    <div class="dive" id="dive"></div>
-  </div>
-</section>
-
-<section class="routine" id="routine" data-bg="#000000">
-  <img src="img/pair_routine.webp" width="2000" height="1900" alt="오래 쉰 루틴을 먼저 보여주는 홈 화면과 운동 목록이 담긴 루틴 화면" loading="lazy">
-  <div class="txt rise">
-    <h2>루틴과 <br>슈퍼세트</h2>
-    <p>원하는 운동을 담아 나만의 루틴으로 <br>두 운동을 묶으면 번갈아 진행돼요 <br>오래 쉰 루틴은 홈 맨 위에 떠요</p>
+    <div class="dive" id="dive">
+      <div class="routine" id="routine">
+      <img src="img/pair_routine.webp" width="2000" height="1900" alt="오래 쉰 루틴을 먼저 보여주는 홈 화면과 운동 목록이 담긴 루틴 화면" decoding="async">
+      <div class="txt">
+        <h2>루틴과 <br>슈퍼세트</h2>
+        <p>원하는 운동을 담아 나만의 루틴으로 <br>두 운동을 묶으면 번갈아 진행돼요 <br>오래 쉰 루틴은 홈 맨 위에 떠요</p>
+      </div>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -160,11 +160,13 @@
 </section>
 
 <section class="stats" id="stats" data-bg="#080d10">
-  <div class="hold" id="hold">
-    <h2>통계</h2>
-    <img id="statsPhone" src="img/phone_stats.webp" width="1100" height="1900" alt="이번 주 볼륨 그래프와 근육 피로도가 보이는 통계 화면" loading="lazy">
-    <p class="near">많이 쓴 근육일수록 색이 진해져서 <br>오늘 쉴 부위를 고르기 쉬워요</p>
-    <p class="far">이번 주 볼륨을 지난주와 비교해 보세요<small class="fine">※ 근육 피로도는 운동 기록 기반 추정치</small></p>
+  <div class="hold">
+    <div class="sum">
+      <h2>통계</h2>
+      <ol id="sum"><li>지난주와 볼륨 비교</li><li>부위별 근육 피로도</li></ol>
+      <p class="fine">※ 근육 피로도는 운동 기록 기반 추정치</p>
+    </div>
+    <div class="view" id="view"><img id="statsPhone" src="img/phone_stats.webp" width="1100" height="1900" alt="이번 주 볼륨 그래프와 근육 피로도가 보이는 통계 화면" loading="lazy"></div>
   </div>
 </section>
 

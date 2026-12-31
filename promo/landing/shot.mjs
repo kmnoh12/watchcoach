@@ -7,7 +7,7 @@ p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>m.type()=='e
 await p.goto(PAGE,{waitUntil:'networkidle'});
 const D=out('shots');
 for(const t of (list||'').split(',').filter(Boolean)){
-  await p.evaluate(t=>{const s=document.getElementById('set');scrollTo(0,(s.offsetHeight-innerHeight)*t/9.3)},+t);
+  await p.evaluate(t=>scrollTo(0,sceneY(t)),+t);
   await p.waitForTimeout(1300);await p.screenshot({path:`${D}${name}_t${t}.png`});
 }
 for(const id of (ids||'').split(',').filter(Boolean)){

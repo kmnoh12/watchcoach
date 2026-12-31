@@ -30,7 +30,7 @@ a:focus-visible,summary:focus-visible,button:focus-visible{outline:3px solid cur
 .stage>*{position:absolute}
 .gold,.dive{inset:0;clip-path:circle(0 at 50% 50%)}
 .gold{background:var(--gold)}
-.dive{background:#000}
+.dive{background:var(--bg,#000)}
 .man,.phone,.watch,.pie{left:0;top:0;transform-origin:50% 50%;will-change:transform}
 .pie{border-radius:50%;background:conic-gradient(#f7ab2c var(--rest,360deg),#f7ab2c00 0);opacity:0}
 .intro,.say{left:var(--edge);top:50%;translate:0 -50%;will-change:transform}
@@ -67,12 +67,13 @@ dialog button{all:unset;cursor:pointer;margin-top:18px;padding:8px 0;font-weight
 .end h2+p a{display:inline-block;padding:10px 14px}
 .say{opacity:0;visibility:hidden}
 .say h2+p{margin-top:clamp(16px,2vw,30px);font-weight:700}
-.say ol{list-style:none;padding:0;margin-top:clamp(18px,2.2vw,34px);font-size:clamp(18px,1.6vw,26px);font-weight:700;letter-spacing:-.035em;line-height:1.75}
-.say li{color:#0b4f56a6;transition:color .25s}
+.say ol,.sum ol{list-style:none;padding:0;margin-top:clamp(18px,2.2vw,34px);font-size:clamp(18px,1.6vw,26px);font-weight:700;letter-spacing:-.035em;line-height:1.75}
+.say li,.sum li{transition:color .25s}
+.say li{color:#0b4f56a6}
 .say li.on{color:var(--ink)}
-.say .fine{margin-top:clamp(18px,2.2vw,34px)}
+.say .fine,.sum .fine{margin-top:clamp(18px,2.2vw,34px)}
 section .fine{font-size:clamp(12px,.9vw,14px);font-weight:500;letter-spacing:-.02em;line-height:1.5;color:#2b5a60}
-.stats .fine{display:block;margin-top:10px;color:#8d989b}
+.stats .fine{color:#8d989b}
 
 .man canvas{position:relative;width:100%;height:100%}
 .man::before{content:"";position:absolute;left:-12%;right:-22%;bottom:-2.5%;height:9%;border-radius:50%;background:radial-gradient(closest-side,#0a4a5299,#0a4a5200)}
@@ -85,8 +86,8 @@ section .fine{font-size:clamp(12px,.9vw,14px);font-weight:500;letter-spacing:-.0
 
 /* 루틴 */
 .txt h2+p{margin-top:clamp(16px,1.8vw,28px)}
-.routine{color:#fff;display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);align-items:center;min-height:100vh;padding:10vh var(--edge) 10vh 0;gap:4vw}
-.routine img{width:108%;height:auto;margin-left:-2%}
+.routine{color:#fff;display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);align-items:center;height:100%;padding:0 var(--edge) 0 0;gap:4vw}
+.routine img{width:min(108%,100svh);height:auto;margin-left:-2%;justify-self:center}
 .routine p{color:#c7d0d2}
 
 /* 3D 운동 벽 */
@@ -134,13 +135,12 @@ section .fine{font-size:clamp(12px,.9vw,14px);font-weight:500;letter-spacing:-.0
 .floor img{width:112%;height:auto;margin:0 -6%}
 
 /* 통계 */
-.stats{height:260vh;color:#fff}
-.hold{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
-.hold>*{position:absolute}
-.hold h2{left:var(--edge);bottom:9vh;z-index:2}
-.hold img{left:50%;top:50%;height:104vh;width:auto;translate:-50% -48%;transform-origin:50% 74%;will-change:transform}
-.hold p{right:var(--edge);bottom:9vh;width:min(23vw,400px);z-index:2}
-.hold p{color:#d5dddf}
+.stats{height:200vh;color:#fff}
+.hold{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:center;padding-left:var(--edge)}
+.sum li{color:#7f8b8e}
+.sum li.on{color:#fff}
+.view{position:relative;height:100%;overflow:hidden}
+.view img{position:absolute;left:50%;top:0;width:min(42vw,86svh);height:auto;will-change:transform}
 
 /* 그 밖의 기능, 질문 */
 .in{padding-inline:var(--edge)}
@@ -173,7 +173,6 @@ section .fine{font-size:clamp(12px,.9vw,14px);font-weight:500;letter-spacing:-.0
 
 /* 세로 화면 */
 @media(max-aspect-ratio:9/10){
-.set{height:740vh}
 .say,.intro{top:max(10svh,74px);translate:none;right:22px}
 .say h2 br,.txt h2 br{display:none}
 .intro h1{font-size:clamp(60px,17.5vw,140px)}
@@ -183,12 +182,12 @@ section .fine{font-size:clamp(12px,.9vw,14px);font-weight:500;letter-spacing:-.0
 .notify{margin-top:12px}
 h2,.say h2{font-size:clamp(40px,10.8vw,88px)}
 section p{font-size:clamp(16px,2.5vw,23px)}
-.say ol{margin-top:12px;font-size:clamp(16px,2.7vw,25px);line-height:1.6}
-.say .fine{margin-top:10px}
+.say ol,.sum ol{margin-top:12px;font-size:clamp(16px,2.7vw,25px);line-height:1.6}
+.say .fine,.sum .fine{margin-top:10px}
 .say h2+p{margin-top:12px}
-.routine{grid-template-columns:minmax(0,1fr);padding:14vh 0 14vh;min-height:0}
+.routine{grid-template:auto minmax(0,1fr)/minmax(0,1fr);padding:max(10svh,74px) 0 0;gap:0}
 .routine .txt{padding:0 var(--edge)}
-.routine img{width:128%;margin-left:-10%;order:2}
+.routine img{width:min(128%,66svh);margin:0;order:2}
 .moves{height:300vh}
 .head{top:56px;gap:2px 32px}
 .head h2{font-size:clamp(38px,9.6vw,80px)}
@@ -199,11 +198,10 @@ section p{font-size:clamp(16px,2.5vw,23px)}
 .floor{grid-template-columns:minmax(0,1fr)}
 .run{width:74%;margin-inline:auto}
 .floor img{width:128%;margin:-3vh -11% 0}
-.hold h2{top:74px;bottom:auto}
-.hold h2{top:68px}
-.hold p{left:var(--edge);right:var(--edge);width:auto;top:calc(76px + max(43px,11.7vw));bottom:auto}
-.hold::before{content:"";position:absolute;z-index:1;inset:0 0 auto;height:calc(84px + max(43px,11.7vw) + 3.4*max(16px,2.5vw));background:var(--bg)}
-.hold img{height:auto;width:min(118vw,62svh);top:calc(64px + max(43px,11.7vw) + 3.4*max(16px,2.5vw));translate:-50% 0}
+.hold{grid-template:auto minmax(0,1fr)/minmax(0,1fr);padding:68px 0 0}
+.sum{padding-inline:var(--edge)}
+.view{margin-top:18px;-webkit-mask:linear-gradient(#0000,#000 24px);mask:linear-gradient(#0000,#000 24px)}
+.view img{width:min(96vw,1000px)}
 .faq .in{grid-template-columns:minmax(0,1fr)}
 .end{padding-top:15vh}
 .end h2 br{display:inline}
@@ -227,11 +225,12 @@ h2,.say h2{font-size:40px}
 .notify{margin-top:8px}
 .notify>div{height:44px}
 .notify label,.notify .link{padding-block:6px}
-.say ol{line-height:1.5;font-size:16px;margin-top:10px}
-.say .fine{margin-top:8px}
+.say ol,.sum ol{line-height:1.5;font-size:16px;margin-top:10px}
+.say .fine,.sum .fine{margin-top:8px}
 .say h2+p{margin-top:10px}
 .say{top:54%}
 .say h2 br{display:none}
+.routine{padding-top:46px}.routine img{width:84svh}
 section p{font-size:15px}
 .head{top:46px;padding-block:6px}.head h2{font-size:28px}
 .parts{padding-block:4px 8px}.parts button{font-size:15px;padding:4px 0}

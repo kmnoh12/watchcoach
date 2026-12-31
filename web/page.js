@@ -54,9 +54,20 @@ const set=$('set'),stage=$('stage'),man=$('man'),watch=$('watch'),phone=$('phone
 const intro=$('intro'),says=[...document.querySelectorAll('.say')],steps=[...$('steps').children];
 const manCanvas=man.firstElementChild,card=phone.querySelector('.card');
 const END=9.3,REPS=[2.1,4.6],REST=[7.35,8.6];
-let W,H,tall,size;
+let W,H,tall,size,pace;
+// 장면 시각과 스크롤 거리(px)의 짝. 마우스 휠 한 칸이 100px이라 횟수는 한 칸에 1회, 휴식은 네 칸이면 끝난다
+const NOTCH=100,setPace=()=>{
+  pace=[[0,0]];
+  for(const [t,px] of [[REPS[0],H*1.5],[REPS[1],NOTCH*10],[6.75,H*1.5],[REST[0],NOTCH*2],[REST[1],NOTCH*4],[9.25,NOTCH*3],[END,NOTCH*2]])pace.push([t,pace.at(-1)[1]+px]);
+  set.style.height=H+pace.at(-1)[1]+'px';
+};
+const along=(v,from,to)=>{ // 짝지은 표에서 한쪽 값을 다른 쪽 값으로
+  const i=Math.max(1,pace.findIndex(p=>v<=p[from])),a=pace[i-1],b=pace[i];
+  return mix(a[to],b[to],span(v,a[from],b[from]));
+};
+const sceneY=window.sceneY=t=>set.offsetTop+along(clamp(t,0,END),0,1);
 function measure(){
-  W=stage.clientWidth;H=stage.clientHeight;tall=W<H*.9;
+  W=stage.clientWidth;H=stage.clientHeight;tall=W<H*.9;setPace();
   const m=tall?H*.6:H*.9,w=tall?Math.min(W*1.4,H*.68):Math.min(H*1.02,W*.62),p=tall?Math.min(H*.76,W*1.72):Math.min(H*1.0,W*.62);
   size={man:[m*.423,m],watch:[w*.8,w],phone:[p*1100/1900,p],pie:[Math.max(W,H)*.62,Math.max(W,H)*.62]};
   if(tall)size.pie=[W*1.25,W*1.25];
@@ -163,7 +174,8 @@ function scene(t,now){
   // 검은 원이 메뉴를 지나는 동안에는 메뉴를 감춘다
   $('top').style.opacity=1-smooth(span(t,8.55,8.7))+smooth(span(t,9.1,9.25));
 
-  // 휴식이 끝나면 워치의 검은 화면이 커져 다음 장면이 된다
+  // 휴식이 끝나면 워치의 검은 화면이 커지고, 그 안에 루틴 화면이 바로 보인다
+  $('routine').style.opacity=smooth(span(t,8.64,8.85));
   const z=Math.pow(span(t,8.62,9.25),1.6),dial=size.watch[0]*.54682*w[2]/2;
   dive.style.clipPath=z>0?`circle(${dial+z*R}px at ${spot})`:'circle(0 at 50% 50%)';
 }
@@ -240,12 +252,13 @@ function moves(now){
 /* ---------- 유산소, 통계 ---------- */
 const walk=new Clip('cardio_treadmill',554,583,6,48);
 $('run').innerHTML='<canvas width="554" height="583" role="img" aria-label="러닝머신을 걷는 3D 인물"></canvas>';
-const runner=$('run').firstElementChild,statsPhone=$('statsPhone'),near=document.querySelector('.near'),far=document.querySelector('.far');
+const runner=$('run').firstElementChild,statsPhone=$('statsPhone'),view=$('view'),sums=[...$('sum').children];
 function stats(){
-  const r=$('stats').getBoundingClientRect(),t=still?1:clamp(-r.top/(r.height-H)),k=smooth(span(t,.1,.75));
-  const s=mix(tall?1.12:1.36,1,k);
-  statsPhone.style.transform=`translateY(${-(tall?.3:.2)*(1-k)*H}px) scale(${s})`;
-  near.style.opacity=still?0:1-smooth(span(k,.35,.55));far.style.opacity=smooth(span(k,.6,.85));
+  // 폰은 제 칸 안에서만 위에서 아래로 훑는다. 볼륨 → 근육 피로도
+  const r=$('stats').getBoundingClientRect(),t=still?1:clamp(-r.top/(r.height-H)),k=smooth(span(t,.2,.75));
+  const room=view.clientHeight-statsPhone.offsetHeight,top=tall?0:$('top').offsetHeight,end=room-(tall?16:H*.03);
+  statsPhone.style.transform=`translate(-50%,${end>top?(room+top)/2:mix(top,end,k)}px)`;
+  sums.forEach((s,i)=>s.classList.toggle('on',still||i===+(k>.5)));
 }
 
 /* ---------- 배경색은 다음 구역이 올라오는 만큼만 섞인다 ---------- */
@@ -253,16 +266,17 @@ const zones=[...document.querySelectorAll('[data-bg]')],rgb=h=>[1,3,5].map(i=>pa
 const root=document.documentElement;let bgNow='';
 const GOLD=rgb('#ffd45c');
 function paint(){
-  let c=rgb(zones[0].dataset.bg);
+  const inSet=set.getBoundingClientRect().bottom>H*.98;
+  let c=inSet?rgb(zones[0].dataset.bg):[0,0,0];
   for(let i=1;i<zones.length;i++){
     const k=smooth(span(zones[i].getBoundingClientRect().top/innerHeight,.85,.35));
     if(k<=0)break;
     const to=rgb(zones[i].dataset.bg);c=c.map((v,j)=>mix(v,to[j],k));
   }
   let bar=c,diving=false;
-  if(live.has('set')&&t!==null&&set.getBoundingClientRect().bottom>H*.98){
+  if(live.has('set')&&t!==null&&inSet){
     const g=span(t,7,7.3);diving=t>8.72;
-    bar=diving?[0,0,0]:rgb('#63d6de').map((v,j)=>mix(v,GOLD[j],g));c=diving?[0,0,0]:rgb('#63d6de');
+    bar=diving?[0,0,0]:rgb('#63d6de').map((v,j)=>mix(v,GOLD[j],g));c=t>8.6?[0,0,0]:rgb('#63d6de');
   }
   const f=v=>`rgb(${v.map(Math.round)})`,key=f(c)+f(bar)+diving;
   if(key===bgNow)return;bgNow=key;
@@ -280,7 +294,7 @@ for(const id of ['set','moves','cardio','stats'])seen.observe($(id));
 const rise=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in-view');rise.unobserve(e.target)}}),{rootMargin:'0px 0px -22% 0px'});
 document.querySelectorAll('.rise').forEach(e=>rise.observe(e));
 document.querySelectorAll('[data-t]').forEach(a=>a.addEventListener('click',e=>{
-  e.preventDefault();scrollTo({top:set.offsetTop+(set.offsetHeight-H)*a.dataset.t/END,behavior:still?'auto':'smooth'});
+  e.preventDefault();scrollTo({top:sceneY(+a.dataset.t),behavior:still?'auto':'smooth'});
 }));
 document.querySelector('a[href="#moves"]').addEventListener('click',e=>{e.preventDefault();const m=$('moves');scrollTo({top:m.offsetTop+(m.offsetHeight-H)*.55,behavior:still?'auto':'smooth'})});
 
@@ -307,7 +321,7 @@ document.querySelectorAll('a[href="#notify"]').forEach(a=>a.addEventListener('cl
 }));
 
 let t=null;
-const goal=()=>clamp(-set.getBoundingClientRect().top/(set.offsetHeight-H))*END;
+const goal=()=>along(clamp(-set.getBoundingClientRect().top,0,pace.at(-1)[1]),1,0);
 function frame(now){
   if(live.has('set')){
     const to=goal();
