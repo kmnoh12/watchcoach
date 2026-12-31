@@ -132,7 +132,7 @@ private fun CardioField(label: String, value: String, canRemove: Boolean, emphas
                         editing: Boolean, onType: (() -> Unit)?, hold: StepHold?, save: () -> Unit, change: (Int) -> Boolean) {
     val korean = dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(LocalContext.current)
     Row(Modifier.fillMaxWidth().heightIn(min = 68.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+        Column(Modifier.weight(1f).padding(end = 8.dp, top = 8.dp, bottom = 8.dp)) {
             if (emphasis == null) FitText(label, KColors.White, 16.sp)
             else FitText(emphasis.first, KColors.White, 16.sp, maxLines = if (korean) 1 else 2)
             emphasis?.let { FitText(it.second, KColors.Accent, 12.sp, maxLines = 2, lineHeight = 16.sp) }

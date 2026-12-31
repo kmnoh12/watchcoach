@@ -165,7 +165,7 @@ private fun IdleRestControls(
     val pauseLabel = stringResource(if (paused) R.string.action_continue else R.string.notif_action_pause)
     val pauseIcon = if (paused) KIcon.Play else KIcon.Pause
     val time: @Composable (Modifier) -> Unit = { modifier ->
-        Column(modifier.tapClickable { onExpand() }) {
+        Column(modifier.heightIn(min = 48.dp).tapClickable { onExpand() }, verticalArrangement = Arrangement.Center) {
             Text(stringResource(R.string.rest_after_set), color = KColors.Soft, fontSize = 11.sp, fontWeight = FontWeight.Medium)
             Row(verticalAlignment = Alignment.Bottom) {
                 FlipText(idleSeconds.toString(), 26.sp, KColors.White)
@@ -207,7 +207,7 @@ private fun RunningRestControls(rest: RestClock, next: String?, oneRow: Boolean,
     val pauseIcon = if (rest.pausedRest) KIcon.Play else KIcon.Pause
     val skipLabel = stringResource(if (rest.preparing) R.string.rest_skip_prep else R.string.rest_skip)
     val time: @Composable (Modifier) -> Unit = { modifier ->
-        Column(modifier.tapClickable { onExpand() }) {
+        Column(modifier.heightIn(min = 48.dp).tapClickable { onExpand() }, verticalArrangement = Arrangement.Center) {
             Text(name, color = if (rest.pausedRest) KColors.Soft else KColors.Accent, fontSize = 11.sp, fontWeight = FontWeight.Medium)
             Row(verticalAlignment = Alignment.Bottom) {
                 FlipText(rest.leftSeconds.toString(), 26.sp, KColors.White)
@@ -325,7 +325,7 @@ fun ExpandedRestPanel(
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(title, color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                    Box(Modifier.size(44.dp).tapClickable { onClose() }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(48.dp).tapClickable { onClose() }, contentAlignment = Alignment.Center) {
                         KIcon(KIcon.Close, KColors.Muted, size = 22.dp, contentDescription = stringResource(R.string.cd_collapse_rest))
                     }
                 }
@@ -420,7 +420,7 @@ fun ExpandedRestPanel(
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.weight(1f),
                                     )
-                                    Box(Modifier.size(44.dp).tapClickable(onClose), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.size(48.dp).tapClickable(onClose), contentAlignment = Alignment.Center) {
                                         KIcon(KIcon.Down, KColors.White, size = 22.dp, contentDescription = stringResource(R.string.cd_collapse_rest))
                                     }
                                 }
@@ -485,7 +485,7 @@ fun ExpandedRestPanel(
                                         Box(
                                             Modifier
                                                 .then(if (scrollPresets) Modifier.widthIn(min = 56.dp) else Modifier.weight(1f))
-                                                .heightIn(min = 40.dp)
+                                                .heightIn(min = 48.dp)
                                                 .clip(KShape.Control)
                                                 .background(if (selected) KColors.Chosen else KColors.SurfaceRaised)
                                                 .border(1.dp, if (selected && KTheme.palette.isDark) KColors.Accent else Color.Transparent, KShape.Control)

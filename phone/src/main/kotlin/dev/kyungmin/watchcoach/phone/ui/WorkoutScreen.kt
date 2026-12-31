@@ -861,7 +861,7 @@ internal fun WorkoutViewerOverlay(
             large && maxHeight >= nameLine * 2 + 12.dp + musclesHeight -> 2
             else -> 1
         }
-        val infoSize = if (onInfo == null) 0.dp else minOf(44.dp, maxHeight).coerceAtLeast(24.dp)
+        val infoSize = if (onInfo == null) 0.dp else minOf(48.dp, maxHeight).coerceAtLeast(24.dp)
         val inset = if (short) 4.dp else 12.dp
         val panelScale = 1f - 0.3f * collapse()
         Layout(
@@ -960,7 +960,7 @@ internal fun WorkoutTopBar(
     pages: @Composable () -> Unit = {},
 ) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).tapClickable { onBack() }, contentAlignment = Alignment.Center) { KIcon(KIcon.Back, KColors.White, size = 26.dp, contentDescription = stringResource(R.string.cd_back)) }
+        Box(Modifier.size(48.dp).tapClickable { onBack() }, contentAlignment = Alignment.Center) { KIcon(KIcon.Back, KColors.White, size = 26.dp, contentDescription = stringResource(R.string.cd_back)) }
         Column(Modifier.weight(1f)) {
             FitText(title, KColors.White, 15.sp,
                 fontWeight = FontWeight.Medium, maxLines = if (veryLargeText()) 2 else 1)
@@ -975,7 +975,7 @@ internal fun WorkoutTopBar(
             fontWeight = FontWeight.Medium,
             modifier = Modifier.tapCombinedClickable(hapticOnClick = false, onClick = {}, enabled = !preview, onLongClick = { onTogglePause() }).padding(horizontal = 8.dp),
         )
-        if (onMenu != null) Box(Modifier.size(44.dp).tapClickable { onMenu() }, contentAlignment = Alignment.Center) { KIcon(KIcon.Dots, KColors.Muted, size = 22.dp, contentDescription = stringResource(R.string.cd_workout_menu)) }
+        if (onMenu != null) Box(Modifier.size(48.dp).tapClickable { onMenu() }, contentAlignment = Alignment.Center) { KIcon(KIcon.Dots, KColors.Muted, size = 22.dp, contentDescription = stringResource(R.string.cd_workout_menu)) }
     }
 }
 
@@ -1456,9 +1456,9 @@ internal class StepHold(private val fastestMs: Long) {
 internal fun NumberStepper(value: String, minus: String, plus: String, modifier: Modifier, canRemove: Boolean,
                            onRemove: () -> Boolean, onAdd: () -> Boolean, onValue: (() -> Unit)? = null, editing: Boolean = false,
                            hold: StepHold? = null, onDone: () -> Unit = {}) {
-    BoxWithConstraints(modifier.heightIn(min = 46.dp)) {
-        val side = if (maxWidth < 160.dp) 40.dp else 52.dp
-        Row(Modifier.fillMaxWidth().height(46.dp), verticalAlignment = Alignment.CenterVertically) {
+    BoxWithConstraints(modifier.heightIn(min = 48.dp)) {
+        val side = if (maxWidth < 160.dp) 48.dp else 52.dp
+        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(side).fillMaxHeight().stepperPress(canRemove, hold, onRemove, onDone), contentAlignment = Alignment.Center) {
                 KIcon(KIcon.Minus, if (canRemove) KColors.White else KColors.Faint, size = 20.dp,
                     contentDescription = minus)
@@ -1579,7 +1579,7 @@ private fun TextAction(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    Box(modifier.heightIn(min = 46.dp).clip(KShape.Control).tapClickable(enabled = enabled, onClick = onClick).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.heightIn(min = 48.dp).clip(KShape.Control).tapClickable(enabled = enabled, onClick = onClick).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null && !iconAfter) { KIcon(icon, color, size = 18.dp); Spacer(Modifier.width(6.dp)) }
             FitText(text, color, 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
