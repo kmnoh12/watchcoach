@@ -1,0 +1,124 @@
+*{box-sizing:border-box;min-width:0;margin:0}
+:root{--aqua:#63d6de;--gold:#ffd45c;--ink:#080d10}
+html{-webkit-text-size-adjust:100%;background:var(--ink)}
+body{background:var(--aqua);color:var(--ink);color-scheme:light;font:500 17px/1.55 "Noto Sans KR","Apple SD Gothic Neo",sans-serif;word-break:keep-all;overflow-x:clip}
+img,canvas,svg{display:block}
+a{color:inherit;text-underline-offset:4px}
+h1,h2{font-weight:900;letter-spacing:-.055em;line-height:1.06}
+h2{font-size:clamp(46px,7vw,112px)}
+h2+p{margin-top:clamp(12px,1.4vw,20px);font-size:clamp(17px,1.65vw,24px);font-weight:700;letter-spacing:-.03em}
+.in{width:min(1360px,100%);margin-inline:auto;padding-inline:max(6vw,22px)}
+.live text,.face text{font-family:Roboto,"Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums}
+.live .ko,.face .ko{font-family:Roboto,"Noto Sans KR",sans-serif;letter-spacing:-.02em}
+
+/* 한 세트 */
+.set{height:660vh;background:var(--aqua)}
+.stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:radial-gradient(120% 100% at 22% 8%,#74e2e9,#63d6de 45%,#52c3cb)}
+.stage>*{position:absolute}
+.gold{inset:0;background:radial-gradient(120% 100% at 22% 8%,#ffe07a,#ffd45c 45%,#f4c247);clip-path:circle(0 at 50% 50%)}
+.man,.phone,.watch,.pie{left:0;top:0;transform-origin:50% 50%;will-change:transform}
+.pie{border-radius:50%;background:conic-gradient(#f7ab2c var(--rest,360deg),#f7ab2c00 0);opacity:0}
+
+.intro{left:max(6vw,22px);top:50%;translate:0 -50%;will-change:transform}
+.intro h1{font-size:12.2vw;letter-spacing:-.07em;line-height:1;margin-left:-.05em}
+.intro p{margin-top:1.5vw;font-size:clamp(22px,3vw,58px);font-weight:900;letter-spacing:-.05em;line-height:1.25}
+.intro .when{margin-top:clamp(24px,5vh,54px);font-size:clamp(14px,1.25vw,20px);font-weight:700;letter-spacing:-.02em}
+.when b{margin-right:14px;font-weight:900}
+
+.say{left:max(6vw,22px);top:50%;translate:0 -50%;opacity:0;visibility:hidden;will-change:transform}
+.pills{display:flex;gap:clamp(6px,.75vw,12px);margin-top:clamp(22px,4.4vh,48px)}
+.pills i{width:clamp(14px,1.55vw,24px);height:clamp(42px,8.6vh,82px);border-radius:99px;background:#3fb2bb;overflow:hidden;position:relative}
+.pills i::after{content:"";position:absolute;inset:0;border-radius:99px;background:var(--ink);transform:translateY(calc(100% - var(--f,0)*100%))}
+
+.man canvas{width:100%;height:100%}
+.man::before{opacity:var(--floor,1);content:"";position:absolute;left:-12%;right:-22%;bottom:-2.5%;height:9%;border-radius:50%;background:radial-gradient(closest-side,#0a4a5299,#0a4a5200)}
+.man canvas{position:relative}
+.watch img,.phone img{width:100%;height:100%}
+.watch img+img{position:absolute;inset:0;opacity:0}
+.face{position:absolute;left:22.659%;top:28.127%;width:54.682%;height:43.746%}
+.live{position:absolute;left:14.181%;top:5.06%;width:71.638%;height:89.88%}
+.card{position:absolute;left:43.53%;top:18.02%;width:12.44%;height:15.56%}
+.slab{position:absolute;left:4%;width:92%;top:57.4%;height:9.4%;display:grid;grid-template-columns:1.1fr 1.25fr 1.25fr auto;gap:3%;align-items:center;padding:0 5%;border-radius:clamp(14px,2.4vh,24px);background:#111516;box-shadow:0 0 0 .45vh var(--aqua),0 3vh 6vh #04393f99;color:#fff;font:700 clamp(15px,2.5vh,25px)/1 "Noto Sans KR",sans-serif;opacity:0;visibility:hidden}
+.slab b{font:700 clamp(24px,4.2vh,42px)/1 Roboto,sans-serif;color:var(--aqua)}
+.slab i{font:500 .5em/1 "Noto Sans KR",sans-serif;margin-left:.15em;opacity:.8}
+.slab span{color:var(--aqua)}
+.slab svg{width:clamp(26px,4.4vh,44px)}
+
+/* 3D 자세 */
+.form{background:#34322e;color:#fff;overflow:clip}
+.form .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:center;gap:3vw;min-height:100vh;min-height:100svh;padding-block:clamp(56px,9vh,110px)}
+.form h2{font-size:clamp(42px,5.8vw,92px)}
+.list{margin-top:clamp(26px,5vh,56px);display:grid;justify-items:start}
+.list button{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:flex;align-items:baseline;gap:18px;padding:clamp(9px,1.5vh,15px) 0;font-size:clamp(23px,2.6vw,38px);font-weight:900;letter-spacing:-.045em;line-height:1.2;color:#8d8a83;transition:color .25s}
+.list button small{font-size:clamp(14px,1.2vw,17px);font-weight:700;letter-spacing:-.02em;opacity:0;transition:opacity .25s;color:#d7d3cb}
+.list button:hover{color:#d7d3cb}
+.list button[aria-pressed=true]{color:var(--aqua)}
+.list button[aria-pressed=true] small{opacity:1}
+.list button:focus-visible{outline:3px solid var(--aqua);outline-offset:4px;border-radius:6px}
+.show{position:relative;height:min(78vh,820px)}
+.show canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transform:translateX(6%) scale(.97);transition:opacity .45s,transform .6s cubic-bezier(.2,.8,.2,1)}
+.show canvas.on{opacity:1;transform:none}
+.show canvas.cut{-webkit-mask:linear-gradient(#0000,#000 9%,#000 93%,#0000);mask:linear-gradient(#0000,#000 9%,#000 93%,#0000)}
+
+/* 유산소 */
+.cardio{position:relative;height:100vh;height:100svh;min-height:620px;overflow:clip;background:radial-gradient(120% 100% at 22% 8%,#74e2e9,#63d6de 45%,#52c3cb)}
+.cardio .in{position:absolute;inset:auto 0 clamp(28px,6vh,64px)}
+.clock{position:absolute;inset:0;display:grid;place-items:center;padding-bottom:12vh;font:700 39vw/1 Roboto,sans-serif;letter-spacing:-.055em;font-variant-numeric:tabular-nums;color:#0a0f12;white-space:nowrap}
+.run{position:absolute;left:50%;top:7vh;height:80vh;aspect-ratio:554/583;translate:-44% 0}
+.run canvas{width:100%;height:100%}
+
+/* 통계 */
+.stats{position:relative;background:#fff;overflow:clip}
+.curve{position:absolute;inset:0;width:100%;height:100%}
+.curve path{fill:none;stroke:var(--aqua);stroke-width:46;stroke-linecap:round;vector-effect:non-scaling-stroke;stroke-dasharray:1;stroke-dashoffset:var(--draw,1)}
+.stats .in{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:3vw;min-height:100vh}
+.stats img{width:auto;height:min(112vh,1080px);max-width:100%;object-fit:contain;margin:4vh auto -14vh}
+
+/* 끝 */
+.end{position:relative;background:var(--ink);color:#fff;padding-block:clamp(72px,13vh,150px) 34px}
+.end h2{color:var(--aqua)}
+.end ul{list-style:none;padding:0;margin-top:clamp(36px,7vh,76px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
+.end li{color:#b9c3c7}
+.end li b{display:block;color:#fff;font-size:clamp(24px,2.3vw,34px);font-weight:900;letter-spacing:-.045em;line-height:1.3}
+.note{margin-top:clamp(40px,8vh,84px);font-size:14px;color:#8d999e}
+.foot{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:center;margin-top:18px;font-size:15px}
+.foot b{margin-right:auto;font-size:19px;font-weight:900;letter-spacing:-.04em}
+.foot a{padding-block:12px}
+a:focus-visible{outline:3px solid var(--aqua);outline-offset:3px;border-radius:4px}
+
+/* 세로 화면 */
+@media(max-aspect-ratio:9/10){
+.set{height:620vh}
+.say{top:max(9svh,64px);translate:none;right:22px}
+.say br{display:none}
+h2+p{font-size:clamp(17px,2.9vw,27px)}
+.form h2,.stats h2,.cardio h2{font-size:clamp(42px,11vw,92px)}
+.list button{font-size:clamp(23px,4.2vw,36px)}
+.list button small{font-size:clamp(14px,2.2vw,18px)}
+.say h2{font-size:clamp(42px,12.4vw,92px)}
+.pills{margin-top:18px}
+.pills i{height:clamp(38px,7.5vw,62px);width:clamp(16px,4.2vw,30px)}
+.intro{top:max(8svh,56px);translate:none}
+.intro h1{font-size:23vw}
+.intro p{margin-top:10px;font-size:clamp(22px,6.1vw,50px)}
+.intro .when{margin-top:8px;font-size:clamp(14px,2.6vw,21px)}
+.form .in,.stats .in{grid-template-columns:minmax(0,1fr);min-height:0}
+.form .in{padding-block:80px 64px}
+.show{order:-1;height:min(52svh,112vw)}
+.list{margin-top:22px}
+.cardio{height:88svh}
+.clock{font-size:38vw;padding-bottom:34svh}
+.run{top:20svh;height:auto;width:min(92vw,56svh);translate:-48% 0}
+.stats .in{padding-top:88px}
+.curve{top:26%;height:74%}
+.curve path{stroke-width:30}
+.stats img{height:auto;width:min(100%,520px);margin:12px auto -28vw}
+}
+@media(max-width:620px){.end ul{grid-template-columns:minmax(0,1fr);gap:20px}.foot b{width:100%}}
+
+/* 가로로 눕힌 폰 */
+@media(max-height:560px) and (min-aspect-ratio:9/10){
+.cardio{min-height:0}
+.clock{font-size:min(39vw,82vh);padding-bottom:16vh}
+.stats .in{min-height:150vh}
+}
