@@ -184,9 +184,11 @@ object CardioIntervals {
                     if (measured.clear && recent.size >= 4) {
                         val rate = median(recent.map { it.cadence })
                         val raw = speed(rate, gait, reference, strength(recent, 0, recent.size))
+                        // Once half confirmed, a small wobble back does not start the count over.
+                        val leaving = pending?.let { pendingCount >= 4 && (it - value) * (raw - value / 10.0) > 0 } == true
                         val next = when {
                             abs(raw - reference.kmh) <= SAME_KMH -> initialValue
-                            abs(raw - value / 10.0) < 0.60 -> value
+                            abs(raw - value / 10.0) < (if (leaving) 0.50 else 0.60) -> value
                             else -> (Math.round(raw * 2).toInt() * 5).coerceIn(5, 200)
                         }
                         // Small changes need longer confirmation than a clear shift in pace.

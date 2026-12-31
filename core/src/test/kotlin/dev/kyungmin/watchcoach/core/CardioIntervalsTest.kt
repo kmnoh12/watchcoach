@@ -26,6 +26,27 @@ class CardioIntervalsTest {
         assertEquals(30, settings.gradeHalves)
     }
 
+    @Test fun liveTreadmillKeepsConfirmingASmallDropThroughAWobble() {
+        val live = CardioIntervals.Live(CardioSettings(CardioMachine.INCLINE, speedTenths = 40, gradeHalves = 14))
+        var phase = 0.0
+        var droppedAt = -1L
+        for (i in 0..3750) {
+            val at = i * 40L
+            val rate = when {
+                at < 60_000L -> 105.0
+                at < 100_000L -> 117.0
+                at < 115_000L -> 110.0
+                at < 125_000L -> 111.0
+                else -> 110.0
+            }
+            phase += 2 * kotlin.math.PI * rate / 120 * 0.04
+            live.sample(at, (4 * kotlin.math.sin(phase)).toFloat(), (2 * kotlin.math.cos(phase)).toFloat(), 9.8f)
+            if (at == 100_000L) assertEquals(50, live.value)
+            if (at > 100_000L && droppedAt < 0 && live.value == 45) droppedAt = at
+        }
+        assertTrue(droppedAt in 100_000L..120_000L, "dropped at $droppedAt")
+    }
+
     @Test fun liveStairmillKeepsInputUntilCadenceIsSteady() {
         val live = CardioIntervals.Live(CardioSettings(CardioMachine.STAIRS, level = 6))
         var phase = 0.0
