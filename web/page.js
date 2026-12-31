@@ -73,7 +73,7 @@ const NOTCH=100,setPace=()=>{
   stretch();
 };
 let spare=false;
-const stretch=()=>{set.style.height=H+pace.at(-1)[1]+(spare?H*4:0)+'px'};
+const stretch=()=>{set.style.height=H+pace.at(-1)[1]+(spare?H*(touch.matches?30:8):0)+'px'};
 const along=(v,from,to)=>{ // 짝지은 표에서 한쪽 값을 다른 쪽 값으로
   const i=Math.max(1,pace.findIndex(p=>v<=p[from])),a=pace[i-1],b=pace[i];
   return mix(a[to],b[to],span(v,a[from],b[from]));
@@ -141,7 +141,7 @@ function count(now,to){
   else if(to<1.3&&(t===null||t<1.3)){reps=FROM;ready=0;rate=1}
   else if(t>1.9&&reps<10){
     // 한참 지나쳐 내려간 사람은 오래 붙잡지 않는다
-    const want=to>6.2?6:to>REPS[1]||now-movedAt<300?2:1;
+    const want=to>6.2?rushing()?4:6:to>REPS[1]||now-movedAt<300?2:1;
     rate+=(want-rate)*(1-Math.exp(-dt/90));
     ready+=dt*rate;
     if(ready>READY)reps=Math.min(10,reps+dt*rate/REP);
@@ -158,6 +158,17 @@ function count(now,to){
 // 메뉴, 키보드, 스크롤 막대로 옮길 때는 붙잡지 않는다
 let hand=-1e4,guided=false,stop=0,heldAt=0,stirred=-1e4,seenY=0,gateClock=0; // stop 0 오기 전, 1 멈춤, 2 지나감
 for(const e of ['wheel','touchmove'])addEventListener(e,()=>{hand=performance.now()},{passive:true});
+// 폰에서 확확 연달아 튕길 때만 켠다. 켜진 동안에는 한 번 튕겨 탭을 건너뛰지 못한다(style.css의 .rush). 천천히 내리면 아무것도 걸리지 않는다
+let rushTill=-1e4,openedAt=0,finger=null,liftedAt=-1e4;
+const rushing=()=>performance.now()<rushTill,rush=()=>{if(!still){rushTill=performance.now()+900;document.documentElement.classList.add('rush')}};
+addEventListener('touchstart',e=>{const n=performance.now();finger=e.touches.length===1?[e.touches[0].clientY,n]:null;if(n-liftedAt<450&&n-stirredAt<120)rush()},{passive:true});
+addEventListener('touchmove',e=>{
+  if(!finger)return;
+  const n=performance.now(),y=e.touches[0].clientY,ms=n-finger[1];
+  if(ms>24){if(Math.abs(finger[0]-y)/ms>1.8)rush();finger=[y,n]}
+},{passive:true});
+addEventListener('touchend',()=>{liftedAt=performance.now()},{passive:true});
+let stirredAt=-1e4;addEventListener('scroll',()=>{stirredAt=performance.now();if(rushing())rushTill=Math.max(rushTill,stirredAt+300)},{passive:true});
 // 이동하기 전에 늘려 둔 길이를 먼저 되돌려야 제자리로 간다
 const letGo=()=>{hand=-1e4;guided=spare=false;settle();stretch()};
 document.addEventListener('click',e=>{if(e.target.closest('a[href^="#"]'))letGo()},true);
@@ -167,22 +178,55 @@ function settle(at=pace.at(-1)[1]){
   if(scrollY-set.offsetTop>at)scrollTo({top:set.offsetTop+at,behavior:'instant'});
   seenY=scrollY;
 }
+// 아무리 세게 넘겨도 휴식 화면은 눈에 들어올 만큼 머문다. 장면 시각이 1ms에 나아가는 최대 거리
+const slow=t=>t<6.7?.0018:t<REST[0]?.0009:t<OPEN[0]?.00105:.0008;
+// 검은 원은 열리기 시작하면 스크롤을 멈춰도 끝까지 열리고, 거꾸로 올리면 끝까지 닫힌다
+const OPEN=[8.62,9.25];
+let way=1,wasY=0;
+// 다 센 10은 스스로 날아가 폰의 칸에 앉는다. 스크롤하면 조금 빨라질 뿐 건너뛰지 않고, 연달아 튕겨도 앉은 뒤 잠깐 보여준다
+const SAT=6.3;let satAt=0;
+function flight(now,to,dt){
+  const raw=goal();
+  if(still||t===null||reps<10||t<REPS[1]-.05||t>SAT+.01)return to;
+  if(t<SAT-.02)satAt=now;
+  const down=way>0&&raw>4.85&&(guided||raw<SAT);
+  if(!down&&!(way<0&&raw>4.85&&raw<6.15))return guided&&to>t?Math.min(to,t+dt*.0016/.16):to;
+  const end=down?SAT:REPS[1];
+  if(Math.abs(end-t)<.01){
+    if(down&&raw>SAT&&!(rushing()&&now-satAt<900))return to;
+    if(now-stirred>160&&!spare&&raw<SAT){scrollTo({top:Math.round(sceneY(end)),behavior:'instant'});seenY=wasY=scrollY}
+  }
+  const step=dt*(now-stirred<200?.0015:.0009)/.16;
+  return clamp(end,t-step,t+step);
+}
+function iris(now,to,dt){
+  const raw=goal();
+  if(still||t===null||!(raw>OPEN[0]&&raw<END-.01||t>OPEN[0]&&t<OPEN[1]&&raw>REST[0]))return to;
+  if(way<0&&raw>OPEN[1])return to;
+  const end=way>0?END:OPEN[0]-.04;
+  // 다 끝나고 손도 멈추면 스크롤 자리를 화면에 맞춘다. 화면은 붙어 있어 움직이지 않는다
+  if(Math.abs(end-t)<.01&&now-stirred>160&&!spare){scrollTo({top:Math.round(sceneY(end)),behavior:'instant'});seenY=wasY=scrollY}
+  const step=dt*slow(9)/.16;
+  return clamp(end,t-step,t+step);
+}
 function gate(now,to){
+  if(scrollY!==wasY){way=scrollY>wasY?1:-1;wasY=scrollY}
   const dt=Math.min(now-gateClock,100);gateClock=now;
   if(scrollY!==seenY){seenY=scrollY;stirred=now}
   const idle=now-stirred>160;
   guided=!still&&(now-hand<1500||guided&&!idle);
   if(t<6.8)stop=0;else if(t>REST[0]+.05||!guided&&stop===0)stop=2;
   if(stop===0&&guided&&t>REST[0]-.02&&to>=REST[0]-.02){stop=1;heldAt=now}
-  if(stop===1&&(idle&&now-heldAt>350||now-heldAt>1100)){stop=2;settle(along(REST[0],0,1));to=Math.min(to,goal())}
+  if(stop===1&&(idle&&now-heldAt>(rushing()?900:350)||now-heldAt>(rushing()?1400:1100))){stop=2;settle(along(REST[0],0,1));to=Math.min(to,goal())}
   // 루틴 화면이 다 열릴 때까지도 구역 밖으로 나가지 않는다
-  const want=guided&&t<9.2;
+  if(t<OPEN[1])openedAt=now;
+  const want=guided&&(t<OPEN[1]||rushing()&&now-openedAt<900);
   if(want!==spare){if(!want)settle();spare=want;stretch()}
   if(guided){
     if(stop<2)to=Math.min(to,REST[0]);
-    if(t>6&&to>t)to=Math.min(to,t+dt*.0018/.16);
+    if(t>6&&to>t)to=Math.min(to,t+dt*slow(t)/.16);
   }
-  return to;
+  return stop===1?to:iris(now,flight(now,to,dt),dt);
 }
 
 // 휴식은 실제로 1초씩 줄고, 스크롤하면 남은 시간이 그만큼 훅 줄어든다
@@ -290,8 +334,39 @@ const lat=new Clip('lat_pull_down',436,640,4,32);
 const NAMES=say('parts',['전체','자동','가슴','등','어깨','이두','삼두','하체','코어','유산소']),PARTS=[()=>true,m=>m[4],...['가슴','등','어깨','이두','삼두','하체','코어','유산소'].map(p=>m=>m[3]===p)].map((f,i)=>[NAMES[i],f]);
 const tiles=DATA.map((m,i)=>{
   const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',m[1]);
-  b.style.backgroundPosition=`${i%16/15*100}% ${Math.floor(i/16)/15*100}%`;b.m=m;return b;
+  b.m=m;b.at=i;b.on=1;return b;
 });
+// 256칸을 한 장에 그린다. 칸마다 따로 겹치면 그래픽 메모리가 적은 폰에서 그림이 잘려 나간다. 단추는 누르는 자리만 맡는다
+const mural={canvas:$('mural'),key:'',
+  async load(){
+    this.want=true;if(this.img||this.busy)return;this.busy=true;
+    const m=new Image();m.src='img/wall.webp';
+    try{await m.decode();this.img=m}catch{}
+    this.busy=false;this.key='';if(!this.want)this.drop();
+  },
+  drop(){this.want=false;this.img=this.small=null;this.key='';this.canvas.width=this.canvas.height=0},
+  draw(a,s,dx,dy,dt){
+    const c=this.canvas;c.style.opacity=a;
+    if(!this.img||a<=0)return;
+    let moving=false;
+    for(const b of tiles){const to=b.off?.1:1;if(b.on!==to){moving=true;b.on=still?to:to>b.on?Math.min(to,b.on+dt/450):Math.max(to,b.on-dt/450)}}
+    const d=Math.min(devicePixelRatio||1,3),w=Math.round(W*d),h=Math.round(H*d),key=[s,dx,dy,w,h,box.x,box.y].join();
+    if(!moving&&key===this.key)return;
+    this.key=key;if(c.width!==w||c.height!==h){c.width=w;c.height=h}
+    const g=c.getContext('2d'),z=box.s*s;g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);g.imageSmoothingQuality='medium';
+    const rest=s===1,p=Math.max(1,Math.round(box.s*d)); // 다 물러난 뒤에는 그 크기로 한 번 줄여 둔 그림을 그대로 옮긴다
+    if(rest&&this.small?.p!==p){
+      const q=this.small=document.createElement('canvas');q.p=p;q.width=q.height=p*16;
+      const e=q.getContext('2d');e.imageSmoothingQuality='high';e.drawImage(this.img,0,0,p*16,p*16);
+    }
+    const from=rest?this.small:this.img,u=rest?p:192;
+    box.list.forEach((b,i)=>{
+      const x=box.x+dx+((i%box.cols)-box.mid%box.cols-.5)*z,y=box.y+dy+(Math.floor(i/box.cols)-Math.floor(box.mid/box.cols)-.5)*z;
+      if(x>W||y>H||x+z<0||y+z<0)return;
+      g.globalAlpha=b.on;rest?g.drawImage(from,b.at%16*u,Math.floor(b.at/16)*u,u,u,Math.round(x*d)/d,Math.round(y*d)/d,p/d,p/d):g.drawImage(from,b.at%16*u,Math.floor(b.at/16)*u,u,u,x,y,z,z);
+    });
+  }
+};
 parts.innerHTML=PARTS.map(([n,f],i)=>`<button type="button" aria-pressed="${!i}">${n}<small>${DATA.filter(f).length}</small></button>`).join('');
 const chips=[...parts.children];
 parts.insertAdjacentHTML('afterbegin','<div class="meter"><i><b></b></i><button type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path/></svg></button></div>');
@@ -305,7 +380,7 @@ function play(on){
 play(playing);
 function light(i){
   part=i;spent=0;
-  tiles.forEach(b=>b.classList.toggle('off',!PARTS[i][1](b.m)));
+  tiles.forEach(b=>b.off=!PARTS[i][1](b.m));
   chips.forEach((c,j)=>c.setAttribute('aria-pressed',i===j));
 }
 function wall(){
@@ -316,8 +391,8 @@ function wall(){
   const list=[...tiles],at=list.findIndex(b=>b.m[0]==='lat_pull_down');[list[at],list[mid]]=[list[mid],list[at]];
   grid.replaceChildren(...list);
   const x=(W-w)/2,y=y0+(h-rows*s)/2,cx=(mid%cols+.5)*s,cy=(Math.floor(mid/cols)+.5)*s;
-  Object.assign(grid.style,{left:x+'px',top:y+'px',width:w+'px',gridTemplateColumns:`repeat(${cols},1fr)`,transformOrigin:`${cx}px ${cy}px`});
-  box={s,x:x+cx,y:y+cy};
+  Object.assign(grid.style,{left:x+'px',top:y+'px',width:w+'px',gridTemplateColumns:`repeat(${cols},1fr)`});
+  box={s,x:x+cx,y:y+cy,list,cols,mid,top:y0,bottom:y1};
 }
 let peekOf=null;
 function show(b){
@@ -330,7 +405,9 @@ function show(b){
   peek.hidden=false;
   const r=b.getBoundingClientRect(),o=hall.getBoundingClientRect(),pw=peek.offsetWidth,ph=peek.offsetHeight;
   let x=r.right-o.left+10;if(x+pw>W-12)x=r.left-o.left-pw-10;
-  peek.style.left=clamp(x,12,W-pw-12)+'px';peek.style.top=clamp(r.top-o.top+r.height/2-ph/2,60,H-ph-12)+'px';
+  peek.style.left=clamp(x,12,W-pw-12)+'px';
+  const fits=box.bottom-box.top>=ph+8; // 제목과 부위 단추를 가리지 않는다
+  peek.style.top=clamp(r.top-o.top+r.height/2-ph/2,fits?box.top+4:60,(fits?box.bottom-4:H-12)-ph)+'px';
 }
 grid.addEventListener('click',e=>{const b=e.target.closest('button');if(b){play(false);show(b)}});
 parts.addEventListener('click',e=>{const i=chips.indexOf(e.target.closest('button'));if(i>=0){play(false);show(null);light(i)}});
@@ -341,13 +418,12 @@ function moves(now){
   // 한 동작에서 물러나면 전체가 보인다
   const k=smooth(span(t,.06,.46)),S=solo.offsetHeight,Z=S/box.s*.95;
   const s=Math.exp(mix(Math.log(Z),0,k)),dx=(W/2-box.x)*(1-k),dy=(H*.54-box.y)*(1-k);
-  grid.style.transform=`translate(${dx}px,${dy}px) scale(${s})`;
-  const a=smooth(span(k,.12,.5));grid.style.opacity=a;grid.style.pointerEvents=k>.98?'':'none';
-  solo.style.opacity=1-smooth(span(k,.15,.45));
+  const dt=Math.min(now-last,100);last=now; // 다른 탭에 다녀와도 건너뛰지 않는다
+  mural.draw(smooth(span(k,.12,.5)),s,dx,dy,dt);grid.style.visibility=k>.98?'visible':'hidden';
+  const lone=1-smooth(span(k,.15,.45));solo.style.opacity=lone;solo.style.visibility=lone?'visible':'hidden';
   solo.style.transform=`translate(-50%,-50%) scale(${s/Z})`;
   if(k<.5)lat.draw(solo,still?1:rep(now/2600));
   parts.style.opacity=smooth(span(k,.8,1));parts.style.visibility=k>.8?'visible':'hidden';
-  const dt=Math.min(now-last,100);last=now; // 다른 탭에 다녀와도 건너뛰지 않는다
   if(k<1){if(peekOf)show(null);if(playing){if(part)light(0);spent=0}}
   else if(playing&&(spent+=dt)>=HOLD)light((part+1)%PARTS.length);
   fill.style.transform=`scaleX(${(part+spent/HOLD)/PARTS.length})`;
@@ -467,7 +543,7 @@ function paint(){
 }
 
 /* ---------- 보이는 구역만 그린다 ---------- */
-const live=new Set(),clips={set:[curl],moves:[lat]},seen=new IntersectionObserver(es=>es.forEach(e=>{
+const live=new Set(),clips={set:[curl],moves:[lat,mural]},seen=new IntersectionObserver(es=>es.forEach(e=>{
   const id=e.target.id;
   e.isIntersecting?live.add(id):live.delete(id);
   (clips[id]||[]).forEach(c=>e.isIntersecting?c.load():c.drop());
@@ -513,9 +589,10 @@ mail.addEventListener('click',async e=>{
   clearTimeout(mailWait);mailWait=setTimeout(()=>{mail.textContent=MAIL},1600);
 });
 
-let t=null;
+let t=null;window.sceneNow=()=>t;
 const goal=()=>along(clamp(-set.getBoundingClientRect().top,0,pace.at(-1)[1]),1,0);
 function frame(now){
+  if(rushTill>0&&!rushing()){rushTill=-1e4;root.classList.remove('rush')}
   if(live.has('set')){
     const to=t===null?count(now,goal()):gate(now,count(now,goal()));
     t=t===null||still?to:t+(to-t)*.16;

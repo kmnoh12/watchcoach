@@ -113,9 +113,9 @@ section .fine{font-size:clamp(12px,.9vw,14px);font-weight:500;letter-spacing:-.0
 .head h2{font-size:clamp(38px,4.4vw,72px);font-variant-numeric:tabular-nums}
 .head p{color:#d3cfc6}
 .solo{left:50%;top:54%;width:auto;height:74vh;transform-origin:50% 50%;z-index:2;pointer-events:none;-webkit-mask:linear-gradient(#0000,#000 9%,#000 93%,#0000);mask:linear-gradient(#0000,#000 9%,#000 93%,#0000)}
-.grid{display:grid;will-change:transform,opacity}
-.grid button{all:unset;cursor:pointer;aspect-ratio:1;background:url(img/wall.webp) 0 0/1600% 1600%;transition:opacity .45s}
-.grid button.off{opacity:.1}
+.mural{inset:0;width:100%;height:100%;pointer-events:none}
+.grid{display:grid}
+.grid button{all:unset;cursor:pointer;aspect-ratio:1}
 .grid button:hover{outline:2px solid var(--aqua);outline-offset:-2px}
 .grid button:focus-visible{outline:3px solid var(--aqua);outline-offset:-3px}
 .parts{left:0;right:0;bottom:0;padding:10px calc(var(--edge) + 42px) max(20px,2.6vh) var(--edge);background:var(--bg,#34322e);display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px 0;z-index:3;transform:translateY(calc(var(--cut,0px)*-1))}
@@ -149,6 +149,8 @@ section .fine{font-size:clamp(12px,.9vw,14px);font-weight:500;letter-spacing:-.0
 .run canvas{position:absolute;inset:0;width:100%;height:100%;background:url(img/run.webp) center/contain no-repeat}
 .deck{grid-area:1/2/3/3;position:relative;width:var(--p);height:100%;margin:0 calc(var(--p)*-.11);overflow:clip}
 .deck img{width:100%;height:auto}
+/* 폰 틀 안쪽 모서리와 같은 곡률 */
+.phone .glass,.slab .glass,.scr>img{border-radius:5.5%/2.54%}
 .scr{position:absolute;left:14.181%;top:0;width:71.638%;margin-top:8.74%;aspect-ratio:1440/3120}
 .scr .live{position:absolute;inset:0;width:100%;height:100%}
 .scr>img{position:absolute;inset:0;width:100%;height:100%}
@@ -165,6 +167,14 @@ section .fine{font-size:clamp(12px,.9vw,14px);font-weight:500;letter-spacing:-.0
 
 @media(max-width:1100px){.cardio{--p:clamp(300px,37vw,430px)}.cardio p{font-size:clamp(14px,1.9vw,18px)}}
 
+/* 폰에서 연달아 튕길 때만 탭마다 한 번씩 걸린다 */
+.rush{scroll-snap-type:y proximity}
+.rush :is(.moves,.cardio,.stats,.more,.halt){scroll-snap-align:start;scroll-snap-stop:always}
+.rush{scroll-padding-top:0}
+.halt{position:absolute;left:0;width:1px;height:1px;pointer-events:none}
+.moves .halt{top:calc(var(--full,100vh)*1.05)}
+.cardio .halt{top:calc(100% - var(--full,100vh))}
+.stats .halt{top:calc(var(--full,100vh)*.98)}
 /* 통계 */
 .stats{height:calc(var(--full,100vh)*2);color:#fff}
 .hold{position:sticky;top:0;height:var(--full,100vh);overflow:hidden;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:center;padding-left:var(--edge)}
