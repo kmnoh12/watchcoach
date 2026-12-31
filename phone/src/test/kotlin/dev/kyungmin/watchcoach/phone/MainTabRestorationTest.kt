@@ -8,6 +8,7 @@ import dev.kyungmin.watchcoach.phone.ui.WorkoutActions
 import dev.kyungmin.watchcoach.phone.ui.WorkoutUiModel
 import dev.kyungmin.watchcoach.phone.ui.loadResultPresentation
 import java.time.Duration
+import java.time.YearMonth
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -44,6 +45,21 @@ class MainTabRestorationTest {
         val controller = Robolectric.buildActivity(MainActivity::class.java).create(state).start().resume().visible()
         try { assertEquals("HOME", field(controller.get(), "currentTab").toString()) }
         finally { controller.pause().stop().destroy() }
+    }
+
+    @Test fun theRecordsMonthSurvivesActivityRecreation() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).create().start().resume().visible()
+        try {
+            val lastMonth = YearMonth.now().minusMonths(1)
+            call(controller.get(), "showRecords")
+            MainActivity::class.java.getDeclaredField("recordMonth").apply { isAccessible = true }
+                .set(controller.get(), lastMonth)
+
+            controller.recreate()
+
+            assertEquals("RECORDS", field(controller.get(), "currentTab").toString())
+            assertEquals(lastMonth, field(controller.get(), "recordMonth"))
+        } finally { controller.pause().stop().destroy() }
     }
 
     @Test fun anExtendedRestRingKeepsItsTotalWhenTheActivityIsRecreated() {

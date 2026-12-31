@@ -404,6 +404,9 @@ class MainActivity : ComponentActivity() {
         }
         val openWorkout = intent.getBooleanExtra(EXTRA_OPEN_ACTIVE_WORKOUT, false)
         val restorationState = savedInstanceState.takeUnless { resetHome || openWorkout && activeWorkout != null }
+        restorationState?.getString(STATE_RECORD_MONTH)?.let { saved ->
+            runCatching { YearMonth.parse(saved) }.getOrNull()?.let { recordMonth = it }
+        }
         root = FrameLayout(this).apply { setBackgroundColor(bg) }
         AppTheme.addListener(themeListener)
         AppLanguage.addListener(languageListener)
@@ -490,6 +493,7 @@ class MainActivity : ComponentActivity() {
         }
         outState.putString(STATE_CALIBRATION_EXERCISE, selectedCalibrationExerciseId)
         if (currentScreen == Screen.ROOT && currentTab == RootTab.RECORDS) {
+            outState.putString(STATE_RECORD_MONTH, recordMonth.toString())
             visibleWorkoutResultSessionId?.let { outState.putString(STATE_VISIBLE_RESULT, it) }
         }
         super.onSaveInstanceState(outState)
@@ -3349,6 +3353,7 @@ class MainActivity : ComponentActivity() {
         private const val STATE_REST_RING_KEY = "restRingKey"
         private const val STATE_REST_RING_TOTAL_MS = "restRingTotalMs"
         private const val STATE_ROOT_TAB = "visibleRootTab"
+        private const val STATE_RECORD_MONTH = "recordMonth"
         private const val STATE_PLACE = "visiblePlace"
         private const val STATE_FREE_EXERCISES = "freeWorkoutExercises"
         private const val STATE_FREE_SUPERSETS = "freeWorkoutSupersets"
