@@ -513,16 +513,19 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
     }
 
     /** Once: sets an older rule kept out of progression are judged again, or their exercises would stay stuck one more session. */
-    private fun recheckHeldSets() {
-        if (prefs.getInt(PROGRESSION_TRUST, 1) >= 2) return
+    fun recheckHeldSets(): Boolean = synchronized(lock) {
+        if (prefs.getInt(PROGRESSION_TRUST, 1) >= 2) return@synchronized false
         val edit = prefs.edit()
+        var marked = false
         ExerciseHistoryStore(context).load().all.filter { log -> log.sets.any { it.completed && !it.progressionEligible } }
             .mapNotNullTo(mutableSetOf()) { it.sessionId }.forEach { session ->
                 val key = "session:$session"
                 val record = prefs.getString(key, null)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@forEach
                 edit.putString(key, record.put("projected", false).toString())
+                marked = true
             }
         check(edit.putInt(PROGRESSION_TRUST, 2).commit()) { "Failed to mark held sets" }
+        marked
     }
 
     fun recordHits(sessionId: String): List<Pair<String, RecordHit>> = synchronized(lock) {

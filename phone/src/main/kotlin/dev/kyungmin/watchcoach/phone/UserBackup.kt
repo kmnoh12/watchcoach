@@ -63,6 +63,10 @@ internal class UserBackup(private val context: Context, private val beforeStep: 
         writeSynced(journal()) { encode(previous, it) }
         try {
             apply(contents)
+            // The imported history can predate the new rule even if this phone already ran it.
+            // Finish before the first routine opens, including on phones without a watch.
+            val finished = FinishedWorkoutStore(context)
+            if (finished.recheckHeldSets()) finished.replay()
         } catch (error: Throwable) {
             runCatching { apply(previous); check(journal().delete()) }
                 .onFailure { Log.e(TAG, "rollback deferred to the next start", it) }

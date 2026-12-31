@@ -128,6 +128,48 @@ class BackupMoveTest {
         assertSame(before, shown())
     }
 
+    @Test fun oldHeldSetsAreRecheckedBeforeTheFirstTargetEvenOnAnAlreadyMigratedPhone() {
+        val finished = FinishedWorkoutStore(app)
+        val history = ExerciseHistoryStore(app)
+        val bench = history.load().all.single { it.sessionId == "s2" && it.exerciseId == "flat_bench" }
+        history.add(bench.copy(sets = bench.sets.map { it.copy(progressionEligible = false) }))
+        val old = exported()
+        finished.replay()
+        val expected = next()
+        assertEquals(2, app.getSharedPreferences("finished-workouts", 0).getInt("progression-trust", 0))
+        restore(old)
+        assertTrue(history.load().all.single { it.sessionId == "s2" && it.exerciseId == "flat_bench" }
+            .sets.all { it.progressionEligible })
+        assertEquals(expected, next())
+    }
+
+    @Test fun oneArmRestFollowsTheImportedRoutineAndItsOwnMigrationFlag() {
+        val store = RoutineLibraryStore(app)
+        store.load().getOrThrow()
+        val arm = WorkoutData.catalog.first { it.id == "one_arm_cable_lateral" }
+        routine.exercises.add(RoutineExercise(arm, mutableListOf(PlannedSet(5.0, 10)), 90))
+        store.save(RoutineLibrary(listOf(routine), listOf(custom))).getOrThrow()
+        val old = exported()
+        fun open(): RoutineExercise {
+            val library = store.load().getOrThrow()!!
+            val routines = mutableListOf<WorkoutRoutine>()
+            RoutineListEditor.applyRestoredLibrary(app, routines, library, { error("Unexpected replacement") }) {
+                store.save(library).isSuccess
+            }
+            return routines.single().exercises.last()
+        }
+        assertEquals(60, open().restSeconds)
+        restore(old)
+        assertEquals(60, open().restSeconds)
+        val chosen = store.load().getOrThrow()!!
+        chosen.routines.single().exercises.last().restSeconds = 90
+        store.save(chosen).getOrThrow()
+        val newer = exported()
+        wipe()
+        restore(newer)
+        assertEquals(90, open().restSeconds)
+    }
+
     @Test fun theFileCarriesNoSensorPathPackageOrHeartRateOfASet() {
         val prefs = UserBackup(app).read(ByteArrayInputStream(exported())).prefs
         val text = prefs.toString() + prefs.getValue("wear-sync").filterKeys { it.endsWith(":manifest") }.values.map { WireCodec.decode(it as String) }
