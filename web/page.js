@@ -61,6 +61,9 @@ function measure(){
   size={man:[m*.423,m],watch:[w*.8,w],phone:[p*1100/1900,p],pie:[Math.max(W,H)*.62,Math.max(W,H)*.62]};
   if(tall)size.pie=[W*1.25,W*1.25];
   for(const [k,el] of [['man',man],['watch',watch],['phone',phone],['pie',pie]]){el.style.width=size[k][0]+'px';el.style.height=size[k][1]+'px'}
+  // 첫 화면의 폰은 신청칸 바로 아래에서 시작한다
+  const top=Math.max(H*.38,intro.offsetTop+intro.offsetHeight+10);
+  PATH.tall.phone[0][2]=(top+size.phone[1]*.51)/H;PATH.tall.watch[0][2]=Math.max(.8,(top+size.phone[1]*.42)/H);
   wall();
 }
 const put=(el,k,[x,y,s])=>{
@@ -74,12 +77,12 @@ const PATH={
     watch:[[.1,.625,.63,.64],[.95,.72,.5,1.6],[1.35,.72,.5,1.6],[2.0,.82,.5,1],[4.7,.82,.5,1],[5.4,.51,.68,.5],[6.75,.51,.68,.5],[7.35,.7,.5,1.08]],
     phone:[[.15,.82,.6,1.16],[.95,1.0,1.8,1.16],[4.7,.8,1.8,1.45],[5.4,.8,.53,1.45],[6.75,.8,.53,1.45],[7.3,.8,-.95,1.45]]},
   tall:{man:[[1.25,.24,1.6,.8],[1.95,.24,.71,.86],[4.7,.24,.71,.86],[5.3,-.4,.72,.86]],
-    watch:[[.1,.24,.8,.52],[.95,.5,.66,1.2],[1.35,.5,.66,1.2],[1.95,.7,.71,.74],[4.7,.7,.71,.74],[5.4,.17,.9,.34],[6.75,.17,.9,.34],[7.35,.5,.62,1.08]],
-    phone:[[.15,.6,.73,1.02],[.95,.8,1.8,1.02],[4.7,.56,1.8,1.2],[5.4,.56,.75,1.2],[6.75,.56,.75,1.2],[7.3,.56,-.8,1.2]]}
+    watch:[[.1,.22,.9,.46],[.95,.5,.66,1.2],[1.35,.5,.66,1.2],[1.95,.7,.71,.74],[4.7,.7,.71,.74],[5.4,.17,.9,.34],[6.75,.17,.9,.34],[7.35,.5,.62,1.08]],
+    phone:[[.15,.6,.89,1.02],[.95,.8,1.8,1.02],[4.7,.56,1.8,1.2],[5.4,.56,.75,1.2],[6.75,.56,.75,1.2],[7.3,.56,-.8,1.2]]}
 };
 let shown=-1,done=null,restShown=-1;
 const pop=el=>!still&&el.animate([{transform:'scale(1.16)'},{transform:'scale(1)'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'});
-for(const id of ['wCount','pCount','pRow'])Object.assign($(id).style,{transformBox:'fill-box',transformOrigin:'50% 60%'});
+for(const id of ['wCount','pCount'])Object.assign($(id).style,{transformBox:'fill-box',transformOrigin:'50% 60%'});
 const LAND=6.05;
 
 function scene(t,now){
@@ -109,18 +112,24 @@ function scene(t,now){
     if(shown>=0&&n>shown&&t>1)pop($('wCount'));
     shown=n;
   }
-  if($('pRow').textContent!==String(row)){$('pRow').textContent=row;if(landed)pop($('pRow'))}
+  if($('pRow').textContent!==String(row)){
+    $('pRow').textContent=row;
+    // 앱은 세는 동안 '7 / 10'을, 끝나면 숫자만 칸 가운데에 둔다
+    $('pOf').textContent=row===''||landed?'':'/ 10';
+  }
 
-  // 워치의 숫자가 폰의 그 칸으로 날아간다
-  const f=span(t,5.5,LAND),k=smooth(f);
+  // 워치의 숫자가 곡선을 그리며 날아가 폰의 그 칸에 같은 크기로 앉는다. 좌표는 글자의 가운데와 밑선
+  const f=span(t,5.45,LAND);
   fly.style.visibility=f>0&&f<1?'visible':'hidden';
   if(f>0&&f<1){
-    const [ww,wh]=size.watch,[pw,phh]=size.phone;
+    const [ww,wh]=size.watch,[pw,phh]=size.phone,k=smooth(f),z=smooth(span(f,.2,1));
     const face=ww*.54682*w[2]/900,cell=pw*.71638*ph[2]/1440;
-    const A=[w[0]*W+(-.5+.22659)*ww*w[2]+350*face,w[1]*H+(-.5+.28127)*wh*w[2]+475*face,366*face];
-    const B=[ph[0]*W+(-.5+.14181)*pw*ph[2]+905*cell,ph[1]*H+(-.5+.0506)*phh*ph[2]+1889*cell,80*cell];
-    const px=mix(A[2],B[2],k)+Math.sin(f*Math.PI)*H*.05;
-    fly.style.transform=`translate(${mix(A[0],B[0],k)}px,${mix(A[1],B[1],k)-Math.sin(f*Math.PI)*H*.13}px) scale(${px/100}) translate(-50%,-50%)`;
+    const A=[w[0]*W+(-.5+.22659)*ww*w[2]+350*face,w[1]*H+(-.5+.28127)*wh*w[2]+604*face,366*face];
+    const B=[ph[0]*W+(-.5+.14181)*pw*ph[2]+987*cell,ph[1]*H+(-.5+.0506)*phh*ph[2]+1918*cell,80*cell];
+    const C=[mix(A[0],B[0],.55),Math.min(A[1],B[1])-H*.3];
+    const at=i=>(1-k)*(1-k)*A[i]+2*k*(1-k)*C[i]+k*k*B[i];
+    fly.setAttribute('stroke-width',Math.sin(f*Math.PI)*22);
+    fly.setAttribute('transform',`translate(${at(0)} ${at(1)}) scale(${mix(A[2],B[2],z)/100})`);
   }
 
   // 기록
@@ -261,6 +270,28 @@ document.querySelectorAll('[data-t]').forEach(a=>a.addEventListener('click',e=>{
   e.preventDefault();scrollTo({top:set.offsetTop+(set.offsetHeight-H)*a.dataset.t/END,behavior:still?'auto':'smooth'});
 }));
 document.querySelector('a[href="#moves"]').addEventListener('click',e=>{e.preventDefault();const m=$('moves');scrollTo({top:m.offsetTop+(m.offsetHeight-H)*.55,behavior:still?'auto':'smooth'})});
+
+/* ---------- 출시 문자 신청 ---------- */
+const form=$('notify'),tel=$('tel'),told=$('told'),terms=$('terms');
+tel.addEventListener('input',()=>{const d=tel.value.replace(/\D/g,'').slice(0,11);tel.value=[d.slice(0,3),d.slice(3,7),d.slice(7)].filter(Boolean).join('-')});
+$('why').addEventListener('click',()=>terms.showModal());
+form.addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(!/^010-\d{4}-\d{4}$/.test(tel.value)){told.textContent='휴대폰 번호를 확인해 주세요';tel.focus();return}
+  if(!$('agree').checked){told.textContent='동의에 체크해 주세요';$('agree').focus();return}
+  const b=form.querySelector('div button');b.disabled=true;told.textContent='';
+  try{
+    const r=await fetch('/api/notify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({phone:tel.value,agree:true})});
+    if(r.status===429)told.textContent='잠시 뒤에 다시 시도해 주세요';
+    else if(!r.ok)throw 0;
+    else{form.classList.add('done');told.textContent='신청했어요. 출시일에 문자로 알려드릴게요'}
+  }catch{told.textContent='신청하지 못했어요. 잠시 뒤에 다시 시도해 주세요'}
+  b.disabled=false;
+});
+document.querySelectorAll('a[href="#notify"]').forEach(a=>a.addEventListener('click',e=>{
+  e.preventDefault();scrollTo({top:0,behavior:'instant'});t=0;
+  intro.style.visibility='visible';tel.focus({preventScroll:true}); // 바로 잡아야 폰 자판이 올라온다
+}));
 
 let t=null;
 const goal=()=>clamp(-set.getBoundingClientRect().top/(set.offsetHeight-H))*END;

@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>워치코치</title>
-<meta name="description" content="워치가 횟수를 세고 폰이 기록하는 운동 앱입니다. 자동 횟수 측정, 세트 기록, 휴식 타이머, 3D 운동 256개를 담았습니다">
+<meta name="description" content="손목의 워치가 운동 횟수를 세서 폰에 기록해 주는 앱. 자동 횟수 측정, 세트 기록, 휴식 타이머, 3D 운동 256개">
 <meta name="theme-color" content="#63d6de">
 <meta property="og:type" content="website">
 <meta property="og:title" content="워치코치">
-<meta property="og:description" content="세는 건 워치가, 기록은 폰이">
+<meta property="og:description" content="손목의 워치가 운동 횟수를 세서 폰에 기록해 주는 앱">
 <meta property="og:url" content="https://watchcoach.pages.dev/">
 <meta property="og:image" content="https://watchcoach.pages.dev/img/share.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -27,7 +27,7 @@
   <nav aria-label="페이지 안">
     <a href="#count" data-t="2.6">자동 측정</a><a href="#log" data-t="6.25">세트 기록</a><a href="#routine">루틴</a><a href="#moves">3D 운동</a><a href="#cardio">유산소</a><a href="#stats">통계</a><a href="#faq">자주 묻는 질문</a>
   </nav>
-  <span class="soon">출시 예정</span>
+  <a class="soon" href="#notify">출시 알림</a>
 </header>
 <main>
 
@@ -37,27 +37,33 @@
     <div class="pie" id="pie"></div>
 
     <div class="intro" id="intro">
-      <h1>세는 건 워치가 <br>기록은 폰이</h1>
-      <p>워치를 차고 운동하면 횟수가 저절로 기록됩니다</p>
-      <p class="when"><b>플레이스토어 출시 예정</b>Android · Wear OS · 무료</p>
+      <h1>워치코치</h1>
+      <p>손목의 워치가 운동 횟수를 세서 <br>폰에 기록해 주는 앱이에요</p>
+      <div class="when"><svg class="play" viewBox="0 0 48 52" aria-hidden="true"><path fill="#4285f4" d="M4 3.2C3.3 4 3 5.100 3 6.500v39c0 1.400.3 2.500 1 3.300L25.500 26z"/><path fill="#34a853" d="M33 18.300 9.200 4.200C7.100 2.900 5.200 2.400 4 3.200L25.500 26z"/><path fill="#ea4335" d="M33 33.700 25.500 26 4 48.800c1.200.8 3.100.3 5.200-1z"/><path fill="#fbbc04" d="M42.600 23.300 33 18.300 25.500 26l7.500 7.700 9.600-5c3-1.600 3-3.800 0-5.400z"/></svg><p><b>1월 16일 출시 예정</b>Android · Wear OS · 무료</p></div>
+      <form class="notify" id="notify" novalidate>
+        <div><input id="tel" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="13" placeholder="010-0000-0000" aria-label="휴대폰 번호" aria-describedby="told"><button>출시 문자 받기</button></div>
+        <label><input id="agree" type="checkbox">만 14세 이상, 번호 수집과 문자 수신 동의</label>
+        <button type="button" class="link" id="why">자세히</button>
+        <p id="told" role="status"></p>
+      </form>
     </div>
 
     <div class="say" data-in="1.05" data-out="4.75">
       <h2>자동 <br>횟수 측정</h2>
       <ol id="steps">
-        <li>자세를 잡고 잠깐 멈추면 시작합니다</li>
-        <li>팔이 한 번 왕복하면 1회를 셉니다</li>
-        <li>세트가 끝나면 바로 휴식입니다</li>
+        <li>자세를 잡고 잠깐 멈추면 측정 시작</li>
+        <li>팔이 한 번 왕복할 때마다 1회</li>
+        <li>세트가 끝나면 바로 휴식</li>
       </ol>
-      <p class="fact">근력 운동 251개 중 207개를 자동으로 셉니다 <br>나머지는 횟수를 직접 입력합니다</p>
+      <p class="fact">근력 운동 251개 중 207개 자동 측정 <br>나머지는 횟수만 직접 입력하면 돼요</p>
     </div>
     <div class="say" data-in="5.2" data-out="6.85">
       <h2>세트 기록</h2>
-      <p>워치가 센 횟수가 폰에 바로 적힙니다 <br>지난번 기록도 같은 줄에 보입니다 <br>볼륨은 세트마다 더해집니다</p>
+      <p>워치가 센 횟수가 폰에 바로 적혀요 <br>지난번 기록도 같은 줄에서 볼 수 있어요</p>
     </div>
     <div class="say" data-in="7.3" data-out="8.5">
       <h2>휴식 타이머</h2>
-      <p>남은 시간과 다음 세트를 손목에서 봅니다 <br>10초씩 늘리거나 줄일 수 있습니다 <br>시간이 다 되면 진동으로 알려줍니다</p>
+      <p>남은 시간과 다음 세트를 손목에서 확인 <br>쉬는 시간이 끝나면 진동으로 알려줘요</p>
     </div>
 
     <div class="man" id="man"><canvas width="423" height="1000" role="img" aria-label="해머 컬을 하는 3D 인물"></canvas></div>
@@ -70,8 +76,8 @@
         <text id="pCount" x="1188" y="883" text-anchor="end" font-size="148" font-weight="700" fill="#63d6de">0</text>
         <rect x="58" y="1135" width="430" height="110" fill="#000"/>
         <text id="pHead" class="ko" x="64" y="1220" font-size="68" font-weight="700" fill="#f1f3f5">3세트 진행 중</text>
-        <rect x="858" y="1838" width="98" height="96" fill="#0b2a2d"/>
-        <text id="pRow" x="950" y="1917" text-anchor="end" font-size="80" font-weight="700" fill="#63d6de">0</text>
+        <rect x="862" y="1836" width="249" height="106" fill="#0b2a2d"/>
+        <text id="pSet" x="987" y="1918" text-anchor="middle" font-size="80" font-weight="700" fill="#63d6de"><tspan id="pRow">0</tspan><tspan id="pOf" dx="15" dy="-7" font-size="55" font-weight="400">/ 10</tspan></text>
         <g id="pDone" opacity="0"><rect x="1204" y="1814" width="86" height="86" rx="16" fill="#63d6de"/><path d="M1224 1858l17 18 31-36" fill="none" stroke="#071314" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></g>
         <rect x="1254" y="2514" width="72" height="60" fill="#000"/>
         <text id="pTotal" x="1323" y="2566" text-anchor="end" font-size="57" font-weight="700" fill="#63d6de">20</text>
@@ -113,7 +119,7 @@
         </g>
       </svg>
     </div>
-    <div class="fly" id="fly" aria-hidden="true">10</div>
+    <svg class="fly" aria-hidden="true"><text id="fly" text-anchor="middle" font-size="100" font-weight="700" fill="#63d6de">10</text></svg>
     <div class="dive" id="dive"></div>
   </div>
 </section>
@@ -122,7 +128,7 @@
   <img src="img/pair_routine.webp" width="2000" height="1900" alt="오래 쉰 루틴을 먼저 보여주는 홈 화면과 운동 목록이 담긴 루틴 화면" loading="lazy">
   <div class="txt rise">
     <h2>루틴과 <br>슈퍼세트</h2>
-    <p>원하는 운동을 담아 루틴을 만듭니다 <br>두 운동을 묶어 번갈아 할 수도 있습니다 <br>오래 쉰 루틴은 홈 맨 위에 보여줍니다</p>
+    <p>원하는 운동을 담아 나만의 루틴으로 <br>두 운동을 묶으면 번갈아 진행돼요 <br>오래 쉰 루틴은 홈 맨 위에 떠요</p>
   </div>
 </section>
 
@@ -130,7 +136,7 @@
   <div class="hall" id="hall">
     <div class="head">
       <h2>3D 운동 256개</h2>
-      <p>동작과 자극 부위를 3D로 보여줍니다 <br>운동을 누르면 움직입니다</p>
+      <p>동작과 자극 부위를 3D로 확인 <br>운동을 눌러 움직임을 보세요</p>
     </div>
     <canvas class="solo" id="solo" width="436" height="640" role="img" aria-label="랫풀다운 3D 동작"></canvas>
     <div class="grid" id="grid"></div>
@@ -142,7 +148,7 @@
 <section class="cardio" id="cardio" data-bg="#63d6de">
   <div class="txt rise">
     <h2>유산소</h2>
-    <p>러닝머신, 천국의 계단, 자전거를 기록합니다 <br>시간과 속도, 칼로리를 한 화면에서 봅니다</p>
+    <p>러닝머신, 천국의 계단, 실내 자전거 <br>시간과 속도, 칼로리를 한 화면에서 볼 수 있어요</p>
   </div>
   <div class="floor">
     <div class="run" id="run"></div>
@@ -154,8 +160,8 @@
   <div class="hold" id="hold">
     <h2>통계</h2>
     <img id="statsPhone" src="img/phone_stats.webp" width="1100" height="1900" alt="이번 주 볼륨 그래프와 근육 피로도가 보이는 통계 화면" loading="lazy">
-    <p class="near">많이 쓴 근육일수록 진해집니다 <br>쉬어 갈 부위가 한눈에 보입니다</p>
-    <p class="far">이번 주 볼륨을 지난주와 비교합니다 <br>근육 피로도는 기록으로 추정합니다</p>
+    <p class="near">많이 쓴 근육일수록 색이 진해져서 <br>오늘 쉴 부위를 고르기 쉬워요</p>
+    <p class="far">이번 주 볼륨을 지난주와 비교해 보세요 <br>근육 피로도는 기록으로 계산한 추정치예요</p>
   </div>
 </section>
 
@@ -163,14 +169,14 @@
   <div class="in rise">
     <h2>그 밖의 기능</h2>
     <dl>
-      <div><dt>다음 목표 제안</dt><dd>지난 기록을 바탕으로 다음 무게와 횟수를 제안합니다</dd></div>
-      <div><dt>한 팔 운동</dt><dd>한쪽이 끝나면 반대쪽을 이어서 셉니다</dd></div>
-      <div><dt>직접 만드는 운동</dt><dd>목록에 없는 운동도 이름을 붙여 기록할 수 있습니다</dd></div>
-      <div><dt>기록 달력</dt><dd>그날 한 운동과 세트를 날짜별로 다시 봅니다</dd></div>
-      <div><dt>kg와 lb</dt><dd>익숙한 단위로 볼 수 있습니다</dd></div>
-      <div><dt>라이트와 다크</dt><dd>폰 화면을 밝게도 어둡게도 쓸 수 있습니다</dd></div>
-      <div><dt>8개 언어</dt><dd>한국어, 영어, 일본어, 중국어 간체와 번체, 스페인어, 독일어, 포르투갈어를 지원합니다</dd></div>
-      <div><dt>백업</dt><dd>기록을 파일로 내보내고 다시 불러올 수 있습니다</dd></div>
+      <div><dt>다음 목표 제안</dt><dd>지난 기록을 바탕으로 다음 무게와 횟수를 제안해요</dd></div>
+      <div><dt>한 팔 운동</dt><dd>한쪽이 끝나면 반대쪽을 이어서 세요</dd></div>
+      <div><dt>직접 만드는 운동</dt><dd>목록에 없는 운동도 이름을 붙여 기록</dd></div>
+      <div><dt>기록 달력</dt><dd>그날 한 운동과 세트를 날짜별로 확인</dd></div>
+      <div><dt>kg와 lb</dt><dd>익숙한 단위로 표시</dd></div>
+      <div><dt>라이트와 다크</dt><dd>폰 화면을 밝게도 어둡게도</dd></div>
+      <div><dt>8개 언어</dt><dd>한국어, 영어, 일본어, 중국어 간체와 번체, 스페인어, 독일어, 포르투갈어</dd></div>
+      <div><dt>백업</dt><dd>기록을 파일로 내보내고 다시 불러올 수 있어요</dd></div>
     </dl>
   </div>
 </section>
@@ -185,13 +191,14 @@
       <details><summary>아이폰과 애플워치에서도 되나요?</summary><p>아직은 안 돼요. 지금은 Android 폰과 Wear OS 워치만 지원해요.</p></details>
       <details><summary>무료인가요?</summary><p>네, 첫 출시 버전은 무료예요. 광고와 결제가 없고 회원가입도 필요 없어요.</p></details>
       <details><summary>기록은 어디에 저장되나요?</summary><p>폰 안에 저장되고 개발자 서버로는 보내지 않아요. Android 설정에 따라 자동 백업될 수 있고, 파일로 직접 내보낼 수도 있어요.</p></details>
-      <details><summary>언제 출시하나요?</summary><p>플레이스토어 출시를 준비하고 있어요. 날짜는 아직 정해지지 않았어요.</p></details>
+      <details><summary>언제 출시하나요?</summary><p>1월 16일 출시를 목표로 준비하고 있어요. 구글 심사에 따라 조금 달라질 수 있어요. 번호를 남기면 출시일에 문자로 알려드려요.</p></details>
     </div>
   </div>
 </section>
 
 <section class="end" data-bg="#63d6de">
-  <h2 class="rise">플레이스토어 <br>출시 예정</h2>
+  <h2 class="rise">1월 16일 <br>출시 예정</h2>
+  <p><a href="#notify">출시 문자 받기</a></p>
   <img src="img/pair_end.webp" width="2000" height="1900" alt="같은 세트를 보여주는 워치코치 폰과 워치" loading="lazy">
   <footer>
     <p class="foot"><b>워치코치</b><a href="mailto:watchcoach.dev@gmail.com">watchcoach.dev@gmail.com</a><a href="https://kmnoh12.github.io/watchcoach/">개인정보처리방침</a></p>
@@ -199,6 +206,18 @@
   </footer>
 </section>
 </main>
+<dialog id="terms" aria-labelledby="termsT">
+  <h2 id="termsT">출시 문자 안내</h2>
+  <dl>
+    <dt>받는 정보</dt><dd>휴대폰 번호, 동의한 시각</dd>
+    <dt>쓰는 곳</dt><dd>워치코치 출시를 알리는 광고성 문자 발송</dd>
+    <dt>보관 기간</dt><dd>출시 문자를 보낸 뒤 30일 안에 삭제. 출시가 미뤄져도 2027년 6월 30일까지 삭제</dd>
+    <dt>보관 장소</dt><dd>미국 기업 Cloudflare의 서버. 신청할 때 인터넷으로 전송되며 한국 밖에 저장될 수 있어요</dd>
+    <dt>취소</dt><dd>watchcoach.dev@gmail.com으로 알려주면 바로 삭제해요</dd>
+  </dl>
+  <p>동의하지 않아도 되지만 그러면 출시 문자를 받을 수 없어요.</p>
+  <form method="dialog"><button>닫기</button></form>
+</dialog>
 <script src="moves.js"></script>
 <script src="page.js"></script>
 </body>
