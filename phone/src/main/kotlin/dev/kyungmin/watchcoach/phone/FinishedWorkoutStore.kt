@@ -676,10 +676,9 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         val snapshot = decode(record)
         val done = snapshot.plannedSets.filter { it.completed }
         val day = filedDay(record) ?: startDay(snapshot)
-        val analyses = SetAnalysisStore(context).readForSession(snapshot.sessionId, allowLegacyScan = false, savedSnapshot = snapshot).rows
         // An exercise the session skipped is not history: it would show as a "0회" day and push real sessions
         // out of the bounded history window.
-        ExerciseHistoryStore(context).addAll(ProgressionPlanStore(context).logs(snapshot, day, analyses).filter(::hasDoneSet))
+        ExerciseHistoryStore(context).addAll(ProgressionPlanStore(context).logs(snapshot, day).filter(::hasDoneSet))
         val volume = finishedVolume(snapshot)
         WorkoutLogStore(context).add(WorkoutLog(day, record.getString("title"), record.getInt("minutes"), done.count { it.cardioSettings == null },
             volume.knownKg, snapshot.sessionId, volume.totalKg != null))

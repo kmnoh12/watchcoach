@@ -92,25 +92,11 @@ object PhoneRepAnalyzer {
     }
 
     /**
-     * The watch count is what the user felt live, so the replay may confirm it but only replaces it when the
-     * watch clearly failed: no count, nothing counted although the replay found reps, or a gap that a rep or two
-     * of disagreement cannot explain. A small disagreement keeps the watch count.
+     * The watch count is what the user saw and felt live, so the replay never replaces it, however far apart they are.
+     * It only fills in a set the watch counted nothing in.
      */
-    fun replayMayConfirm(watchReps: Int?, replayReps: Int): Boolean {
-        if (watchReps == null || watchReps == replayReps) return true
-        if (watchReps == 0) return replayReps > 0
-        val larger = maxOf(watchReps, replayReps)
-        return kotlin.math.abs(replayReps - watchReps) >= maxOf(4, kotlin.math.ceil(0.4 * larger).toInt())
-    }
-
-    internal fun replayMayConfirm(profile: ExerciseTrackingProfile, watchReps: Int?, events: List<RepEvent>): Boolean {
-        if (!replayMayConfirm(watchReps, events.size)) return false
-        if (!profile.isSeatedChestPress || watchReps == null || watchReps <= events.size) return true
-        // Isolated returns can have good signal quality even when most of a set was missed.
-        // Require at least one consecutive pair before *lowering* a watch count, not to report the raw replay.
-        val maxGapNs = profile.maximumRepMs * 1_000_000L
-        return (1 until events.size).any { i -> events[i].endTimestampNs - events[i - 1].endTimestampNs in 1L..maxGapNs }
-    }
+    fun replayMayConfirm(watchReps: Int?, replayReps: Int): Boolean =
+        watchReps == null || watchReps == 0 || watchReps == replayReps
 
     fun analyze(
         document: SensorCaptureDocument,
@@ -196,7 +182,7 @@ object PhoneRepAnalyzer {
             watchDetectedReps = watchDetectedReps,
             phoneReanalyzedReps = events.size,
             confirmedReps = events.size.takeIf {
-                confidence >= 0.72 && it > 0 && replayMayConfirm(profile, watchDetectedReps, events) &&
+                confidence >= 0.72 && it > 0 && replayMayConfirm(watchDetectedReps, it) &&
                     (watchDetectedReps != 0 || hasMotionEvidence(records, events))
             },
             repSource = RepSource.CUSTOM_IMU,

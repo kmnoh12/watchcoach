@@ -111,32 +111,11 @@ class PressReturnCountPhaseTest {
         assertEquals(1, ForearmAxis.decode("garbage"))
     }
 
-    @Test fun replayOnlyOverrulesTheWatchWhenTheWatchClearlyFailed() {
-        assertTrue(PhoneRepAnalyzer.replayMayConfirm(null, 10))
+    @Test fun replayFillsAnUncountedSetButNeverReplacesAWatchCount() {
+        for (uncounted in listOf(null, 0)) assertTrue(PhoneRepAnalyzer.replayMayConfirm(uncounted, 10))
         assertTrue(PhoneRepAnalyzer.replayMayConfirm(10, 10))
-        assertFalse(PhoneRepAnalyzer.replayMayConfirm(12, 11), "one rep apart keeps the watch")
-        assertFalse(PhoneRepAnalyzer.replayMayConfirm(12, 9), "three apart keeps the watch")
-        assertTrue(PhoneRepAnalyzer.replayMayConfirm(4, 10))
-        assertTrue(PhoneRepAnalyzer.replayMayConfirm(1, 12))
-        assertTrue(PhoneRepAnalyzer.replayMayConfirm(0, 3))
-    }
-
-    @Test fun loweringAChestPressWatchCountNeedsAtLeastOneConsecutivePair() {
-        fun events(vararg endsMs: Long) = endsMs.mapIndexed { i, ms ->
-            val end = ms * 1_000_000L
-            RepEvent(i + 1, end - 1_000_000_000L, end - 500_000_000L, end, 1000, null, null, 0.2, 0.4, 0.90)
+        for ((watch, replay) in listOf(12 to 11, 12 to 9, 4 to 10, 1 to 12, 12 to 4)) {
+            assertFalse(PhoneRepAnalyzer.replayMayConfirm(watch, replay), "$watch on the watch, $replay in the replay")
         }
-        val chest = ExerciseTrackingProfiles.resolve("machine_chest_press_plate")
-        val sparse = events(7_000, 23_000)
-        assertFalse(PhoneRepAnalyzer.replayMayConfirm(chest, 11, sparse))
-        assertFalse(PhoneRepAnalyzer.replayMayConfirm(chest, 11, events(7_000)))
-        assertTrue(PhoneRepAnalyzer.replayMayConfirm(chest, 11, events(7_000, 7_000 + chest.maximumRepMs)))
-        assertFalse(PhoneRepAnalyzer.replayMayConfirm(chest, 11, events(7_000, 7_001 + chest.maximumRepMs)))
-        assertTrue(PhoneRepAnalyzer.replayMayConfirm(chest, 11, events(2_000, 18_000, 20_500)))
-        assertTrue(PhoneRepAnalyzer.replayMayConfirm(chest, null, sparse))
-        assertTrue(PhoneRepAnalyzer.replayMayConfirm(chest, 0, sparse))
-        assertTrue(PhoneRepAnalyzer.replayMayConfirm(chest, 2, sparse))
-        assertFalse(PhoneRepAnalyzer.replayMayConfirm(chest, 4, events(2_000, 4_000)))
-        assertTrue(PhoneRepAnalyzer.replayMayConfirm(ExerciseTrackingProfiles.resolve("machine_dip"), 11, sparse))
     }
 }

@@ -150,11 +150,11 @@ internal class ProgressionPlanStore(private val context: Context) {
         }
     }.getOrDefault(emptyMap())
 
-    fun logs(snapshot: WorkoutSnapshot, day: Long, analyses: Map<String, SetAnalysisUi> = emptyMap()): List<ExerciseLog> = synchronized(lock) {
-        projectLogs(snapshot, day, sessionMetadata(snapshot.sessionId), analyses)
+    fun logs(snapshot: WorkoutSnapshot, day: Long): List<ExerciseLog> = synchronized(lock) {
+        projectLogs(snapshot, day, sessionMetadata(snapshot.sessionId))
     }
 
-    internal fun projectLogs(snapshot: WorkoutSnapshot, day: Long, rawMetadata: String?, analyses: Map<String, SetAnalysisUi> = emptyMap()): List<ExerciseLog> {
+    internal fun projectLogs(snapshot: WorkoutSnapshot, day: Long, rawMetadata: String?): List<ExerciseLog> {
         val metadata = rawMetadata?.let(::JSONArray)
         // Sets added during the workout have no row of their own; the body weighed the same for them.
         val bodyWeight = metadata?.let { array -> (0 until array.length()).map { array.getJSONObject(it) }
@@ -170,12 +170,8 @@ internal class ProgressionPlanStore(private val context: Context) {
         return snapshot.plannedSets.filter { it.exerciseKind.cardioMachine == null }.groupBy { it.exerciseIndex }.map { (index, sets) ->
             ExerciseLog(sets.first().exerciseId, day, sets.sortedBy { it.setIndex }.map { set ->
                 val row = rowsBySet[set.setId]
-                val analysis = analyses[SetIdentity.key(set.exerciseId, set.setIndex, set.setId, set.attemptId)]
-                // The confidence is nearly a constant per exercise (lateral raises 0.59, shoulder presses 0.55), so a recount
-                // that agrees with the saved reps is enough on its own. Explicit manual input always wins.
-                val recounted = analysis?.phoneReps?.let { kotlin.math.abs(it - (set.performedReps ?: 0)) <= 1 } == true
-                val eligible = set.repSource != SetRepSource.ESTIMATED && (set.repSource == SetRepSource.MANUAL || recounted ||
-                    analysis?.repConfidence?.let { it.isFinite() && it >= 0.72 } != false)
+                // A count from the watch or the user is taken as it is. Only a set nobody counted says nothing about the next goal.
+                val eligible = set.repSource != SetRepSource.ESTIMATED
                 LoggedSet(set.weightKg, set.performedReps ?: 0, set.targetReps, set.setType == "WARMUP", set.completed,
                     set.performedReps != null, row?.getString("position")?.substringBefore(":")?.let { "$it:${set.setType}:${set.gripType}" }.orEmpty(),
                     // The ceiling the plan had. Reps already above it must not lift it, or the result shows another goal.
@@ -270,7 +266,7 @@ internal class ProgressionPlanStore(private val context: Context) {
          * 11: hinges, loaded small moves and bodyweight reps progress; kettlebells and plates have a step; the 20-rep ceiling
          *     ends with the big step; sets at or over the ceiling confirm a raise; a one-off set count still counts.
          * 12: the reps after a raise are rounded to the nearest; climbing sets raise the last one; only cable lateral raises and
-         *     rotations still keep their weight on a big step.
+         *     rotations still keep their weight on a big step; a step over 50% asks for 25 reps first.
          */
         private const val ENGINE_RULES = "rules12"
     }

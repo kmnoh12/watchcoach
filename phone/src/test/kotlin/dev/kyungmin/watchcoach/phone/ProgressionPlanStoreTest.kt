@@ -103,27 +103,12 @@ class ProgressionPlanStoreTest {
         store.prefill(r).getOrThrow()
         assertEquals(4, r.exercises[0].sets[1].targetReps)
     }
-    @Test fun sensorConfidenceCannotBlockAnExplicitManualConfirmation() {
-        val r = routine()
-        val snapshot = record(r)
-        val set = snapshot.plannedSets[1]
-        val analysis = SetAnalysisUi(set.exerciseId, "벤치", 1, 8, 5, null, 0.2,
-            repConfidence = 0.2, setId = set.setId, attemptId = set.attemptId)
-        val sensor = snapshot.copy(plannedSets = snapshot.plannedSets.map { it.copy(repSource = SetRepSource.PHONE_ANALYSIS) })
-        val store = ProgressionPlanStore(context)
-        assertFalse(store.logs(sensor, 1, mapOf(analysis.key to analysis)).single().sets[1].progressionEligible)
-        assertTrue(store.logs(snapshot, 1, mapOf(analysis.key to analysis)).single().sets[1].progressionEligible)
-    }
-    @Test fun aMatchingRecountConfirmsAWatchCountWhateverItsConfidence() {
+    @Test fun everyCountedSetDrivesTheNextGoalAndAnEstimatedOneDoesNot() {
         val snapshot = record(routine())
-        val set = snapshot.plannedSets[1]
-        val sensor = snapshot.copy(plannedSets = snapshot.plannedSets.map { it.copy(repSource = SetRepSource.WATCH) })
-        fun eligible(recount: Int): Boolean {
-            val analysis = SetAnalysisUi(set.exerciseId, "벤치", 1, 8, recount, null, 0.55,
-                repConfidence = 0.55, setId = set.setId, attemptId = set.attemptId)
-            return ProgressionPlanStore(context).logs(sensor, 1, mapOf(analysis.key to analysis)).single().sets[1].progressionEligible
-        }
-        assertEquals(listOf(true, true, true, false), listOf(8, 7, 9, 6).map(::eligible))
+        fun eligible(source: SetRepSource) = ProgressionPlanStore(context)
+            .logs(snapshot.copy(plannedSets = snapshot.plannedSets.map { it.copy(repSource = source) }), 1).single().sets[1].progressionEligible
+        for (source in listOf(SetRepSource.WATCH, SetRepSource.MANUAL, SetRepSource.PHONE_ANALYSIS)) assertTrue(eligible(source))
+        assertFalse(eligible(SetRepSource.ESTIMATED))
     }
     @Test fun setsHeldByTheOldRuleAreJudgedAgainOnce() {
         val snapshot = record(routine())

@@ -112,8 +112,14 @@ class ProgressionTargetsTest {
     @Test fun onlyCableLateralsAndRotationsStayOnABigStep() {
         fun on(equipment: String, pattern: String) = plan(5.0 to 20, 5.0 to 20, pattern = pattern).let { it.copy(key = it.key.copy(equipment = equipment)) }
         for ((equipment, pattern) in listOf("핀 머신" to "lateral_raise", "핀 머신" to "rear_delt", "케이블" to "rear_delt", "케이블" to "front_raise")) {
-            val free = on(equipment, pattern)
-            assertEquals(listOf(10.0, 5.0), next(free, log(free, 1), log(free, 2))!!.map { it.weightKg }, "$equipment $pattern")
+            // 5 -> 10 kg doubles the load, so 20 reps are not enough yet.
+            val twenty = on(equipment, pattern)
+            assertEquals(listOf(5.0 to 21, 5.0 to 20), next(twenty, log(twenty, 1), log(twenty, 2))!!.map { it.weightKg to it.targetReps }, "$equipment $pattern")
+            val free = twenty.copy(sets = twenty.sets.map { it.copy(targetReps = 25) })
+            assertEquals(listOf(10.0 to 13, 5.0 to 25), next(free, log(free, 1), log(free, 2))!!.map { it.weightKg to it.targetReps }, "$equipment $pattern")
+            // 20 -> 25 kg is a quarter more: 20 reps still do.
+            val quarter = twenty.copy(sets = twenty.sets.map { it.copy(weightKg = 20.0) })
+            assertEquals(listOf(25.0 to 16, 20.0 to 20), next(quarter, log(quarter, 1), log(quarter, 2))!!.map { it.weightKg to it.targetReps }, "$equipment $pattern")
         }
         val lateral = on("케이블", "lateral_raise")
         assertEquals(listOf(5.0, 5.0), next(lateral, log(lateral, 1), log(lateral, 2))!!.map { it.weightKg })
@@ -378,16 +384,16 @@ class ProgressionTargetsTest {
             val result = next(p, log(p, 1), log(p, 2))!!.single()
             assertEquals(weight, result.weightKg)
             assertEquals(reps + 1, result.targetReps)
-            assertEquals(20, result.upperReps)
+            assertEquals(if (weight == 5.0) 25 else 20, result.upperReps)
         }
         val dumbbell = plan(4.0 to 12, pattern = "lateral_raise").let { it.copy(key = it.key.copy(equipment = "덤벨")) }
         assertEquals(13, next(dumbbell, log(dumbbell), increment = ProgressionDefaults.increment("덤벨"))!!.single().targetReps)
     }
-    @Test fun twentyRepsStillRequiresTheConfiguredStreakBeforeRaising() {
-        val p = plan(5.0 to 20, pattern = "curl")
+    @Test fun theExtendedCeilingStillRequiresTheConfiguredStreakBeforeRaising() {
+        val p = plan(5.0 to 25, pattern = "curl")
         assertEquals(5.0, next(p, log(p))!!.single().weightKg)
         assertEquals(10.0, next(p, log(p, 1), log(p, 2))!!.single().weightKg)
-        assertEquals(5.0, next(p, log(p, 1, listOf(19)), log(p, 2))!!.single().weightKg)
+        assertEquals(5.0, next(p, log(p, 1, listOf(24)), log(p, 2))!!.single().weightKg)
         val assisted = p.copy(load = ProgressionLoad.ASSISTANCE)
         assertEquals(0.0, next(assisted, log(assisted, 1), log(assisted, 2))!!.single().weightKg)
     }

@@ -518,7 +518,7 @@ internal fun loadResultPresentation(context: Context, sessionId: String): Result
     // A day the user keeps out of the routine changes no next target.
     val nextGoals = if (progressionSettings.enabled && CarryOverStore(context).carries(sessionId)) {
         val currentDay = evidence.epochDay ?: date.toLocalDate().toEpochDay()
-        val currentLogs = ProgressionPlanStore(context).logs(current, currentDay, analyses)
+        val currentLogs = ProgressionPlanStore(context).logs(current, currentDay)
         val earlierHistory = store.historyForRecords().all.filter {
             it.sessionId != current.sessionId && (it.startedAtMs == 0L || it.startedAtMs < current.startedAtMs)
         }

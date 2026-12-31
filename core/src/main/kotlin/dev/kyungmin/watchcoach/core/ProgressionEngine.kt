@@ -90,13 +90,19 @@ class ProgressionEngine {
             // Compare the actual hardware stage (including snapping), in either load direction.
             // Confirming a step confirms availability, not that a large relative jump is easy.
             // A plate hung on the body is a small part of what is lifted, so it is never a large jump.
-            val largeJump = plan.load != ProgressionLoad.BODYWEIGHT && plan.load != ProgressionLoad.WEIGHTED_BODYWEIGHT && !increment.needsConfirmation &&
-                weight != null && weight > 0.0 && nextWeight != null &&
-                kotlin.math.abs(nextWeight - weight) > weight * 0.15
+            val jump = if (plan.load != ProgressionLoad.BODYWEIGHT && plan.load != ProgressionLoad.WEIGHTED_BODYWEIGHT && !increment.needsConfirmation &&
+                weight != null && weight > 0.0 && nextWeight != null) kotlin.math.abs(nextWeight - weight) / weight else 0.0
+            // 5 -> 10 kg doubles the load, 20 -> 25 kg adds a quarter: 20 reps at 5 kg are worth about 3 at 10 kg, 25 about 13.
+            val ceiling = when {
+                jump <= 0.15 + 1e-9 -> upper
+                jump > 0.5 + 1e-9 && plan.load == ProgressionLoad.EXTERNAL &&
+                    !ProgressionDefaults.keepsWeightOnBigStep(plan.pattern, plan.key.equipment) -> maxOf(upper, 25)
+                else -> maxOf(upper, 20)
+            }
             val reps = if (previous.progressionEligible && previous.reps > 0) previous.reps
                 else previous.targetReps ?: set.targetReps
             set.copy(weightKg = weight, targetReps = reps,
-                upperReps = if (largeJump) maxOf(upper, 20) else upper)
+                upperReps = ceiling)
         }.toMutableList()
         val groups = targets.indices.groupBy { targets[it].weightKg }
             .entries.sortedByDescending { if (plan.load == ProgressionLoad.ASSISTANCE) -(it.key ?: 0.0) else it.key ?: 0.0 }

@@ -51,7 +51,7 @@ object ProgressionDefaults {
         "front_raise", "shrug", "calf", "forearm", "core_flexion", "core_stability", "core_rotation")
     /**
      * Only cable lateral raises and cable external rotations keep their weight when one step is more than 15% of the load
-     * (5 -> 10 kg). Every other exercise is raised, whatever the step.
+     * (5 -> 10 kg). Every other exercise is raised, after more reps the bigger the step is.
      */
     fun keepsWeightOnBigStep(pattern: String, equipment: String) = equipment == "케이블" && (pattern == "lateral_raise" || pattern == "rotation")
     /** Without added weight these only gain reps, also past the usual ceiling. */

@@ -1766,7 +1766,7 @@ class MainActivity : ComponentActivity() {
             }?.let { exerciseIndex }
         } ?: return
         val today = java.time.Instant.ofEpochMilli(workout.startedAtMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
-        val log = ProgressionPlanStore(this).logs(workoutSnapshot(workout), today, workout.analyses)
+        val log = ProgressionPlanStore(this).logs(workoutSnapshot(workout), today)
             .firstOrNull { it.exerciseIndex == exerciseIndex } ?: return
         if (log.sets.none { it.completed && it.repsEntered }) return
         recordCheck = lifecycleScope.launch {
