@@ -91,9 +91,12 @@ class ScreenDefectTest {
     private fun aSqueezedViewerDrawsNoOverlappingText(name: String) {
         show(model(listOf(exercise("cable_external_rotation", "케이블 익스터널 로테이션"))))
         compose.onNodeWithTag("setRow-3").performScrollTo().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.45f, height / 2f)) }
-        compose.onNodeWithTag("setValueHero").assertExists()
+        compose.onNodeWithTag("setValueHero").assertIsDisplayed()
+        compose.onNodeWithTag("setRow-3").assertIsDisplayed()
+        compose.onNodeWithText("닫기").assertIsDisplayed()
+        compose.onNodeWithText("케이블 익스터널 로테이션").assertIsDisplayed()
         compose.onNodeWithText("Watch8 연결됨").assertDoesNotExist()
-        compose.onNodeWithContentDescription("케이블 익스터널 로테이션 정보", useUnmergedTree = true).assertExists()
+        compose.onNodeWithContentDescription("케이블 익스터널 로테이션 정보", useUnmergedTree = true).assertIsDisplayed()
         shot(name)
     }
     @Test @Config(qualifiers = "ko-rKR-w280dp-h653dp-xxhdpi") fun keypadPanel280() = aSqueezedViewerDrawsNoOverlappingText("keypad-280")

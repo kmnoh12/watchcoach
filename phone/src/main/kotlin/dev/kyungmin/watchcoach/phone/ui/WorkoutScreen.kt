@@ -747,6 +747,8 @@ fun ActiveWorkoutScreen(
                 sideKeypadPanel(screenWidth)
             }
         } else {
+            val minEditViewerHeight = 56.dp
+            val editTableHeaderRoom = 36.dp
             Column(Modifier.fillMaxSize().onGloballyPositioned { portraitTopPx = it.positionInRoot().y }) {
                 if (!keypadTakesAll) {
                     TopBar(model, elapsed, onBack = { if (closeEditor()) actions.onBack() }, onTogglePause = { closeEditor(); actions.onTogglePause() }, onMenu = { if (closeEditor()) actions.onMenu() }, onSelectExercise = ::goToExercise)
@@ -764,8 +766,8 @@ fun ActiveWorkoutScreen(
                     val viewerHeight = when {
                         lowWindow -> if (editing != null) 0.dp else minOf(strip, (maxHeight * 0.42f).coerceAtLeast(0.dp))
                         editing != null -> {
-                            val room = maxHeight - keypadRowRoom(fontScale) - 36.dp
-                            minOf(92.dp, room).takeIf { it >= 56.dp } ?: 0.dp
+                            val room = maxHeight - keypadRowRoom(fontScale) - editTableHeaderRoom
+                            minOf(92.dp, room).takeIf { it >= minEditViewerHeight } ?: 0.dp
                         }
                         restExpanded -> (screenHeight - 606.dp).coerceIn(minRestViewer, maxRestViewer)
                         // Enlarged text makes the set rows taller: the viewer gives up height so the current set stays in view.
@@ -816,12 +818,20 @@ fun ActiveWorkoutScreen(
                     BoxWithConstraints {
                         // The column has already measured the top bar, timer and rest strip.
                         val rowRoom = keypadRowRoom(androidx.compose.ui.platform.LocalDensity.current.fontScale)
-                        val maxPad = if (keypadTakesAll) maxHeight else (maxHeight - rowRoom).coerceAtLeast(100.dp)
+                        val padRoom = maxHeight - rowRoom
+                        val padRoomWithViewer = padRoom - editTableHeaderRoom - minEditViewerHeight
+                        // Keep the exercise title and info button where the keys and footer can fit below them.
+                        val keepViewer = !lowWindow && current?.cardio == null && padRoomWithViewer >= 330.dp
+                        val maxPad = when {
+                            keypadTakesAll -> maxHeight
+                            keepViewer -> padRoomWithViewer
+                            else -> padRoom.coerceAtLeast(100.dp)
+                        }
                         val compact = maxPad < 330.dp
                         val pad = Modifier.heightIn(max = maxPad)
                         keypad(
                             if (compact) pad else pad.verticalScroll(rememberScrollState()),
-                            compact, lowWindow || maxPad < 390.dp, screenHeight,
+                            compact, lowWindow || maxPad < 390.dp || (keepViewer && maxPad < 450.dp), screenHeight,
                         )
                     }
                 }
