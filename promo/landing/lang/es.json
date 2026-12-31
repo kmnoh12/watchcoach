@@ -7,7 +7,7 @@
 "rest.h":"Descanso","rest.p":"El tiempo restante y la próxima serie, en la muñeca <br>Una vibración te avisa cuando termina el descanso",
 "routine.h":"Rutinas y <br>superseries","routine.p":"Crea rutinas con los ejercicios que quieras <br>Une dos ejercicios y se irán alternando <br>La rutina que llevas más tiempo sin hacer sale primero",
 "moves.h":"256 ejercicios en 3D","moves.p":"Mira el movimiento y los músculos en 3D <br>Toca un ejercicio para verlo en acción",
-"parts":["Todo","Auto","Pecho","Espalda","Hombros","Bíceps","Tríceps","Piernas","Core","Cardio"],"auto":"Conteo automático","manual":"Registro manual",
+"parts":["Todo","Auto","Pecho","Espalda","Hombros","Tríceps","Bíceps","Piernas","Core","Cardio"],"auto":"Conteo automático","manual":"Registro manual",
 "cardio.h":"Cardio","cardio.p":"Cinta, escaladora y bicicleta estática <br>Tiempo, velocidad y calorías en una sola pantalla",
 "stats.h":"Estadísticas","stats.1":"Volumen frente a la semana pasada","stats.2":"Fatiga de cada músculo","stats.fine":"* La fatiga muscular es una estimación basada en tu registro",
 "more.h":"Más funciones","more":[["Próximo objetivo","Propone el peso y las repeticiones según tus registros"],["Ejercicios a un brazo","Al terminar un lado, sigue contando el otro"],["Tus propios ejercicios","Ponles nombre y regístralos aunque no estén en la lista"],["Calendario","Consulta los ejercicios y las series de cada día"],["kg y lb","En la unidad que uses"],["Claro y oscuro","Elige pantalla clara u oscura en el móvil"],["8 idiomas","Español, inglés, coreano, japonés, chino simplificado y tradicional, alemán y portugués"],["Copia de seguridad","Exporta tu registro a un archivo y vuelve a importarlo"]],

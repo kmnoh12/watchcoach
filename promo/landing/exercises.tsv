@@ -1,243 +1,244 @@
-pull_up	풀업	등, 이두	등	맨몸	auto	RESISTANCE
-assisted_pull_up	어시스티드 머신 풀업	등, 이두	등	머신	auto	RESISTANCE
-assisted_chin_up	어시스티드 머신 친업	등, 이두	등	머신	auto	RESISTANCE
-weighted_pull_up	중량 풀업	등, 이두	등	기타	auto	RESISTANCE
-lying_tbar_row	라잉 티바 로우	등, 이두	등	머신	auto	RESISTANCE
-lat_pull_down	랫풀다운	등, 이두	등	머신	auto	RESISTANCE
-machine_pulldown_pin	머신 풀다운(핀식)	등, 이두	등	머신	auto	RESISTANCE
-single_arm_machine_pulldown_pin	원암 머신 풀다운(핀식)	등, 이두	등	머신	auto	RESISTANCE
-machine_pulldown_plate	머신 풀다운(플레이트식)	등, 이두	등	머신	auto	RESISTANCE
-machine_front_pulldown_pin	머신 프론트 풀다운(핀식)	등, 이두	등	머신	auto	RESISTANCE
-machine_front_pulldown_plate	머신 프론트 풀다운(플레이트식)	등, 이두	등	머신	auto	RESISTANCE
-single_arm_machine_pulldown_plate	원암 머신 풀다운(플레이트식)	등, 이두	등	머신	auto	RESISTANCE
-reverse_lat_pull_down	언더 그립 랫풀다운	등, 이두	등	머신	auto	RESISTANCE
-one_arm_lat_pull_down	원암 랫풀다운	등, 이두	등	케이블	auto	RESISTANCE
-seated_row	머신 시티드 로우(핀식)	등, 이두	등	머신	auto	RESISTANCE
-single_arm_machine_seated_row	원암 머신 시티드 로우(핀식)	등, 이두	등	머신	auto	RESISTANCE
-single_arm_cable_seated_row	원암 케이블 시티드 로우	등, 이두	등	케이블	auto	RESISTANCE
-cable_seated_row	케이블 시티드 로우	등, 이두	등	케이블	auto	RESISTANCE
-barbell_row	바벨 로우	등, 이두	등	바벨	auto	RESISTANCE
-bent_over_dumbbell_row	덤벨 로우	등, 이두	등	덤벨	auto	RESISTANCE
-one_arm_dumbbell_row	원암 덤벨 로우	등, 이두	등	덤벨	auto	RESISTANCE
-ez_biceps_curl	이지바 바이셉 컬	이두	이두	바벨	auto	RESISTANCE
-barbell_biceps_curl	바벨 바이셉 컬	이두	이두	바벨	auto	RESISTANCE
-preacher_curl	머신 프리처 컬	이두	이두	머신	auto	RESISTANCE
-incline_curl	덤벨 인클라인 컬	이두	이두	덤벨	auto	RESISTANCE
-incline_hammer_curl	덤벨 인클라인 해머 컬	이두, 전완	이두	덤벨	auto	RESISTANCE
-dumbbell_curl	덤벨 바이셉 컬	이두	이두	덤벨	auto	RESISTANCE
-dumbbell_pullover	라잉 덤벨 풀오버	가슴, 등	가슴	덤벨	auto	RESISTANCE
-barbell_pullover	라잉 바벨 풀오버	가슴, 등	가슴	바벨	auto	RESISTANCE
 flat_bench	바벨 플랫 벤치 프레스	가슴, 삼두	가슴	바벨	auto	RESISTANCE
 incline_bench	바벨 인클라인 벤치 프레스	가슴, 삼두	가슴	바벨	auto	RESISTANCE
-chest_press	체스트 프레스(핀식)	가슴, 삼두	가슴	머신	auto	RESISTANCE
-dumbbell_bench	덤벨 벤치 프레스	가슴, 삼두	가슴	덤벨	auto	RESISTANCE
-machine_fly	머신 플라이	가슴	가슴	머신	auto	RESISTANCE
-cable_pushdown	케이블 스트레이트바 트라이셉 푸시다운	삼두	삼두	케이블	auto	RESISTANCE
-cable_overhead_extension	케이블 스트레이트바 오버헤드 트라이셉 익스텐션	삼두	삼두	케이블	auto	RESISTANCE
-single_arm_cable_overhead_extension	원암 케이블 오버헤드 익스텐션	삼두	삼두	케이블	auto	RESISTANCE
-rope_extension	케이블 로프 트라이셉 푸시다운	삼두	삼두	케이블	auto	RESISTANCE
-rope_overhead_extension	케이블 로프 오버헤드 트라이셉 익스텐션	삼두	삼두	케이블	auto	RESISTANCE
-dumbbell_triceps_extension	덤벨 트라이셉스 익스텐션	삼두	삼두	덤벨	auto	RESISTANCE
-machine_triceps_extension	머신 트라이셉스 익스텐션(핀식)	삼두	삼두	머신	auto	RESISTANCE
-ez_lying_extension	이지바 라잉 트라이셉스 익스텐션	삼두	삼두	바벨	auto	RESISTANCE
-external_rotation	케이블 익스터널 로테이션	어깨	어깨	케이블	auto	RESISTANCE
-single_arm_cable_external_rotation	원암 케이블 익스터널 로테이션	어깨	어깨	케이블	auto	RESISTANCE
-crossover_reverse_fly	케이블 리버스 플라이	어깨, 등	어깨	케이블	auto	RESISTANCE
-smith_shoulder_press	스미스 스탠딩 숄더 프레스	어깨, 삼두	어깨	머신	auto	RESISTANCE
-smith_seated_shoulder_press	스미스 시티드 숄더 프레스	어깨, 삼두	어깨	머신	auto	RESISTANCE
-machine_shoulder_press	머신 숄더 프레스(핀식)	어깨, 삼두	어깨	머신	auto	RESISTANCE
-dumbbell_shoulder_press	덤벨 숄더 프레스	어깨, 삼두	어깨	덤벨	auto	RESISTANCE
-dumbbell_lateral_raise	덤벨 레터럴 레이즈	어깨	어깨	덤벨	auto	RESISTANCE
-single_arm_dumbbell_lateral_raise	원암 덤벨 레터럴 레이즈	어깨	어깨	덤벨	auto	RESISTANCE
-one_arm_cable_lateral	원암 케이블 레터럴 레이즈	어깨	어깨	케이블	auto	RESISTANCE
-machine_reverse_fly	머신 리버스 플라이	어깨, 등	어깨	머신	auto	RESISTANCE
-single_arm_reverse_pec_deck	원암 머신 리버스 플라이	어깨, 등	어깨	머신	auto	RESISTANCE
-leg_press	머신 레그 프레스	하체	하체	머신		RESISTANCE
-seated_leg_curl	시티드 레그 컬	하체	하체	머신		RESISTANCE
-leg_extension	레그 익스텐션	하체	하체	머신		RESISTANCE
-hip_adduction	힙 어덕션(이너 타이)	하체	하체	머신		RESISTANCE
-hip_abduction	힙 어브덕션(아웃 타이)	하체	하체	머신		RESISTANCE
-push_up	푸시업	가슴, 삼두	가슴	맨몸	auto	RESISTANCE
-sit_up	싯업	코어	코어	맨몸	auto	RESISTANCE
-squat	스쿼트	대퇴사두, 둔근	하체	맨몸	auto	RESISTANCE
-barbell_squat	백 스쿼트	대퇴사두, 둔근	하체	바벨	auto	RESISTANCE
-front_squat	프런트 스쿼트	대퇴사두, 둔근	하체	바벨	auto	RESISTANCE
-goblet_squat	케틀벨 고블릿 스쿼트	대퇴사두, 둔근	하체	기타	auto	RESISTANCE
-dumbbell_goblet_squat	덤벨 고블릿 스쿼트	대퇴사두, 둔근	하체	덤벨	auto	RESISTANCE
-smith_squat	스미스 스쿼트	대퇴사두, 둔근	하체	머신	auto	RESISTANCE
 decline_barbell_bench_press	디클라인 바벨 벤치프레스	가슴	가슴	바벨	auto	RESISTANCE
-incline_dumbbell_bench_press	인클라인 덤벨 벤치프레스	가슴	가슴	덤벨	auto	RESISTANCE
-decline_dumbbell_bench_press	디클라인 덤벨 벤치프레스	가슴	가슴	덤벨	auto	RESISTANCE
-smith_flat_bench_press	스미스 플랫 벤치프레스	가슴	가슴	머신	auto	RESISTANCE
-smith_incline_bench_press	스미스 인클라인 벤치프레스	가슴	가슴	머신	auto	RESISTANCE
+floor_press_barbell	플로어 프레스(바벨)	가슴	가슴	바벨	auto	RESISTANCE
+guillotine_press	길로틴 프레스	가슴	가슴	바벨	auto	RESISTANCE
+chest_press	체스트 프레스(핀식)	가슴, 삼두	가슴	머신	auto	RESISTANCE
 machine_chest_press_plate	체스트 프레스(플레이트식)	가슴	가슴	머신	auto	RESISTANCE
 incline_machine_chest_press_pin	인클라인 체스트 프레스(핀식)	가슴	가슴	머신	auto	RESISTANCE
 incline_machine_chest_press_plate	인클라인 체스트 프레스(플레이트식)	가슴	가슴	머신	auto	RESISTANCE
 decline_machine_chest_press	디클라인 체스트 프레스	가슴	가슴	머신	auto	RESISTANCE
+dumbbell_bench	덤벨 벤치 프레스	가슴, 삼두	가슴	덤벨	auto	RESISTANCE
+incline_dumbbell_bench_press	인클라인 덤벨 벤치프레스	가슴	가슴	덤벨	auto	RESISTANCE
+decline_dumbbell_bench_press	디클라인 덤벨 벤치프레스	가슴	가슴	덤벨	auto	RESISTANCE
+hex_press	헥스 프레스	가슴	가슴	덤벨	auto	RESISTANCE
+single_arm_dumbbell_bench_press	원암 덤벨 벤치프레스	가슴	가슴	덤벨	auto	RESISTANCE
+smith_flat_bench_press	스미스 플랫 벤치프레스	가슴	가슴	머신	auto	RESISTANCE
+smith_incline_bench_press	스미스 인클라인 벤치프레스	가슴	가슴	머신	auto	RESISTANCE
 flat_machine_bench_press	머신 플랫 벤치 프레스	가슴	가슴	머신	auto	RESISTANCE
 incline_machine_bench_press_plate	머신 인클라인 벤치 프레스	가슴	가슴	머신	auto	RESISTANCE
 decline_machine_bench_press_plate	머신 디클라인 벤치 프레스	가슴	가슴	머신	auto	RESISTANCE
+landmine_press	랜드마인 프레스	가슴	가슴	바벨	auto	RESISTANCE
+single_arm_landmine_press	원암 랜드마인 프레스	가슴	가슴	바벨	auto	RESISTANCE
+machine_fly	머신 플라이	가슴	가슴	머신	auto	RESISTANCE
 cable_fly_high	케이블 플라이(하이)	가슴	가슴	케이블	auto	RESISTANCE
 cable_fly_mid	케이블 플라이(미들)	가슴	가슴	케이블	auto	RESISTANCE
 cable_fly_low	케이블 플라이(로우)	가슴	가슴	케이블	auto	RESISTANCE
 incline_dumbbell_fly	인클라인 덤벨 플라이	가슴	가슴	덤벨	auto	RESISTANCE
+push_up	푸시업	가슴, 삼두	가슴	맨몸	auto	RESISTANCE
 incline_push_up	인클라인 푸쉬업	가슴	가슴	맨몸	auto	RESISTANCE
 decline_push_up	디클라인 푸쉬업	가슴	가슴	맨몸	auto	RESISTANCE
 chest_dip	딥스	가슴, 삼두	가슴	맨몸	auto	RESISTANCE
 weighted_dip	중량 딥스	가슴, 삼두	가슴	기타	auto	RESISTANCE
-floor_press_barbell	플로어 프레스(바벨)	가슴	가슴	바벨	auto	RESISTANCE
-hex_press	헥스 프레스	가슴	가슴	덤벨	auto	RESISTANCE
-landmine_press	랜드마인 프레스	가슴	가슴	바벨	auto	RESISTANCE
-single_arm_landmine_press	원암 랜드마인 프레스	가슴	가슴	바벨	auto	RESISTANCE
-guillotine_press	길로틴 프레스	가슴	가슴	바벨	auto	RESISTANCE
-single_arm_dumbbell_bench_press	원암 덤벨 벤치프레스	가슴	가슴	덤벨	auto	RESISTANCE
+dumbbell_pullover	라잉 덤벨 풀오버	가슴, 등	가슴	덤벨	auto	RESISTANCE
+barbell_pullover	라잉 바벨 풀오버	가슴, 등	가슴	바벨	auto	RESISTANCE
+pull_up	풀업	등, 이두	등	맨몸	auto	RESISTANCE
+assisted_pull_up	어시스티드 머신 풀업	등, 이두	등	머신	auto	RESISTANCE
+assisted_chin_up	어시스티드 머신 친업	등, 이두	등	머신	auto	RESISTANCE
+weighted_pull_up	중량 풀업	등, 이두	등	기타	auto	RESISTANCE
 chin_up	친업	등, 이두	등	맨몸	auto	RESISTANCE
 neutral_grip_pull_up	뉴트럴그립 풀업	등, 이두	등	맨몸	auto	RESISTANCE
-straight_arm_pulldown	스트레이트 암 풀다운	등, 가슴	등	케이블	auto	RESISTANCE
-seated_cable_row_close	와이드 그립 케이블 시티드 로우	등	등	케이블	auto	RESISTANCE
-one_arm_cable_row	원암 케이블 로우	등	등	케이블	auto	RESISTANCE
+lat_pull_down	랫풀다운	등, 이두	등	머신	auto	RESISTANCE
+reverse_lat_pull_down	언더 그립 랫풀다운	등, 이두	등	머신	auto	RESISTANCE
+one_arm_lat_pull_down	원암 랫풀다운	등, 이두	등	케이블	auto	RESISTANCE
+v_bar_lat_pulldown	뉴트럴 그립 랫풀다운	등	등	머신	auto	RESISTANCE
+mag_grip_lat_pulldown	맥 그립 랫풀다운	등, 이두	등	머신	auto	RESISTANCE
+behind_neck_lat_pulldown	비하인드넥 랫풀다운	등	등	머신	auto	RESISTANCE
+wide_pulldown_machine	와이드 풀다운 머신	등, 이두	등	머신	auto	RESISTANCE
+rope_lat_pulldown	로프 랫풀다운	등	등	케이블	auto	RESISTANCE
+machine_pulldown_pin	머신 풀다운(핀식)	등, 이두	등	머신	auto	RESISTANCE
+single_arm_machine_pulldown_pin	원암 머신 풀다운(핀식)	등, 이두	등	머신	auto	RESISTANCE
+machine_pulldown_plate	머신 풀다운(플레이트식)	등, 이두	등	머신	auto	RESISTANCE
+single_arm_machine_pulldown_plate	원암 머신 풀다운(플레이트식)	등, 이두	등	머신	auto	RESISTANCE
+machine_front_pulldown_pin	머신 프론트 풀다운(핀식)	등, 이두	등	머신	auto	RESISTANCE
+machine_front_pulldown_plate	머신 프론트 풀다운(플레이트식)	등, 이두	등	머신	auto	RESISTANCE
+lying_tbar_row	라잉 티바 로우	등, 이두	등	머신	auto	RESISTANCE
 tbar_row_landmine	랜드마인 티바 로우	등	등	바벨	auto	RESISTANCE
-chest_supported_dumbbell_row	체스트 서포티드 덤벨 로우	등	등	덤벨	auto	RESISTANCE
-single_arm_chest_supported_dumbbell_row	원암 체스트 서포티드 덤벨 로우	등, 이두	등	덤벨	auto	RESISTANCE
+meadows_row	메도우스 로우	등	등	바벨	auto	RESISTANCE
+machine_tbar_row	머신 티바 로우	등	등	머신	auto	RESISTANCE
+seated_row	머신 시티드 로우(핀식)	등, 이두	등	머신	auto	RESISTANCE
+single_arm_machine_seated_row	원암 머신 시티드 로우(핀식)	등, 이두	등	머신	auto	RESISTANCE
 machine_row_plate	머신 시티드 로우(플레이트식)	등	등	머신	auto	RESISTANCE
 single_arm_plate_loaded_row	원암 머신 시티드 로우(플레이트식)	등, 이두	등	머신	auto	RESISTANCE
+single_arm_cable_seated_row	원암 케이블 시티드 로우	등, 이두	등	케이블	auto	RESISTANCE
+cable_seated_row	케이블 시티드 로우	등, 이두	등	케이블	auto	RESISTANCE
+seated_cable_row_close	와이드 그립 케이블 시티드 로우	등	등	케이블	auto	RESISTANCE
+one_arm_cable_row	원암 케이블 로우	등	등	케이블	auto	RESISTANCE
+barbell_row	바벨 로우	등, 이두	등	바벨	auto	RESISTANCE
+seal_row	씰 로우	등	등	바벨	auto	RESISTANCE
+inverted_row	인버티드 로우	등	등	맨몸	auto	RESISTANCE
+bent_over_dumbbell_row	덤벨 로우	등, 이두	등	덤벨	auto	RESISTANCE
+one_arm_dumbbell_row	원암 덤벨 로우	등, 이두	등	덤벨	auto	RESISTANCE
+chest_supported_dumbbell_row	체스트 서포티드 덤벨 로우	등	등	덤벨	auto	RESISTANCE
+single_arm_chest_supported_dumbbell_row	원암 체스트 서포티드 덤벨 로우	등, 이두	등	덤벨	auto	RESISTANCE
 high_row_machine	머신 하이 로우	등, 이두	등	머신	auto	RESISTANCE
 single_arm_high_row_machine	원암 머신 하이 로우	등, 이두	등	머신	auto	RESISTANCE
-seal_row	씰 로우	등	등	바벨	auto	RESISTANCE
-meadows_row	메도우스 로우	등	등	바벨	auto	RESISTANCE
-inverted_row	인버티드 로우	등	등	맨몸	auto	RESISTANCE
+straight_arm_pulldown	스트레이트 암 풀다운	등, 가슴	등	케이블	auto	RESISTANCE
+cable_pullover	케이블 풀오버	등, 가슴	등	케이블	auto	RESISTANCE
+machine_pullover	머신 풀오버	등, 가슴	등	머신	auto	RESISTANCE
 hyperextension	하이퍼익스텐션	등	등	머신		RESISTANCE
 good_morning	굿모닝	햄스트링, 둔근, 등	등	바벨	auto	RESISTANCE
 rack_pull	랙풀	등	등	바벨	auto	RESISTANCE
-cable_pullover	케이블 풀오버	등, 가슴	등	케이블	auto	RESISTANCE
-v_bar_lat_pulldown	뉴트럴 그립 랫풀다운	등	등	머신	auto	RESISTANCE
-mag_grip_lat_pulldown	맥 그립 랫풀다운	등, 이두	등	머신	auto	RESISTANCE
-machine_pullover	머신 풀오버	등, 가슴	등	머신	auto	RESISTANCE
-dumbbell_deadlift	덤벨 데드리프트	하체, 등	하체	덤벨	auto	RESISTANCE
-behind_neck_lat_pulldown	비하인드넥 랫풀다운	등	등	머신	auto	RESISTANCE
-wide_pulldown_machine	와이드 풀다운 머신	등, 이두	등	머신	auto	RESISTANCE
-machine_tbar_row	머신 티바 로우	등	등	머신	auto	RESISTANCE
+smith_shoulder_press	스미스 스탠딩 숄더 프레스	어깨, 삼두	어깨	머신	auto	RESISTANCE
+smith_seated_shoulder_press	스미스 시티드 숄더 프레스	어깨, 삼두	어깨	머신	auto	RESISTANCE
+machine_shoulder_press	머신 숄더 프레스(핀식)	어깨, 삼두	어깨	머신	auto	RESISTANCE
+machine_shoulder_press_plate	머신 숄더 프레스(플레이트식)	어깨	어깨	머신	auto	RESISTANCE
+viking_press	바이킹 프레스	어깨	어깨	머신	auto	RESISTANCE
+dumbbell_shoulder_press	덤벨 숄더 프레스	어깨, 삼두	어깨	덤벨	auto	RESISTANCE
+arnold_press	아놀드 프레스	어깨	어깨	덤벨	auto	RESISTANCE
+cuban_press	큐반 프레스	어깨	어깨	덤벨	auto	RESISTANCE
+single_arm_dumbbell_shoulder_press	원암 덤벨 숄더프레스	어깨	어깨	덤벨	auto	RESISTANCE
 barbell_overhead_press	스탠딩 바벨 오버헤드 프레스	어깨	어깨	바벨	auto	RESISTANCE
 seated_barbell_overhead_press	시티드 바벨 오버헤드 프레스	어깨	어깨	바벨	auto	RESISTANCE
-arnold_press	아놀드 프레스	어깨	어깨	덤벨	auto	RESISTANCE
-machine_shoulder_press_plate	머신 숄더 프레스(플레이트식)	어깨	어깨	머신	auto	RESISTANCE
+push_press	푸시 프레스	어깨	어깨	바벨		RESISTANCE
+bradford_press	브래드포드 프레스	어깨	어깨	바벨	auto	RESISTANCE
+dumbbell_lateral_raise	덤벨 레터럴 레이즈	어깨	어깨	덤벨	auto	RESISTANCE
+single_arm_dumbbell_lateral_raise	원암 덤벨 레터럴 레이즈	어깨	어깨	덤벨	auto	RESISTANCE
+one_arm_cable_lateral	원암 케이블 레터럴 레이즈	어깨	어깨	케이블	auto	RESISTANCE
 machine_lateral_raise	머신 레터럴 레이즈	어깨	어깨	머신	auto	RESISTANCE
 single_arm_machine_lateral_raise	원암 머신 레터럴 레이즈	어깨	어깨	머신	auto	RESISTANCE
-dumbbell_front_raise	덤벨 프론트 레이즈	어깨	어깨	덤벨	auto	RESISTANCE
-cable_front_raise	케이블 프론트 레이즈	어깨	어깨	케이블	auto	RESISTANCE
-single_arm_cable_front_raise	원암 케이블 프론트 레이즈	어깨	어깨	케이블	auto	RESISTANCE
-plate_front_raise	원판 프론트 레이즈	어깨	어깨	기타	auto	RESISTANCE
+crossover_reverse_fly	케이블 리버스 플라이	어깨, 등	어깨	케이블	auto	RESISTANCE
+machine_reverse_fly	머신 리버스 플라이	어깨, 등	어깨	머신	auto	RESISTANCE
+single_arm_reverse_pec_deck	원암 머신 리버스 플라이	어깨, 등	어깨	머신	auto	RESISTANCE
 dumbbell_rear_delt_fly	스탠딩 덤벨 리어델트 플라이	어깨	어깨	덤벨	auto	RESISTANCE
 seated_dumbbell_rear_delt_fly	시티드 덤벨 리어델트 플라이	어깨	어깨	덤벨	auto	RESISTANCE
 incline_dumbbell_rear_delt_fly	인클라인 덤벨 리어델트 플라이	어깨	어깨	덤벨	auto	RESISTANCE
 single_arm_cable_reverse_fly	원암 케이블 리버스 플라이	어깨, 등	어깨	케이블	auto	RESISTANCE
 face_pull	페이스풀	어깨	어깨	케이블	auto	RESISTANCE
+dumbbell_front_raise	덤벨 프론트 레이즈	어깨	어깨	덤벨	auto	RESISTANCE
+cable_front_raise	케이블 프론트 레이즈	어깨	어깨	케이블	auto	RESISTANCE
+single_arm_cable_front_raise	원암 케이블 프론트 레이즈	어깨	어깨	케이블	auto	RESISTANCE
+plate_front_raise	원판 프론트 레이즈	어깨	어깨	기타	auto	RESISTANCE
 barbell_shrug	바벨 슈러그	어깨, 승모	어깨	바벨		RESISTANCE
 dumbbell_shrug	덤벨 슈러그	어깨, 승모	어깨	덤벨		RESISTANCE
 machine_shrug	머신 슈러그	어깨, 승모	어깨	머신		RESISTANCE
 upright_row_barbell	바벨 업라이트 로우	어깨	어깨	바벨	auto	RESISTANCE
 upright_row_dumbbell	덤벨 업라이트 로우	어깨	어깨	덤벨	auto	RESISTANCE
 cable_upright_row	케이블 업라이트 로우	어깨	어깨	케이블	auto	RESISTANCE
+external_rotation	케이블 익스터널 로테이션	어깨	어깨	케이블	auto	RESISTANCE
+single_arm_cable_external_rotation	원암 케이블 익스터널 로테이션	어깨	어깨	케이블	auto	RESISTANCE
 landmine_shoulder_press	랜드마인 숄더프레스	어깨	어깨	바벨	auto	RESISTANCE
-viking_press	바이킹 프레스	어깨	어깨	머신	auto	RESISTANCE
-push_press	푸시 프레스	어깨	어깨	바벨		RESISTANCE
-bradford_press	브래드포드 프레스	어깨	어깨	바벨	auto	RESISTANCE
-cuban_press	큐반 프레스	어깨	어깨	덤벨	auto	RESISTANCE
-single_arm_dumbbell_shoulder_press	원암 덤벨 숄더프레스	어깨	어깨	덤벨	auto	RESISTANCE
-hammer_curl	해머 컬	이두, 전완	이두	덤벨	auto	RESISTANCE
-single_arm_dumbbell_curl	원암 덤벨 컬	이두	이두	덤벨	auto	RESISTANCE
-alternating_dumbbell_curl	교대 덤벨 컬	이두	이두	덤벨	auto	RESISTANCE
-single_arm_hammer_curl	원암 해머 컬	이두, 전완	이두	덤벨	auto	RESISTANCE
-alternating_hammer_curl	교대 해머 컬	이두, 전완	이두	덤벨	auto	RESISTANCE
-preacher_curl_dumbbell	프리처 컬(덤벨)	이두	이두	덤벨	auto	RESISTANCE
-single_arm_dumbbell_preacher_curl	원암 덤벨 프리처 컬	이두	이두	덤벨	auto	RESISTANCE
-single_arm_incline_bench_curl	덤벨 스탠딩 원암 인클라인 벤치 컬	이두	이두	덤벨	auto	RESISTANCE
-concentration_curl	컨센트레이션 컬	이두	이두	덤벨	auto	RESISTANCE
-cable_curl	케이블 컬	이두	이두	케이블	auto	RESISTANCE
-single_arm_cable_curl	원암 케이블 컬	이두	이두	케이블	auto	RESISTANCE
-rope_hammer_curl	로프 해머 컬	이두, 전완	이두	케이블	auto	RESISTANCE
-reverse_curl	리버스 컬	이두, 전완	이두	바벨	auto	RESISTANCE
-dumbbell_reverse_curl	덤벨 리버스 컬	이두, 전완	이두	덤벨	auto	RESISTANCE
-spider_curl	스파이더 컬	이두	이두	덤벨	auto	RESISTANCE
-drag_curl	바벨 드래그 컬	이두	이두	바벨	auto	RESISTANCE
-dumbbell_drag_curl	덤벨 드래그 컬	이두	이두	덤벨	auto	RESISTANCE
-cable_drag_curl	케이블 드래그 컬	이두	이두	케이블	auto	RESISTANCE
-zottman_curl	조트맨 컬	이두, 전완	이두	덤벨	auto	RESISTANCE
-bayesian_curl	베이시안 컬	이두	이두	케이블	auto	RESISTANCE
-single_arm_bayesian_curl	원암 베이시안 컬	이두	이두	케이블	auto	RESISTANCE
-cross_body_hammer_curl	크로스바디 해머 컬	이두, 전완	이두	덤벨	auto	RESISTANCE
+cable_pushdown	케이블 스트레이트바 트라이셉 푸시다운	삼두	삼두	케이블	auto	RESISTANCE
+rope_extension	케이블 로프 트라이셉 푸시다운	삼두	삼두	케이블	auto	RESISTANCE
 reverse_grip_pushdown	케이블 리버스그립 트라이셉 푸시다운	삼두	삼두	케이블	auto	RESISTANCE
 single_arm_cable_pushdown	원암 케이블 트라이셉 푸시다운	삼두	삼두	케이블	auto	RESISTANCE
+cable_overhead_extension	케이블 스트레이트바 오버헤드 트라이셉 익스텐션	삼두	삼두	케이블	auto	RESISTANCE
+single_arm_cable_overhead_extension	원암 케이블 오버헤드 익스텐션	삼두	삼두	케이블	auto	RESISTANCE
+rope_overhead_extension	케이블 로프 오버헤드 트라이셉 익스텐션	삼두	삼두	케이블	auto	RESISTANCE
+dumbbell_triceps_extension	덤벨 트라이셉스 익스텐션	삼두	삼두	덤벨	auto	RESISTANCE
+machine_triceps_extension	머신 트라이셉스 익스텐션(핀식)	삼두	삼두	머신	auto	RESISTANCE
+ez_lying_extension	이지바 라잉 트라이셉스 익스텐션	삼두	삼두	바벨	auto	RESISTANCE
 skullcrusher_barbell	스컬크러셔(바벨)	삼두	삼두	바벨	auto	RESISTANCE
 skullcrusher_dumbbell	스컬크러셔(덤벨)	삼두	삼두	덤벨	auto	RESISTANCE
-close_grip_bench_press	클로즈그립 벤치프레스	삼두	삼두	바벨	auto	RESISTANCE
-diamond_push_up	다이아몬드 푸쉬업	삼두	삼두	맨몸	auto	RESISTANCE
+tate_press	테이트 프레스	삼두	삼두	덤벨	auto	RESISTANCE
+rolling_triceps_extension	롤링 트라이셉스 익스텐션	삼두	삼두	덤벨	auto	RESISTANCE
 kickback_dumbbell	스탠딩 덤벨 킥백	삼두	삼두	덤벨	auto	RESISTANCE
 dumbbell_seated_kickback	덤벨 시티드 킥백	삼두	삼두	덤벨	auto	RESISTANCE
 single_arm_dumbbell_kickback	원암 덤벨 킥백	삼두	삼두	덤벨	auto	RESISTANCE
 kickback_cable	케이블 트라이셉스 킥백	삼두	삼두	케이블	auto	RESISTANCE
+close_grip_bench_press	클로즈그립 벤치프레스	삼두	삼두	바벨	auto	RESISTANCE
 jm_press	JM 프레스	삼두	삼두	바벨	auto	RESISTANCE
 smith_jm_press	스미스 JM 프레스	삼두	삼두	머신	auto	RESISTANCE
 smith_close_grip_bench_press	스미스 클로즈그립 벤치프레스	삼두	삼두	머신	auto	RESISTANCE
 smith_decline_close_grip_bench_press	스미스 디클라인 클로즈그립 벤치프레스	삼두	삼두	머신	auto	RESISTANCE
 machine_dip	머신 딥스	삼두, 가슴	삼두	머신	auto	RESISTANCE
 assisted_dip	어시스티드 딥스	삼두, 가슴	삼두	머신	auto	RESISTANCE
-tate_press	테이트 프레스	삼두	삼두	덤벨	auto	RESISTANCE
-rolling_triceps_extension	롤링 트라이셉스 익스텐션	삼두	삼두	덤벨	auto	RESISTANCE
-dumbbell_squat	덤벨 스쿼트	하체	하체	덤벨	auto	RESISTANCE
-hack_squat	핵스쿼트	하체	하체	머신		RESISTANCE
-pendulum_squat	펜듈럼 스쿼트	하체	하체	머신		RESISTANCE
-box_squat	박스 스쿼트	하체	하체	바벨	auto	RESISTANCE
+diamond_push_up	다이아몬드 푸쉬업	삼두	삼두	맨몸	auto	RESISTANCE
+ez_biceps_curl	이지바 바이셉 컬	이두	이두	바벨	auto	RESISTANCE
+barbell_biceps_curl	바벨 바이셉 컬	이두	이두	바벨	auto	RESISTANCE
+reverse_curl	리버스 컬	이두, 전완	이두	바벨	auto	RESISTANCE
+preacher_curl	머신 프리처 컬	이두	이두	머신	auto	RESISTANCE
+preacher_curl_dumbbell	프리처 컬(덤벨)	이두	이두	덤벨	auto	RESISTANCE
+single_arm_dumbbell_preacher_curl	원암 덤벨 프리처 컬	이두	이두	덤벨	auto	RESISTANCE
+single_arm_incline_bench_curl	덤벨 스탠딩 원암 인클라인 벤치 컬	이두	이두	덤벨	auto	RESISTANCE
+incline_curl	덤벨 인클라인 컬	이두	이두	덤벨	auto	RESISTANCE
+incline_hammer_curl	덤벨 인클라인 해머 컬	이두, 전완	이두	덤벨	auto	RESISTANCE
+dumbbell_curl	덤벨 바이셉 컬	이두	이두	덤벨	auto	RESISTANCE
+hammer_curl	해머 컬	이두, 전완	이두	덤벨	auto	RESISTANCE
+single_arm_dumbbell_curl	원암 덤벨 컬	이두	이두	덤벨	auto	RESISTANCE
+alternating_dumbbell_curl	교대 덤벨 컬	이두	이두	덤벨	auto	RESISTANCE
+single_arm_hammer_curl	원암 해머 컬	이두, 전완	이두	덤벨	auto	RESISTANCE
+alternating_hammer_curl	교대 해머 컬	이두, 전완	이두	덤벨	auto	RESISTANCE
+concentration_curl	컨센트레이션 컬	이두	이두	덤벨	auto	RESISTANCE
+dumbbell_reverse_curl	덤벨 리버스 컬	이두, 전완	이두	덤벨	auto	RESISTANCE
+spider_curl	스파이더 컬	이두	이두	덤벨	auto	RESISTANCE
+zottman_curl	조트맨 컬	이두, 전완	이두	덤벨	auto	RESISTANCE
+cross_body_hammer_curl	크로스바디 해머 컬	이두, 전완	이두	덤벨	auto	RESISTANCE
+cable_curl	케이블 컬	이두	이두	케이블	auto	RESISTANCE
+single_arm_cable_curl	원암 케이블 컬	이두	이두	케이블	auto	RESISTANCE
+rope_hammer_curl	로프 해머 컬	이두, 전완	이두	케이블	auto	RESISTANCE
+bayesian_curl	베이시안 컬	이두	이두	케이블	auto	RESISTANCE
+single_arm_bayesian_curl	원암 베이시안 컬	이두	이두	케이블	auto	RESISTANCE
+drag_curl	바벨 드래그 컬	이두	이두	바벨	auto	RESISTANCE
+dumbbell_drag_curl	덤벨 드래그 컬	이두	이두	덤벨	auto	RESISTANCE
+cable_drag_curl	케이블 드래그 컬	이두	이두	케이블	auto	RESISTANCE
+leg_press	머신 레그 프레스	하체	하체	머신		RESISTANCE
 leg_press_horizontal	수평 레그프레스(핀식)	하체	하체	머신		RESISTANCE
 single_leg_press	싱글 레그프레스	하체	하체	머신		RESISTANCE
-belt_squat	벨트 스쿼트	하체	하체	머신		RESISTANCE
-bulgarian_split_squat	불가리안 스플릿 스쿼트	하체	하체	덤벨	auto	RESISTANCE
-walking_lunge_dumbbell	워킹 런지(덤벨)	하체	하체	덤벨	auto	RESISTANCE
-walking_lunge_barbell	워킹 런지(바벨)	하체	하체	바벨	auto	RESISTANCE
-reverse_lunge	리버스 런지	하체	하체	덤벨	auto	RESISTANCE
-lateral_lunge	레터럴 런지	하체	하체	덤벨	auto	RESISTANCE
-curtsy_lunge	커티시 런지	하체	하체	덤벨	auto	RESISTANCE
-step_up	스텝업	하체	하체	덤벨	auto	RESISTANCE
-sissy_squat	시시 스쿼트	하체	하체	맨몸		RESISTANCE
-zercher_squat	저처 스쿼트	하체	하체	바벨	auto	RESISTANCE
-overhead_squat	오버헤드 스쿼트	하체	하체	바벨	auto	RESISTANCE
-cossack_squat	코사크 스쿼트	하체	하체	맨몸	auto	RESISTANCE
-romanian_deadlift_barbell	루마니안 데드리프트(바벨)	하체	하체	바벨	auto	RESISTANCE
-romanian_deadlift_dumbbell	루마니안 데드리프트(덤벨)	하체	하체	덤벨	auto	RESISTANCE
-stiff_leg_deadlift	스티프 레그 데드리프트	하체	하체	바벨	auto	RESISTANCE
-conventional_deadlift	컨벤셔널 데드리프트	하체	하체	바벨	auto	RESISTANCE
-sumo_deadlift	스모 데드리프트	하체	하체	바벨	auto	RESISTANCE
-trap_bar_deadlift	트랩바 데드리프트	하체	하체	기타	auto	RESISTANCE
+seated_leg_curl	시티드 레그 컬	하체	하체	머신		RESISTANCE
 lying_leg_curl	라잉 레그컬	하체	하체	머신		RESISTANCE
 standing_leg_curl	스탠딩 레그컬	하체	하체	머신		RESISTANCE
 nordic_curl	노르딕 컬	하체	하체	맨몸		RESISTANCE
+leg_extension	레그 익스텐션	하체	하체	머신		RESISTANCE
+hip_adduction	힙 어덕션(이너 타이)	하체	하체	머신		RESISTANCE
+hip_abduction	힙 어브덕션(아웃 타이)	하체	하체	머신		RESISTANCE
 hip_thrust_barbell	바벨 힙쓰러스트	하체	하체	바벨	auto	RESISTANCE
 hip_thrust_machine	머신 힙쓰러스트	하체	하체	머신		RESISTANCE
 glute_bridge	글루트 브릿지	하체	하체	맨몸		RESISTANCE
 cable_kickback_glute	케이블 킥백(덩키 킥)	하체	하체	케이블		RESISTANCE
 cable_glute_kickback	케이블 글루트 킥백	하체	하체	케이블		RESISTANCE
 machine_glute_kickback	머신 글루트 킥백	하체	하체	머신		RESISTANCE
+squat	스쿼트	대퇴사두, 둔근	하체	맨몸	auto	RESISTANCE
+barbell_squat	백 스쿼트	대퇴사두, 둔근	하체	바벨	auto	RESISTANCE
+front_squat	프런트 스쿼트	대퇴사두, 둔근	하체	바벨	auto	RESISTANCE
+smith_squat	스미스 스쿼트	대퇴사두, 둔근	하체	머신	auto	RESISTANCE
+dumbbell_squat	덤벨 스쿼트	하체	하체	덤벨	auto	RESISTANCE
+sissy_squat	시시 스쿼트	하체	하체	맨몸		RESISTANCE
+goblet_squat	케틀벨 고블릿 스쿼트	대퇴사두, 둔근	하체	기타	auto	RESISTANCE
+dumbbell_goblet_squat	덤벨 고블릿 스쿼트	대퇴사두, 둔근	하체	덤벨	auto	RESISTANCE
+hack_squat	핵스쿼트	하체	하체	머신		RESISTANCE
+pendulum_squat	펜듈럼 스쿼트	하체	하체	머신		RESISTANCE
+belt_squat	벨트 스쿼트	하체	하체	머신		RESISTANCE
+box_squat	박스 스쿼트	하체	하체	바벨	auto	RESISTANCE
+zercher_squat	저처 스쿼트	하체	하체	바벨	auto	RESISTANCE
+overhead_squat	오버헤드 스쿼트	하체	하체	바벨	auto	RESISTANCE
+bulgarian_split_squat	불가리안 스플릿 스쿼트	하체	하체	덤벨	auto	RESISTANCE
+cossack_squat	코사크 스쿼트	하체	하체	맨몸	auto	RESISTANCE
+walking_lunge_dumbbell	워킹 런지(덤벨)	하체	하체	덤벨	auto	RESISTANCE
+walking_lunge_barbell	워킹 런지(바벨)	하체	하체	바벨	auto	RESISTANCE
+reverse_lunge	리버스 런지	하체	하체	덤벨	auto	RESISTANCE
+lateral_lunge	레터럴 런지	하체	하체	덤벨	auto	RESISTANCE
+curtsy_lunge	커티시 런지	하체	하체	덤벨	auto	RESISTANCE
+step_up	스텝업	하체	하체	덤벨	auto	RESISTANCE
+dumbbell_deadlift	덤벨 데드리프트	하체, 등	하체	덤벨	auto	RESISTANCE
+conventional_deadlift	컨벤셔널 데드리프트	하체	하체	바벨	auto	RESISTANCE
+sumo_deadlift	스모 데드리프트	하체	하체	바벨	auto	RESISTANCE
+trap_bar_deadlift	트랩바 데드리프트	하체	하체	기타	auto	RESISTANCE
+romanian_deadlift_barbell	루마니안 데드리프트(바벨)	하체	하체	바벨	auto	RESISTANCE
+romanian_deadlift_dumbbell	루마니안 데드리프트(덤벨)	하체	하체	덤벨	auto	RESISTANCE
+stiff_leg_deadlift	스티프 레그 데드리프트	하체	하체	바벨	auto	RESISTANCE
 standing_calf_raise	스탠딩 카프레이즈	하체	하체	머신		RESISTANCE
 seated_calf_raise	시티드 카프레이즈	하체	하체	머신		RESISTANCE
 leg_press_calf_raise	레그프레스 카프레이즈	하체	하체	머신		RESISTANCE
+sit_up	싯업	코어	코어	맨몸	auto	RESISTANCE
 crunch	크런치	코어	코어	맨몸	auto	RESISTANCE
 cable_crunch	케이블 크런치	코어	코어	케이블	auto	RESISTANCE
 cable_seated_crunch	케이블 시티드 크런치	코어	코어	케이블	auto	RESISTANCE
 cable_standing_crunch	케이블 스탠딩 크런치	코어	코어	케이블	auto	RESISTANCE
+decline_sit_up	디클라인 싯업	코어	코어	맨몸	auto	RESISTANCE
+bicycle_crunch	바이시클 크런치	코어	코어	맨몸		RESISTANCE
+russian_twist	러시안 트위스트	코어	코어	맨몸	auto	RESISTANCE
+machine_torso_rotation	머신 토르소 로테이션	복사근, 코어	코어	머신		RESISTANCE
+woodchopper_cable	케이블 우드찹	코어	코어	케이블	auto	RESISTANCE
+pallof_press	팔로프 프레스	코어	코어	케이블	auto	RESISTANCE
 hanging_leg_raise	행잉 레그레이즈	코어	코어	맨몸		RESISTANCE
 hanging_knee_raise	행잉 니레이즈	코어	코어	맨몸		RESISTANCE
 lying_leg_raise	라잉 레그레이즈	코어	코어	맨몸		RESISTANCE
-decline_sit_up	디클라인 싯업	코어	코어	맨몸	auto	RESISTANCE
-russian_twist	러시안 트위스트	코어	코어	맨몸	auto	RESISTANCE
-machine_torso_rotation	머신 토르소 로테이션	복사근, 코어	코어	머신		RESISTANCE
+hanging_windshield_wiper	행잉 윈드실드 와이퍼	코어	코어	맨몸		RESISTANCE
 plank	플랭크	코어	코어	맨몸		HOLD
 side_plank	사이드 플랭크	코어	코어	맨몸		HOLD
 ab_wheel_rollout	앱휠 롤아웃	코어	코어	맨몸	auto	RESISTANCE
-woodchopper_cable	케이블 우드찹	코어	코어	케이블	auto	RESISTANCE
-pallof_press	팔로프 프레스	코어	코어	케이블	auto	RESISTANCE
 dead_bug	데드버그	코어	코어	맨몸		RESISTANCE
-bicycle_crunch	바이시클 크런치	코어	코어	맨몸		RESISTANCE
-hanging_windshield_wiper	행잉 윈드실드 와이퍼	코어	코어	맨몸		RESISTANCE
 hollow_hold	할로우 홀드	코어	코어	맨몸		HOLD
 wrist_curl	리스트 컬	전완	전완	바벨		RESISTANCE
 reverse_wrist_curl	리버스 리스트 컬	전완	전완	바벨		RESISTANCE
@@ -248,7 +249,6 @@ hang_clean	행 클린	전신	전신	바벨		RESISTANCE
 snatch	스내치	전신	전신	바벨		RESISTANCE
 thruster	쓰러스터	전신	전신	바벨	auto	RESISTANCE
 kettlebell_swing	케틀벨 스윙	전신	전신	기타	auto	RESISTANCE
-rope_lat_pulldown	로프 랫풀다운	등	등	케이블	auto	RESISTANCE
 cardio_treadmill	러닝머신		유산소	머신		TREADMILL
 cardio_incline	인클라인 러닝머신		유산소	머신		INCLINE_TREADMILL
 cardio_stairs	천국의 계단		유산소	머신		STAIRS

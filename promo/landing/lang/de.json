@@ -7,7 +7,7 @@
 "rest.h":"Pausentimer","rest.p":"Restzeit und nächster Satz am Handgelenk <br>Eine Vibration meldet das Ende der Pause",
 "routine.h":"Pläne und <br>Supersätze","routine.p":"Stell dir Pläne aus deinen Übungen zusammen <br>Zwei verbundene Übungen wechseln sich ab <br>Der am längsten pausierte Plan steht ganz oben",
 "moves.h":"256 Übungen in 3D","moves.p":"Bewegung und Muskeln in 3D ansehen <br>Tippe auf eine Übung, um sie abzuspielen",
-"parts":["Alle","Auto","Brust","Rücken","Schultern","Bizeps","Trizeps","Beine","Rumpf","Cardio"],"auto":"Zählt automatisch","manual":"Manuell erfassen",
+"parts":["Alle","Auto","Brust","Rücken","Schultern","Trizeps","Bizeps","Beine","Rumpf","Cardio"],"auto":"Zählt automatisch","manual":"Manuell erfassen",
 "cardio.h":"Cardio","cardio.p":"Laufband, Treppensteiger und Heimtrainer <br>Zeit, Tempo und Kalorien auf einem Bildschirm",
 "stats.h":"Statistik","stats.1":"Volumen im Vergleich zur Vorwoche","stats.2":"Ermüdung je Muskel","stats.fine":"* Die Muskelermüdung ist eine Schätzung aus deinem Protokoll",
 "more.h":"Weitere Funktionen","more":[["Nächstes Ziel","Schlägt Gewicht und Wiederholungen anhand deiner Werte vor"],["Einarmige Übungen","Nach der einen Seite wird die andere weitergezählt"],["Eigene Übungen","Auch Übungen, die nicht in der Liste stehen, benennen und erfassen"],["Trainingskalender","Übungen und Sätze für jeden Tag"],["kg und lb","In der Einheit, die du nutzt"],["Hell und dunkel","Heller oder dunkler Bildschirm auf dem Handy"],["8 Sprachen","Deutsch, Englisch, Koreanisch, Japanisch, Chinesisch (vereinfacht und traditionell), Spanisch, Portugiesisch"],["Backup","Protokoll als Datei exportieren und wieder importieren"]],

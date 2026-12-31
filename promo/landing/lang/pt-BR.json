@@ -7,7 +7,7 @@
 "rest.h":"Descanso","rest.p":"O tempo restante e a próxima série no pulso <br>Uma vibração avisa quando o descanso termina",
 "routine.h":"Rotinas e <br>bi-sets","routine.p":"Monte rotinas com os exercícios que quiser <br>Junte dois exercícios e eles se alternam <br>A rotina parada há mais tempo aparece primeiro",
 "moves.h":"256 exercícios em 3D","moves.p":"Veja o movimento e os músculos em 3D <br>Toque em um exercício para ver como se faz",
-"parts":["Tudo","Auto","Peito","Costas","Ombros","Bíceps","Tríceps","Pernas","Core","Cardio"],"auto":"Contagem automática","manual":"Registro manual",
+"parts":["Tudo","Auto","Peito","Costas","Ombros","Tríceps","Bíceps","Pernas","Core","Cardio"],"auto":"Contagem automática","manual":"Registro manual",
 "cardio.h":"Cardio","cardio.p":"Esteira, escada e bicicleta ergométrica <br>Tempo, velocidade e calorias em uma só tela",
 "stats.h":"Estatísticas","stats.1":"Volume em relação à semana passada","stats.2":"Fadiga de cada músculo","stats.fine":"* A fadiga muscular é uma estimativa com base nos seus registros",
 "more.h":"Mais recursos","more":[["Próxima meta","Sugere peso e repetições com base nos seus registros"],["Exercícios com um braço","Terminou um lado, a contagem segue no outro"],["Seus próprios exercícios","Dê um nome e registre o que não está na lista"],["Calendário","Veja os exercícios e as séries de cada dia"],["kg e lb","Na unidade que você usa"],["Claro e escuro","Escolha a tela clara ou escura no celular"],["8 idiomas","Português, inglês, coreano, japonês, chinês simplificado e tradicional, espanhol e alemão"],["Backup","Exporte seus registros para um arquivo e importe de novo"]],

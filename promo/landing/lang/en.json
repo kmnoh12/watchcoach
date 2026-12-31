@@ -7,7 +7,7 @@
 "rest.h":"Rest timer","rest.p":"See the time left and your next set on your wrist <br>A vibration tells you when rest is over",
 "routine.h":"Routines and <br>supersets","routine.p":"Build routines from the exercises you like <br>Pair two exercises and they alternate <br>The one you've rested longest from comes first",
 "moves.h":"256 exercises in 3D","moves.p":"See the movement and the muscles in 3D <br>Tap an exercise to watch it move",
-"parts":["All","Auto","Chest","Back","Shoulders","Biceps","Triceps","Legs","Core","Cardio"],"auto":"Automatic counting","manual":"Logged by hand",
+"parts":["All","Auto","Chest","Back","Shoulders","Triceps","Biceps","Legs","Core","Cardio"],"auto":"Automatic counting","manual":"Logged by hand",
 "cardio.h":"Cardio","cardio.p":"Treadmill, stair climber, stationary bike <br>Time, speed and calories on one screen",
 "stats.h":"Stats","stats.1":"Volume compared with last week","stats.2":"Fatigue for each muscle","stats.fine":"* Muscle fatigue is an estimate based on your workout log",
 "more.h":"More features","more":[["Next target","Suggests your next weight and reps from past workouts"],["One-arm exercises","Finish one side and it goes on counting the other"],["Your own exercises","Name and log anything that isn't in the list"],["Workout calendar","See each day's exercises and sets"],["kg and lb","Shown in the unit you use"],["Light and dark","Pick a light or dark phone screen"],["8 languages","English, Korean, Japanese, Simplified and Traditional Chinese, Spanish, German, Portuguese"],["Backup","Export your log to a file and import it again"]],

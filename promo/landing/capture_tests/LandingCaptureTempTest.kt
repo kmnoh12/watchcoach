@@ -192,9 +192,15 @@ abstract class LandingCapture(lang: String) {
         snap("stats")
     }
 
-    /** 운동 이름, 근육, 부위, 자동 측정 여부를 앱이 쓰는 판정 그대로 뽑는다. */
+    /** 운동 이름, 근육, 부위, 자동 측정 여부를 앱이 쓰는 판정 그대로, 앱 운동 목록에 나오는 순서로 뽑는다. */
     @Test fun list() {
-        File(out, "exercises.tsv").writeText(WorkoutData.catalog.joinToString("\n") {
+        val taxonomy = dev.kyungmin.watchcoach.core.ExerciseTaxonomy
+        val listed = WorkoutData.catalog.groupBy { it.bodyCategory }.toList().sortedBy { taxonomy.bodyRank(it.first) }.flatMap { (body, inBody) ->
+            dev.kyungmin.watchcoach.phone.LibraryGroups.of(inBody.map { it to taxonomy.section(body, it.pattern).first }) { taxonomy.section(body, it.pattern).second }
+                .flatMap { it.members }
+        }
+        check(listed.map { it.id }.toSet().size == WorkoutData.catalog.size && listed.size == WorkoutData.catalog.size)
+        File(out, "exercises.tsv").writeText(listed.joinToString("\n") {
             listOf(it.id, DisplayLabels.exerciseName(app, it), DisplayLabels.muscleLine(app, it.muscles), it.bodyCategory, it.equipment,
                 if (it.cardioMachine == null && ExerciseTrackingProfiles.resolve(it.id, it.name).mode != TrackingMode.MANUAL_REQUIRED) "auto" else "",
                 it.kind.name).joinToString("\t")

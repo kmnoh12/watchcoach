@@ -7,11 +7,7 @@ from PIL import Image
 S, COLS = 192, 16
 rows = [l.split("\t") for l in Path("promo/landing/exercises.tsv").read_text(encoding="utf-8").splitlines()]
 rows = [r for r in rows if r[6] != ""]
-# 부위가 흩어져 있어야 고를 때 벽 전체에서 불이 켜진다
-rows.sort(key=lambda r: __import__("hashlib").md5(r[0].encode()).hexdigest())
-first = next(i for i, r in enumerate(rows) if r[0] == "lat_pull_down")
-mid = 7 * COLS + 7
-rows[first], rows[mid] = rows[mid], rows[first]
+# 순서는 앱 운동 목록 그대로다(exercises.tsv를 앱의 정렬로 뽑는다)
 sheet = Image.new("RGB", (COLS * S, -(-len(rows) // COLS) * S), (52, 50, 46))
 out = Path("web/moves"); out.mkdir(exist_ok=True)
 for i, r in enumerate(rows):

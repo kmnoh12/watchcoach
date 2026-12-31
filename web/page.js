@@ -209,6 +209,7 @@ function iris(now,to,dt){
   const step=dt*slow(9)/.16;
   return clamp(end,t-step,t+step);
 }
+const brake=()=>{const st=document.documentElement.style;st.overflowY='hidden';setTimeout(()=>st.overflowY='',60)}; // 튕긴 힘이 남아 다음 탭까지 건너뛰지 않게
 function gate(now,to){
   if(scrollY!==wasY){way=scrollY>wasY?1:-1;wasY=scrollY}
   const dt=Math.min(now-gateClock,100);gateClock=now;
@@ -221,7 +222,8 @@ function gate(now,to){
   // 루틴 화면이 다 열릴 때까지도 구역 밖으로 나가지 않는다
   if(t<OPEN[1])openedAt=now;
   const want=guided&&(t<OPEN[1]||rushing()&&now-openedAt<900);
-  if(want!==spare){if(!want)settle();spare=want;stretch()}
+  if(want!==spare){if(!want){settle();if(rushing())brake()}spare=want;stretch()}
+  if(spare&&scrollY-set.offsetTop>pace.at(-1)[1]+H*8)settle(pace.at(-1)[1]+H*2);
   if(guided){
     if(stop<2)to=Math.min(to,REST[0]);
     if(t>6&&to>t)to=Math.min(to,t+dt*slow(t)/.16);
@@ -331,7 +333,7 @@ function scene(t,now){
 if(!KO)for(const m of window.MOVES)[m[1],m[2]='']=L.moves[m[0]];
 const DATA=window.MOVES,grid=$('grid'),hall=$('hall'),solo=$('solo'),peek=$('peek'),parts=$('parts');
 const lat=new Clip('lat_pull_down',436,640,4,32);
-const NAMES=say('parts',['전체','자동','가슴','등','어깨','이두','삼두','하체','코어','유산소']),PARTS=[()=>true,m=>m[4],...['가슴','등','어깨','이두','삼두','하체','코어','유산소'].map(p=>m=>m[3]===p)].map((f,i)=>[NAMES[i],f]);
+const NAMES=say('parts',['전체','자동','가슴','등','어깨','삼두','이두','하체','코어','유산소']),PARTS=[()=>true,m=>m[4],...['가슴','등','어깨','삼두','이두','하체','코어','유산소'].map(p=>m=>m[3]===p)].map((f,i)=>[NAMES[i],f]);
 const tiles=DATA.map((m,i)=>{
   const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',m[1]);
   b.m=m;b.at=i;b.on=1;return b;
@@ -361,7 +363,7 @@ const mural={canvas:$('mural'),key:'',
     }
     const from=rest?this.small:this.img,u=rest?p:192;
     box.list.forEach((b,i)=>{
-      const x=box.x+dx+((i%box.cols)-box.mid%box.cols-.5)*z,y=box.y+dy+(Math.floor(i/box.cols)-Math.floor(box.mid/box.cols)-.5)*z;
+      const x=box.x+dx+(Math.floor(i/box.rows)-Math.floor(box.mid/box.rows)-.5)*z,y=box.y+dy+(i%box.rows-box.mid%box.rows-.5)*z;
       if(x>W||y>H||x+z<0||y+z<0)return;
       g.globalAlpha=b.on;rest?g.drawImage(from,b.at%16*u,Math.floor(b.at/16)*u,u,u,Math.round(x*d)/d,Math.round(y*d)/d,p/d,p/d):g.drawImage(from,b.at%16*u,Math.floor(b.at/16)*u,u,u,x,y,z,z);
     });
@@ -387,12 +389,14 @@ function wall(){
   const top=hall.querySelector('.head'),y0=top.offsetTop+top.offsetHeight,y1=parts.offsetTop,h=y1-y0,w=W-(tall?20:W*.06);
   let cols=Math.ceil(Math.sqrt(256*w/h));
   while(Math.ceil(256/cols)*(w/cols)>h)cols++;
-  const s=w/cols,rows=Math.ceil(256/cols),mid=Math.floor(rows/2)*cols+Math.floor(cols/2);
-  const list=[...tiles],at=list.findIndex(b=>b.m[0]==='lat_pull_down');[list[at],list[mid]]=[list[mid],list[at]];
+  // 맨 왼쪽 줄부터 위에서 아래로 앱 운동 목록 순서로 채운다(부위 단추도 같은 순서)
+  const rows=Math.ceil(256/cols);cols=Math.ceil(256/rows);
+  const s=Math.min(w/cols,h/rows),x=(W-cols*s)/2,y=y0+(h-rows*s)/2,spot=i=>[(Math.floor(i/rows)+.5)*s,(i%rows+.5)*s];
+  const list=tiles,mid=list.findIndex(b=>b.m[0]==='lat_pull_down');
   grid.replaceChildren(...list);
-  const x=(W-w)/2,y=y0+(h-rows*s)/2,cx=(mid%cols+.5)*s,cy=(Math.floor(mid/cols)+.5)*s;
-  Object.assign(grid.style,{left:x+'px',top:y+'px',width:w+'px',gridTemplateColumns:`repeat(${cols},1fr)`});
-  box={s,x:x+cx,y:y+cy,list,cols,mid,top:y0,bottom:y1};
+  const [cx,cy]=spot(mid);
+  Object.assign(grid.style,{left:x+'px',top:y+'px',width:cols*s+'px',gridAutoFlow:'column',gridTemplate:`repeat(${rows},${s}px)/repeat(${cols},${s}px)`});
+  box={s,x:x+cx,y:y+cy,list,rows,mid,top:y0,bottom:y1};
 }
 let peekOf=null;
 function show(b){
