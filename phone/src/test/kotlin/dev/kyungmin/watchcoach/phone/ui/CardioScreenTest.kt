@@ -1,6 +1,8 @@
 package dev.kyungmin.watchcoach.phone.ui
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.test.StandardTestDispatcher
 import dev.kyungmin.watchcoach.core.CardioMachine
 import dev.kyungmin.watchcoach.core.CardioPace
 import dev.kyungmin.watchcoach.core.LiveCardioPace
@@ -35,6 +38,7 @@ import dev.kyungmin.watchcoach.phone.title
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestRule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -46,7 +50,18 @@ import java.time.YearMonth
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "ko-rKR-w360dp-h800dp-xxhdpi")
 class CardioScreenTest {
-    @get:Rule val compose = createComposeRule()
+    private lateinit var compose: ComposeContentTestRule
+
+    @OptIn(ExperimentalTestApi::class)
+    @get:Rule val composeRule = TestRule { statement, test ->
+        // Only the saved result test queues loading and recomposition on the same scheduler.
+        compose = if (test.methodName == ::runningAndFinishedCardioUseTheSameSession.name) {
+            createComposeRule(effectContext = StandardTestDispatcher())
+        } else {
+            createComposeRule()
+        }
+        compose.apply(statement, test)
+    }
 
     @Test fun selectAndStart() {
         val selected = mutableStateOf<CardioMachine?>(null)
@@ -499,12 +514,11 @@ class CardioScreenTest {
         assertEquals(true, dev.kyungmin.watchcoach.phone.FinishedWorkoutStore(context).importCardio(stairs, false))
         val open = mutableStateOf(start.id)
         compose.setContent {
-            androidx.compose.runtime.key(open.value) {
-                DesignedWorkoutResult(
-                    ResultUi(if (open.value == start.id) "인클라인 러닝머신" else "계단 오르내리기", "", emptyList(), "", sessionId = open.value),
-                    back = {}, done = {}, onMenu = {},
-                )
-            }
+            val sessionId = open.value
+            DesignedWorkoutResult(
+                ResultUi(if (sessionId == start.id) "인클라인 러닝머신" else "계단 오르내리기", "", emptyList(), "", sessionId = sessionId),
+                back = {}, done = {}, onMenu = {},
+            )
         }
         compose.waitUntil(15000) { compose.onAllNodesWithText("183걸음", substring = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("27 분").assertExists()
