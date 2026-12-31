@@ -15,6 +15,6 @@ def go(n,tint):
     dev=Image.merge("RGBA",(r,g,b,ImageChops.multiply(body,a.point(lambda v:255 if v>150 else v))))
     base.alpha_composite(dev);base.save("web/img/"+n+".webp",quality=88,method=5)
     print(n,[base.getpixel(p)[3] for p in ((0,0),(w//2,0),(w-1,h//2),(w//2,h-1))])
-TINT={"watch_aqua":(6,62,70),"watch_gold":(112,66,0),"phone_set":(6,62,70),"phone_stats":(20,48,56),
+TINT={"watch_aqua":(6,62,70),"watch_gold":(112,66,0),"phone_set":(6,62,70),"phone_run":(6,62,70),"phone_stats":(20,48,56),
       "pair_routine":(0,0,0),"pair_cardio":(6,62,70),"pair_end":(6,62,70)}
 for n in sys.argv[1:] or TINT: go(n,TINT[n])

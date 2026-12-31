@@ -149,13 +149,57 @@
 </section>
 
 <section class="cardio" id="cardio" data-bg="#63d6de">
-  <div class="txt rise">
-    <h2>유산소</h2>
-    <p>러닝머신, 천국의 계단, 실내 자전거 <br>시간과 속도, 칼로리를 한 화면에서 볼 수 있어요</p>
+  <div class="txt rise"><h2>유산소</h2><p>러닝머신, 천국의 계단, 실내 자전거 <br>시간과 속도, 칼로리를 한 화면에서 볼 수 있어요</p></div>
+  <div class="run"><canvas id="run" role="img" aria-label="인클라인 러닝머신 위를 걷고 뛰는 3D 인물"></canvas></div>
+  <div class="deck">
+    <img src="img/phone_run.webp" width="1100" height="1900" alt="" loading="lazy">
+    <div class="scr" role="group" aria-label="유산소 화면 체험">
+      <canvas id="cView" aria-hidden="true"></canvas>
+      <svg class="live" viewBox="0 0 1440 3120" aria-hidden="true">
+        <g font-weight="500" fill="#f1f3f5">
+          <text id="cTop" x="1110" y="272" text-anchor="middle" font-size="72">12:34</text>
+          <text class="ko" x="122" y="516" font-size="68">인클라인 러닝머신</text>
+          <text id="cSpeed" x="973" y="1406" text-anchor="middle" font-size="60">5.5 km/h</text>
+          <text id="cGrade" x="973" y="1682" text-anchor="middle" font-size="60">10%</text>
+        </g>
+        <g fill="none" stroke="#b9bcc0" stroke-width="6"><circle cx="1287" cy="489" r="28"/><path d="M1287 484v18" stroke-linecap="round"/></g><circle cx="1287" cy="473" r="4" fill="#b9bcc0"/>
+        <text id="cTime" x="1326" y="1005" text-anchor="end" font-size="140" font-weight="700" fill="#63d6de">12:34</text>
+        <text id="cPace" x="1326" y="1096" text-anchor="end" font-size="62" font-weight="500" fill="#63d6de">5.5 km/h</text>
+        <g id="cOn">
+          <rect x="112" y="1833" width="592" height="192" rx="24" fill="#2d2f33"/>
+          <path d="M276 1910v37M294 1910v37" stroke="#f1f3f5" stroke-width="6" stroke-linecap="round"/>
+          <text class="ko" x="457" y="1950" text-anchor="middle" font-size="58" font-weight="700" fill="#f1f3f5">일시정지</text>
+          <rect x="738" y="1835" width="588" height="188" rx="24" fill="#0b2a2d" stroke="#63d6de" stroke-width="4"/>
+          <path d="M944 1930l15 15 28-31" fill="none" stroke="#63d6de" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+          <text class="ko" x="1081" y="1950" text-anchor="middle" font-size="58" font-weight="700" fill="#63d6de">종료</text>
+        </g>
+        <g id="cOff" visibility="hidden">
+          <rect x="112" y="1833" width="1216" height="192" rx="24" fill="#2d2f33"/>
+          <path d="M655 1910l30 19-30 19z" fill="#f1f3f5" stroke="#f1f3f5" stroke-width="6" stroke-linejoin="round"/>
+          <text class="ko" x="766" y="1950" text-anchor="middle" font-size="58" font-weight="700" fill="#f1f3f5">재개</text>
+        </g>
+      </svg>
+      <button type="button" data-by="-1" data-of="speed" style="left:41%;top:40.5%"></button>
+      <button type="button" data-by="1" data-of="speed" class="hint" style="left:76%;top:40.5%"></button>
+      <button type="button" data-by="-1" data-of="grade" style="left:41%;top:49.3%"></button>
+      <button type="button" data-by="1" data-of="grade" style="left:76%;top:49.3%"></button>
+      <button type="button" id="cPause" aria-label="일시정지"></button>
+    </div>
   </div>
-  <div class="floor">
-    <div class="run" id="run"></div>
-    <img src="img/pair_cardio.webp" width="2000" height="1900" alt="러닝머신 시간과 속도가 보이는 폰과 워치 화면" loading="lazy">
+  <div class="wrist">
+    <img src="img/watch_aqua.webp" width="1200" height="1500" alt="" loading="lazy">
+    <svg class="face" viewBox="0 0 900 900" role="img" aria-label="같은 시간과 속도, 경사가 보이는 워치 화면">
+      <circle cx="450" cy="450" r="435" fill="none" stroke="#63d6de" stroke-width="15"/>
+      <g fill="none" stroke="#a9a69f" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><path d="M427 57l23-18 23 18M427 837l23 18 23-18"/></g>
+      <text x="450" y="118" text-anchor="middle" font-size="54" font-weight="500" fill="#5f5f5a">13:40</text>
+      <text class="ko" x="450" y="217" text-anchor="middle" font-size="64" font-weight="500" fill="#6b6a64">인클라인 러닝머신</text>
+      <text id="wLine" class="ko" x="450" y="292" text-anchor="middle" font-size="46" font-weight="500" fill="#f3f3f3"></text>
+      <text id="wBurn" class="ko" x="498" y="367" text-anchor="end" font-size="50" fill="#5f5f5a"></text>
+      <path d="M562 370l-19-20c-11-12-4-26 8-26 6 0 9 4 11 7 1-3 5-7 11-7 12 0 19 14 8 26z" fill="#2c5d96"/>
+      <text x="606" y="367" font-size="54" font-weight="500" fill="#5f5f5a">118 <tspan font-size="38" font-weight="400" fill="#4b4b47">bpm</tspan></text>
+      <text id="wTime" x="450" y="563" text-anchor="middle" font-size="226" font-weight="700" fill="#63d6de">12:34</text>
+      <rect x="312" y="618" width="275" height="171" rx="56" fill="#2b2b2b"/><text class="ko" x="450" y="723" text-anchor="middle" font-size="62" font-weight="700" fill="#63d6de">완료</text>
+    </svg>
   </div>
 </section>
 

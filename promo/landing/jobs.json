@@ -150,5 +150,43 @@
    }
   ],
   "out": "promo/landing/tmp/dev/phone_stats.png"
+ },
+ {
+  "size": [
+   1100,
+   1900
+  ],
+  "color": "63d6de",
+  "cam": {
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "dist": 900,
+   "ppm": 10.6,
+   "px": [
+    550.0,
+    950.0
+   ]
+  },
+  "items": [
+   {
+    "kind": "phone",
+    "at": [
+     0,
+     0,
+     12
+    ],
+    "rot": [
+     -90,
+     0,
+     0
+    ],
+    "scale": 1,
+    "screen": "promo/landing/screens/cardio_live.png"
+   }
+  ],
+  "out": "promo/landing/tmp/dev/phone_run.png"
  }
 ]

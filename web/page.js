@@ -321,9 +321,73 @@ function moves(now){
 }
 
 /* ---------- 유산소, 통계 ---------- */
-const walk=new Clip('cardio_treadmill',554,583,6,48);
-$('run').innerHTML='<canvas width="554" height="583" role="img" aria-label="러닝머신을 걷는 3D 인물"></canvas>';
-const runner=$('run').firstElementChild,statsPhone=$('statsPhone'),view=$('view'),sums=[...$('sum').children];
+// 앱 뷰어의 러닝머신을 그대로 묶은 것(web/run). 왼쪽 인물과 폰 화면이 같은 한 사람을 그린다
+const cardio={speed:55,grade:10,ms:754000,on:true,busy:false,last:0,shown:''},runs=[{canvas:$('run')},{canvas:$('cView'),bg:0x34322e,follow:true}],scr=$('cView').parentElement;
+const cadence=(v,g)=>{const r=smooth((v-6)/3);return 120*mix(.55+.07*v,1.3+.022*v,r)};
+const burn=(v,g)=>{ // 앱과 같은 식(70kg, 평균 심박 118). 분당 kcal
+  const m=v*1000/60,walk=.1*m+1.8*m*g/100+3.5,run=.2*m+.9*m*g/100+3.5;
+  return mix(walk,run,clamp((v-6.4)/1.6))*.35*.976;
+};
+Object.assign(cardio,{kcal:burn(5.5,10)*754/60,steps:cadence(5.5)*754/60});
+function fit(c){
+  const k=Math.min(devicePixelRatio||1,2),w=Math.round(c.clientWidth*k),h=Math.round(c.clientHeight*k);
+  if(c.width!==w||c.height!==h){c.width=w;c.height=h;return true}
+}
+async function board(){
+  if(cardio.busy)return;
+  cardio.busy=true;runs.forEach(r=>fit(r.canvas));
+  try{
+    const {start}=await import('./run/run.js');
+    cardio.body=await start(cardio.speed/10,cardio.grade,runs);
+    cardio.body.set(cardio.speed/10,cardio.grade);
+    runs[0].canvas.style.background='none';
+  }catch(e){console.warn('3D를 켜지 못했다',e)} // 그림 한 장과 숫자는 그대로 남는다
+}
+function run(now){
+  const dt=Math.min(.05,(now-cardio.last)/1000),v=cardio.speed/10,g=cardio.grade,gone=cardio.from?now-cardio.last:0;
+  cardio.last=now;
+  if(!cardio.from){const r=scr.getBoundingClientRect();if(r.top<H*.8&&r.bottom>0)cardio.from=now} // 화면에 들어올 때 12:34부터 흐른다
+  if(cardio.on){cardio.ms+=gone;cardio.kcal+=burn(v,g)*gone/60000;cardio.steps+=cadence(v)*gone/60000}
+  const s=Math.floor(cardio.ms/1000),time=[...(s>=3600?[s/3600|0]:[]),(s/60|0)%60,s%60].map(n=>String(n).padStart(2,'0')).join(':');
+  const key=[time,v,g].join();
+  if(key!==cardio.shown){
+    cardio.shown=key;
+    const speed=v.toFixed(1)+' km/h';
+    for(const id of ['cTop','cTime','wTime'])$(id).textContent=time;
+    $('cSpeed').textContent=$('cPace').textContent=speed;$('cGrade').textContent=g+'%';
+    $('wLine').innerHTML=`<tspan fill="#63d6de">●</tspan> 1세트 · 속도 ${speed} · 경사 ${g}%`;
+    $('wBurn').textContent=`${Math.round(cardio.kcal)}kcal · ${Math.round(cardio.steps)}걸음`;
+  }
+  const sized=runs.map(r=>fit(r.canvas)).some(Boolean);
+  if(cardio.body&&(sized||(cardio.on&&(!still||now<cardio.until))))cardio.body.step(cardio.on?dt:0);
+}
+function turn(b){
+  const of=b.dataset.of,[lo,hi]=of==='speed'?[3,200]:[0,50];
+  cardio[of]=clamp(cardio[of]+ +b.dataset.by,lo,hi);
+  cardio.until=performance.now()+1500;cardio.body?.set(cardio.speed/10,cardio.grade);
+  scr.querySelector('.hint')?.classList.remove('hint');
+  name();
+}
+const knobs=[...scr.querySelectorAll('[data-of]')];
+const name=()=>knobs.forEach(b=>{
+  const s=b.dataset.of==='speed';
+  b.setAttribute('aria-label',`${s?'속도':'경사'} ${b.dataset.by>0?'올리기':'내리기'}, 지금 ${s?(cardio.speed/10).toFixed(1)+' km/h':cardio.grade+'%'}`);
+});
+name();
+for(const b of knobs){ // 한 번 누르면 한 칸, 길게 누르면 계속
+  let wait,held;
+  const stop=()=>{clearTimeout(wait);clearInterval(wait)};
+  b.addEventListener('pointerdown',e=>{if(e.button)return;held=false;stop();wait=setTimeout(()=>{held=true;wait=setInterval(()=>turn(b),90)},450)});
+  for(const e of ['pointerup','pointercancel','pointerleave'])b.addEventListener(e,stop);
+  b.addEventListener('contextmenu',e=>e.preventDefault());
+  b.addEventListener('click',()=>{stop();if(!held)turn(b);held=false});
+}
+$('cPause').addEventListener('click',()=>{
+  cardio.on=!cardio.on;scr.classList.toggle('off',!cardio.on);
+  $('cOn').setAttribute('visibility',cardio.on?'visible':'hidden');$('cOff').setAttribute('visibility',cardio.on?'hidden':'visible');
+  $('cPause').setAttribute('aria-label',cardio.on?'일시정지':'재개');
+});
+const statsPhone=$('statsPhone'),view=$('view'),sums=[...$('sum').children];
 function stats(){
   // 폰은 제 칸 안에서만 위에서 아래로 훑는다. 볼륨 → 근육 피로도
   const r=$('stats').getBoundingClientRect(),t=still?1:clamp(-r.top/(r.height-H)),k=smooth(span(t,.2,.75));
@@ -356,7 +420,7 @@ function paint(){
 }
 
 /* ---------- 보이는 구역만 그린다 ---------- */
-const live=new Set(),clips={set:[curl],moves:[lat],cardio:[walk]},seen=new IntersectionObserver(es=>es.forEach(e=>{
+const live=new Set(),clips={set:[curl],moves:[lat]},seen=new IntersectionObserver(es=>es.forEach(e=>{
   const id=e.target.id;
   e.isIntersecting?live.add(id):live.delete(id);
   (clips[id]||[]).forEach(c=>e.isIntersecting?c.load():c.drop());
@@ -401,7 +465,7 @@ function frame(now){
     scene(t,now);
   }
   if(live.has('moves'))moves(now);
-  if(live.has('cardio'))walk.draw(runner,still?.3:Math.floor(now/1000*.83*48)%48/47);
+  if(live.has('cardio')){board();run(now)}
   if(live.has('stats'))stats();
   paint();
   requestAnimationFrame(frame);
