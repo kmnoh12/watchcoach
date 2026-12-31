@@ -2235,18 +2235,41 @@ def kickback_cable(rig, c, acts, P, S, info):
 
 
 def concentration_curl(rig, c, acts, P, S, info):
-    """Brace the working upper arm against the inner right thigh and curl purely at the elbow."""
+    """Lean the trunk forward slightly so the working upper arm braces flush against the inner right thigh, and curl cleanly without hitting shin or chin."""
     F = len(S)
     t = acts
+    # Lean the trunk +13 deg forward around the pelvis so the right shoulder sits over the inner right thigh.
+    # Character faces -Y, so forward pitch is a positive rotation around +X.
+    pel = joint(rig, S, "pelvis")
+    R_lean = rodrigues(np.broadcast_to([np.radians(13.0), 0.0, 0.0], (F, 3)))
+    D_lean = about(R_lean, pel)
+    upper_bones = ("spine_01", "spine_02", "spine_03", "neck_01", "head",
+                   "clavicle_l", "clavicle_r", "upperarm_l", "lowerarm_l", "upperarm_r", "lowerarm_r")
+    hand_l_bones = [j for j in rig.hand if rig.names[j].endswith("_l")]
+    wr_l_orig = joint(rig, S, "hand_l").copy()
+    H_l_orig = S[:, hand_l_bones].copy()
+    for n in upper_bones:
+        S[:, rig.ni[n]] = D_lean @ S[:, rig.ni[n]]
+    # Keep the head neutral (looking toward the working arm instead of dropping too low).
+    D_head = about(rodrigues(np.broadcast_to([np.radians(-10.0), 0.0, 0.0], (F, 3))), joint(rig, S, "neck_01"))
+    for n in ("neck_01", "head"):
+        S[:, rig.ni[n]] = D_head @ S[:, rig.ni[n]]
+    # Keep the resting left hand planted cleanly on the left knee/thigh and elbow clear of the chest.
+    for i, j in enumerate(hand_l_bones):
+        S[:, j] = H_l_orig[:, i]
+    sh_l = joint(rig, S, "upperarm_l")
+    info["l"]["elbow"] = sh_l + np.linalg.norm(rig.P[rig.ni["lowerarm_l"]] - rig.P[rig.ni["upperarm_l"]]) * nrm(np.array([.58, -.28, -.76]))
+    place_arm(rig, S, info, "l", shoulder=sh_l, wrist=wr_l_orig + np.array([.015, -.020, -.010]))
+
+    # Brace the working right upper arm flush against the inner right thigh near the knee (clear of the chest).
     sh = joint(rig, S, "upperarm_r")
     upper, lower, hand = (rig.P[rig.ni[n + "r"]] for n in ("upperarm_", "lowerarm_", "hand_"))
     Lu, Lf = np.linalg.norm(lower - upper), np.linalg.norm(hand - lower)
-    # Brace the elbow steadily against the inner surface of the right thigh near the knee.
-    u_arm = nrm(np.array([-.04, -.52, -.85]))
+    u_arm = nrm(np.array([-.12, -.42, -.90]))
     elbow = sh + u_arm * Lu
-    # Curl smoothly from hanging down between the shins to full flexion toward the right shoulder.
-    phi = np.radians(-82 + 150 * t)  # -82 deg (down between shins) -> +68 deg (curled up to shoulder)
-    fore = nrm(np.stack([.22 - .22 * t, -.24 * np.cos(phi) - .26 * (1 - t), np.sin(phi)], 1))
+    # Curl smoothly from hanging cleanly between the shins to peak flexion toward the right shoulder (clear of shin and chin).
+    phi = np.radians(-78 + 114 * t)  # -78 deg (between shins) -> +36 deg (~50 deg elbow flexion, clear of chin)
+    fore = nrm(np.stack([.34 - .34 * t, -.44 * np.cos(phi) - .14 * (1 - t), np.sin(phi)], 1))
     wrist = elbow + fore * Lf
 
     # Carry the mid-rep fitted hand + dumbbell rigidly with the forearm rotation.
@@ -2265,7 +2288,7 @@ def concentration_curl(rig, c, acts, P, S, info):
     P[:, ids] = P[ref:ref + 1, ids]
     info["hand0"][:, 1] = info["hand0"][ref:ref + 1, 1]
     info["r"]["elbow"] = elbow
-    place_arm(rig, S, info, "r", wrist=wrist)
+    place_arm(rig, S, info, "r", shoulder=sh, wrist=wrist)
 
     # Apply the same rigid hand transform to the moving dumbbell parts.
     ref_c = int(round(np.interp(acts[ref], c.acts, np.arange(c.n))))
