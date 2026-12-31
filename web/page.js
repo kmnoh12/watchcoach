@@ -59,8 +59,10 @@ let W,H,tall,size,pace;
 const NOTCH=100,setPace=()=>{
   pace=[[0,0]];
   for(const [t,px] of [[REPS[0],H*1.5],[REPS[1],NOTCH*2],[6.75,H*1.5],[REST[0],NOTCH*2],[REST[1],NOTCH*4],[9.25,NOTCH*3],[END,NOTCH*2]])pace.push([t,pace.at(-1)[1]+px]);
-  set.style.height=H+pace.at(-1)[1]+'px';
+  stretch();
 };
+let spare=false;
+const stretch=()=>{set.style.height=H+pace.at(-1)[1]+(spare?H*4:0)+'px'};
 const along=(v,from,to)=>{ // 짝지은 표에서 한쪽 값을 다른 쪽 값으로
   const i=Math.max(1,pace.findIndex(p=>v<=p[from])),a=pace[i-1],b=pace[i];
   return mix(a[to],b[to],span(v,a[from],b[from]));
@@ -118,6 +120,38 @@ function count(now,to){
   // 기다리는 동안 내려간 만큼은 숫자가 날아가는 게 보이는 속도로 따라잡는다
   if(catching&&(t>LAND+.1||to>REST[1]||to-t<.05))catching=false;
   return catching?Math.min(to,t+dt*.0014/.16):to;
+}
+
+// 손으로 세게 굴려도 휴식은 1:30에서 멈춰 서서 시작한다. 거기서 다시 굴리면 0초까지 줄고 넘어간다.
+// 멈춰 있는 동안 지나친 거리는 구역을 잠깐 늘려 받아 두었다가, 화면이 그대로인 채 제자리로 되돌린다.
+// 메뉴, 키보드, 스크롤 막대로 옮길 때는 붙잡지 않는다
+let hand=-1e4,guided=false,stop=0,heldAt=0,stirred=-1e4,seenY=0,gateClock=0; // stop 0 오기 전, 1 멈춤, 2 지나감
+for(const e of ['wheel','touchmove'])addEventListener(e,()=>{hand=performance.now()},{passive:true});
+// 이동하기 전에 늘려 둔 길이를 먼저 되돌려야 제자리로 간다
+const letGo=()=>{hand=-1e4;guided=spare=false;settle();stretch()};
+document.addEventListener('click',e=>{if(e.target.closest('a[href^="#"]'))letGo()},true);
+addEventListener('keydown',e=>{if(['End','Home','PageDown','PageUp',' '].includes(e.key)&&!e.target.closest('input,button,a,summary,dialog'))letGo()},true);
+addEventListener('mousedown',e=>{if(e.clientX>=document.documentElement.clientWidth)letGo()},true);
+function settle(at=pace.at(-1)[1]){
+  if(scrollY-set.offsetTop>at)scrollTo({top:set.offsetTop+at,behavior:'instant'});
+  seenY=scrollY;
+}
+function gate(now,to){
+  const dt=Math.min(now-gateClock,100);gateClock=now;
+  if(scrollY!==seenY){seenY=scrollY;stirred=now}
+  const idle=now-stirred>160;
+  guided=!still&&(now-hand<1500||guided&&!idle);
+  if(t<6.8)stop=0;else if(t>REST[0]+.05||!guided&&stop===0)stop=2;
+  if(stop===0&&guided&&t>REST[0]-.02&&to>=REST[0]-.02){stop=1;heldAt=now}
+  if(stop===1&&(idle&&now-heldAt>350||now-heldAt>1100)){stop=2;settle(along(REST[0],0,1));to=Math.min(to,goal())}
+  // 루틴 화면이 다 열릴 때까지도 구역 밖으로 나가지 않는다
+  const want=guided&&t<9.2;
+  if(want!==spare){if(!want)settle();spare=want;stretch()}
+  if(guided){
+    if(stop<2)to=Math.min(to,REST[0]);
+    if(t>6&&to>t)to=Math.min(to,t+dt*.0018/.16);
+  }
+  return to;
 }
 
 // 휴식은 실제로 1초씩 줄고, 스크롤하면 남은 시간이 그만큼 훅 줄어든다
@@ -361,7 +395,7 @@ let t=null;
 const goal=()=>along(clamp(-set.getBoundingClientRect().top,0,pace.at(-1)[1]),1,0);
 function frame(now){
   if(live.has('set')){
-    const to=count(now,goal());
+    const to=t===null?count(now,goal()):gate(now,count(now,goal()));
     t=t===null||still?to:t+(to-t)*.16;
     if(Math.abs(to-t)<.0005)t=to;
     scene(t,now);
