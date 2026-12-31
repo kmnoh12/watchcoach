@@ -81,7 +81,7 @@ class Stage:
         self.gray = principled("gray", linear("70787c"), .5, spec=.3)
         s.render.engine = "CYCLES"
         prefs = bpy.context.preferences.addons["cycles"].preferences
-        prefs.compute_device_type = "METAL"
+        prefs.compute_device_type = "METAL" if sys.platform == "darwin" else "OPTIX"
         prefs.get_devices()
         for d in prefs.devices:
             d.use = True
@@ -290,11 +290,11 @@ def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     scale = float(args[1]) if len(args) > 1 else 1
     samples = int(args[2]) if len(args) > 2 else 256
-    for job in json.loads(Path(args[0]).read_text()):
+    for job in json.loads(Path(args[0]).read_text(encoding="utf-8")):
         stage = Stage(job, scale, samples)
         for item in job["items"]:
             getattr(stage, item["kind"])(item)
-        stage.scene.render.filepath = job["out"]
+        stage.scene.render.filepath = str(REPO / job["out"])
         bpy.ops.render.render(write_still=True)
         print("RENDERED", job["out"], flush=True)
 

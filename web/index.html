@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>워치코치</title>
-<meta name="description" content="워치가 세고 폰에 기록하는 운동 앱. 자동 횟수 측정, 세트 기록, 휴식 타이머, 3D 자세 안내">
+<meta name="description" content="세는 건 워치가, 기록은 폰이 하는 운동 앱. 자동 횟수 측정, 세트 기록, 휴식 타이머, 3D 운동 256개">
 <meta name="theme-color" content="#63d6de">
 <meta property="og:type" content="website">
 <meta property="og:title" content="워치코치">
-<meta property="og:description" content="워치가 세고 폰에 기록하는 운동 앱">
+<meta property="og:description" content="세는 건 워치가, 기록은 폰이">
 <meta property="og:url" content="https://watchcoach.pages.dev/">
 <meta property="og:image" content="https://watchcoach.pages.dev/img/share.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -22,31 +22,42 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<header class="top" id="top">
+  <a class="mark" href="#set">워치코치</a>
+  <nav aria-label="페이지 안">
+    <a href="#count" data-t="2.6">자동 측정</a><a href="#log" data-t="6.25">세트 기록</a><a href="#routine">루틴</a><a href="#moves">3D 운동</a><a href="#cardio">유산소</a><a href="#stats">통계</a><a href="#faq">자주 묻는 질문</a>
+  </nav>
+  <span class="soon">출시 예정</span>
+</header>
 <main>
 
-<section class="set" id="set">
+<section class="set" id="set" data-bg="#63d6de">
   <div class="stage" id="stage">
     <div class="gold" id="gold"></div>
     <div class="pie" id="pie"></div>
 
     <div class="intro" id="intro">
-      <h1>워치코치</h1>
-      <p>워치가 세고 폰에 기록</p>
-      <p class="when"><b>출시 예정</b>Android · Wear OS · 무료</p>
+      <h1>세는 건 워치가 <br>기록은 폰이</h1>
+      <p>Wear OS 워치와 Android 폰으로 쓰는 운동 앱</p>
+      <p class="when"><b>플레이스토어 출시 예정</b>무료</p>
     </div>
 
-    <div class="say" data-in="1" data-out="4.15">
+    <div class="say" data-in="1.05" data-out="4.75">
       <h2>자동 <br>횟수 측정</h2>
-      <p>손목 움직임 인식</p>
-      <div class="pills" id="pills" aria-hidden="true"></div>
+      <ol id="steps">
+        <li>자세를 잡고 잠깐 멈추면 측정 시작</li>
+        <li>팔이 한 번 왕복할 때마다 1회</li>
+        <li>세트가 끝나면 바로 휴식</li>
+      </ol>
+      <p class="fact">근력 운동 251개 중 207개 자동 측정 <br>나머지는 횟수 직접 입력</p>
     </div>
-    <div class="say" data-in="4.75" data-out="6.1">
+    <div class="say" data-in="5.2" data-out="6.85">
       <h2>세트 기록</h2>
-      <p>무게 · 횟수 · 지난 기록 · 볼륨</p>
+      <p>워치가 센 횟수가 폰의 기록표로 <br>지난번 무게와 횟수도 같은 줄에 <br>볼륨은 세트마다 바로 합산</p>
     </div>
-    <div class="say" data-in="6.65" data-out="99">
-      <h2>휴식 <br>타이머</h2>
-      <p>남은 시간 · 다음 세트 · 10초 조절</p>
+    <div class="say" data-in="7.3" data-out="8.5">
+      <h2>휴식 타이머</h2>
+      <p>남은 시간과 다음 세트를 손목에서 <br>10초씩 조절, 끝나면 진동</p>
     </div>
 
     <div class="man" id="man"><canvas width="423" height="1000" role="img" aria-label="해머 컬을 하는 3D 인물"></canvas></div>
@@ -68,7 +79,6 @@
         <text id="pVol" x="274" y="2681" text-anchor="end" font-size="60" font-weight="700" fill="#f1f3f5">280</text>
         <rect id="pBar" x="64" y="2720" width="691" height="12" rx="6" fill="#63d6de"/>
       </svg>
-      <div class="slab" id="slab" aria-hidden="true"><span>3세트</span><b>14<i>kg</i></b><b>10<i>회</i></b><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="9" fill="#63d6de"/><path d="M10 21l7 7 13-15" fill="none" stroke="#071314" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
     </div>
 
     <div class="watch" id="watch">
@@ -103,52 +113,93 @@
         </g>
       </svg>
     </div>
+    <div class="fly" id="fly" aria-hidden="true">10</div>
+    <div class="dive" id="dive"></div>
   </div>
 </section>
 
-<section class="form" id="form">
-  <div class="in">
-    <div class="pick">
-      <h2>3D 자세 안내</h2>
-      <p>동작 순서 · 자극 부위 · 운동 기구</p>
-      <div class="list" id="list"></div>
+<section class="routine" id="routine" data-bg="#000000">
+  <img src="img/pair_routine.webp" width="2000" height="1900" alt="오래 쉰 루틴을 먼저 보여주는 홈 화면과 운동 목록이 담긴 루틴 화면" loading="lazy">
+  <div class="txt rise">
+    <h2>루틴과 <br>슈퍼세트</h2>
+    <p>운동을 담고 순서를 바꿔 만드는 나만의 루틴 <br>두 운동을 묶어 번갈아 하는 슈퍼세트 <br>오래 쉰 루틴은 홈 화면 맨 위에</p>
+  </div>
+</section>
+
+<section class="moves" id="moves" data-bg="#34322e">
+  <div class="hall" id="hall">
+    <div class="head">
+      <h2>3D 운동 256개</h2>
+      <p>동작 순서와 자극 부위를 3D로 확인 <br>운동을 누르면 움직임 재생</p>
     </div>
-    <div class="show" id="show"></div>
+    <canvas class="solo" id="solo" width="436" height="640" role="img" aria-label="랫풀다운 3D 동작"></canvas>
+    <div class="grid" id="grid"></div>
+    <div class="parts" id="parts" role="group" aria-label="운동 부위 고르기"></div>
+    <figure class="peek" id="peek" hidden><img alt="" width="192" height="192"><figcaption><b></b><span></span></figcaption></figure>
   </div>
 </section>
 
-<section class="cardio" id="cardio">
-  <div class="clock" id="clock" aria-hidden="true">12:34</div>
-  <div class="run" id="run"></div>
-  <div class="in">
+<section class="cardio" id="cardio" data-bg="#63d6de">
+  <div class="txt rise">
     <h2>유산소</h2>
-    <p>러닝머신 · 천국의 계단 · 계단 · 자전거</p>
+    <p>러닝머신, 인클라인, 천국의 계단, 계단, 실내 자전거 <br>시간과 속도, 걸음 수, 칼로리를 한 화면에</p>
+  </div>
+  <div class="floor">
+    <div class="run" id="run"></div>
+    <img src="img/pair_cardio.webp" width="2000" height="1900" alt="러닝머신 시간과 속도가 보이는 폰과 워치 화면" loading="lazy">
   </div>
 </section>
 
-<section class="stats" id="stats">
-  <svg class="curve" viewBox="0 0 1440 800" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M-40 690H330C470 690 510 470 700 430S1010 330 1150 150 1360 40 1500 20" pathLength="1"/>
-  </svg>
-  <div class="in">
-    <div><h2>통계</h2><p>주간 볼륨 · 지난주 비교 · 근육 피로도</p></div>
-    <img src="img/phone_stats.webp" width="1100" height="1900" alt="이번 주 볼륨 그래프와 근육 피로도가 보이는 통계 화면" loading="lazy">
+<section class="stats" id="stats" data-bg="#080d10">
+  <div class="hold" id="hold">
+    <h2>통계</h2>
+    <img id="statsPhone" src="img/phone_stats.webp" width="1100" height="1900" alt="이번 주 볼륨 그래프와 근육 피로도가 보이는 통계 화면" loading="lazy">
+    <p class="near">많이 쓴 근육은 진하게 <br>쉬어 갈 부위가 한눈에</p>
+    <p class="far">이번 주 볼륨을 지난주와 나란히 <br>근육 피로도는 기록으로 추정</p>
   </div>
 </section>
 
-<section class="end">
-  <div class="in">
-    <h2>플레이스토어<br>출시 예정</h2>
-    <ul>
-      <li><b>무료</b>회원가입 없음</li>
-      <li><b>폰</b>Android 10 이상</li>
-      <li><b>워치</b>Wear OS, 없어도 직접 기록</li>
-    </ul>
-    <p class="note">지원하지 않는 운동은 횟수 직접 입력 · 횟수, 심박수, 운동 분석은 참고용 · 의료기기 아님 · 화면 속 기록은 예시</p>
+<section class="more" data-bg="#eef5f5">
+  <div class="in rise">
+    <h2>그 밖의 기능</h2>
+    <dl>
+      <div><dt>다음 목표 제안</dt><dd>지난 기록을 바탕으로 다음 무게와 횟수 제안</dd></div>
+      <div><dt>한 팔 운동</dt><dd>한쪽이 끝나면 반대쪽 차례로 이어서 측정</dd></div>
+      <div><dt>직접 만드는 운동</dt><dd>목록에 없는 운동도 이름을 붙여 기록</dd></div>
+      <div><dt>기록 달력</dt><dd>날짜별 운동과 세트 다시 보기</dd></div>
+      <div><dt>kg와 lb</dt><dd>원하는 단위로 표시</dd></div>
+      <div><dt>라이트와 다크</dt><dd>폰 화면 테마 두 가지</dd></div>
+      <div><dt>8개 언어</dt><dd>한국어, 영어, 일본어, 중국어 간체와 번체, 스페인어, 독일어, 포르투갈어</dd></div>
+      <div><dt>백업</dt><dd>기록을 파일로 내보내고 다시 불러오기</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="faq" id="faq" data-bg="#eef5f5">
+  <div class="in rise">
+    <h2>자주 묻는 질문</h2>
+    <div>
+      <details open><summary>어떤 워치에서 쓸 수 있나</summary><p>Wear OS 3 이상 워치. 갤럭시 워치는 4부터 해당. 개발과 시험은 주로 갤럭시 워치8로 진행</p></details>
+      <details><summary>워치가 없어도 되나</summary><p>폰만으로도 사용 가능. 횟수는 직접 입력하고 루틴, 세트 기록, 휴식 타이머, 3D 운동, 통계는 그대로 사용</p></details>
+      <details><summary>횟수는 얼마나 정확한가</summary><p>운동과 자세, 워치를 찬 위치에 따라 한두 회 차이가 날 수 있음. 세트가 끝난 뒤 바로 수정 가능. 레그프레스처럼 손목이 움직이지 않는 운동은 직접 입력</p></details>
+      <details><summary>아이폰과 애플워치도 되나</summary><p>아직 지원하지 않음</p></details>
+      <details><summary>가격은</summary><p>첫 출시 버전은 무료. 광고와 결제, 회원가입 없음</p></details>
+      <details><summary>기록은 어디에 저장되나</summary><p>폰 안에 저장하고 개발자 서버로 보내지 않음. Android 설정에 따라 자동 백업될 수 있고, 파일로 직접 내보내기도 가능</p></details>
+      <details><summary>언제 나오나</summary><p>플레이스토어 출시 준비 중. 날짜는 아직 미정</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="end" data-bg="#63d6de">
+  <h2 class="rise">플레이스토어 <br>출시 예정</h2>
+  <img src="img/pair_end.webp" width="2000" height="1900" alt="같은 세트를 보여주는 워치코치 폰과 워치" loading="lazy">
+  <footer>
     <p class="foot"><b>워치코치</b><a href="mailto:watchcoach.dev@gmail.com">watchcoach.dev@gmail.com</a><a href="https://kmnoh12.github.io/watchcoach/">개인정보처리방침</a></p>
-  </div>
+    <p class="note">횟수, 심박수, 칼로리, 운동 분석은 참고용 · 의료기기 아님 · 화면 속 기록은 예시</p>
+  </footer>
 </section>
 </main>
+<script src="moves.js"></script>
 <script src="page.js"></script>
 </body>
 </html>
