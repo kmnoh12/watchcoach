@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.unit.IntOffset
@@ -57,7 +58,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kyungmin.watchcoach.core.ProgressionSettings
@@ -103,7 +107,10 @@ internal fun SettingsScreen(
         }
         Column(Modifier.fillMaxSize().background(KColors.Bg).centeredContent().safeDrawingPadding().verticalScroll(scroll).padding(20.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = tapAction(actions.back)) { KIcon(KIcon.Back, KColors.White) }
+                Box(Modifier.offset(x = (-12).dp).size(48.dp).clip(KShape.Control)
+                    .tapClickable(role = Role.Button, onClick = actions.back), contentAlignment = Alignment.Center) {
+                    KIcon(KIcon.Back, KColors.White, size = 24.dp, contentDescription = stringResource(R.string.cd_back))
+                }
                 FitText(stringResource(R.string.cd_settings), KColors.White, 28.sp, Modifier.weight(1f), FontWeight.Medium)
             }
             Spacer(Modifier.height(28.dp))
@@ -127,7 +134,7 @@ internal fun SettingsScreen(
             OutlinedButton(onClick = tapAction(actions.profile), modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = KShape.Control) {
                 Text(stringResource(R.string.settings_profile_wearing), color = KColors.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
-            Text(stringResource(R.string.settings_profile_hint), color = KColors.Muted, fontSize = 13.sp)
+            SettingsNote(stringResource(R.string.settings_profile_hint))
             Spacer(Modifier.height(24.dp))
             OutlinedButton(onClick = tapAction(actions.backupExport), modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = KShape.Control) {
                 Text(stringResource(R.string.backup_export), color = KColors.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -141,12 +148,12 @@ internal fun SettingsScreen(
                 OutlinedButton(onClick = tapAction(actions.diagnostics), modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = KShape.Control) {
                     Text(stringResource(R.string.settings_error_export), color = KColors.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
-                Text(stringResource(R.string.settings_error_export_note), color = KColors.Muted, fontSize = 13.sp)
+                SettingsNote(stringResource(R.string.settings_error_export_note))
                 Spacer(Modifier.height(24.dp))
                 OutlinedButton(onClick = tapAction(actions.sensorLogs), modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = KShape.Control) {
                     Text(stringResource(R.string.settings_sensor_export), color = KColors.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
-                Text(stringResource(R.string.settings_sensor_export_note), color = KColors.Muted, fontSize = 13.sp)
+                SettingsNote(stringResource(R.string.settings_sensor_export_note))
             }
             if (update != null) {
                 Spacer(Modifier.height(32.dp))
@@ -158,13 +165,33 @@ internal fun SettingsScreen(
                 Text(version, color = KColors.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
             for (title in listOf(R.string.store_privacy, R.string.store_health, R.string.store_licenses)) {
-                Text(
-                    stringResource(title), color = KColors.Muted, fontSize = 13.sp,
-                    modifier = Modifier.fillMaxWidth().tapClickable(role = Role.Button) { document = title }.padding(vertical = 10.dp),
-                )
+                Box(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).tapClickable(role = Role.Button) { document = title },
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(stringResource(title), color = KColors.Muted, fontSize = 13.sp)
+                }
             }
         }
     }
+}
+
+@Composable
+private fun SettingsNote(
+    text: String,
+    color: Color = KColors.Muted,
+    fontSize: TextUnit = 13.sp,
+    lineHeight: TextUnit = TextUnit.Unspecified,
+) {
+    val korean = dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(LocalContext.current)
+    val display = remember(text, korean) { if (korean) wholeWords(text) else text }
+    Text(
+        display,
+        color = color,
+        fontSize = fontSize,
+        lineHeight = lineHeight,
+        modifier = if (korean) Modifier.semantics { this.text = AnnotatedString(text) } else Modifier,
+    )
 }
 
 /** The unit a workout starts in; each exercise can still be switched while training. */
@@ -174,7 +201,7 @@ private fun WeightUnitSection(current: Boolean, onChange: (Boolean) -> Unit) {
         Row(Modifier.clip(RoundedCornerShape(8.dp)).background(KColors.SurfaceRaised).padding(3.dp)) {
             listOf("kg" to false, "lb" to true).forEach { (label, value) ->
                 Box(
-                    Modifier.width(64.dp).heightIn(min = 42.dp).clip(KShape.Control)
+                    Modifier.width(64.dp).heightIn(min = 48.dp).clip(KShape.Control)
                         .then(if (current == value) Modifier.background(if (KTheme.palette.isDark) KColors.Outline else KColors.Bg) else Modifier)
                         .tapClickable(role = Role.RadioButton) { onChange(value) },
                     contentAlignment = Alignment.Center,
@@ -233,14 +260,14 @@ private fun ThemeSection(choice: ThemeChoice, onChange: (ThemeChoice) -> Boolean
         Text(stringResource(R.string.settings_theme), color = KColors.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
         Box(Modifier.clip(RoundedCornerShape(8.dp)).background(KColors.SurfaceRaised).padding(3.dp)) {
             Box(
-                Modifier.offset { IntOffset((slot.toPx() * thumb).roundToInt(), 0) }.size(slot, 42.dp)
+                Modifier.offset { IntOffset((slot.toPx() * thumb).roundToInt(), 0) }.size(slot, 48.dp)
                     .clip(KShape.Control).background(if (KTheme.palette.isDark) KColors.Outline else KColors.Bg),
             )
             Row {
                 ThemeChoice.entries.forEach { option ->
                     val chosen = option == current
                     Box(
-                        Modifier.size(slot, 42.dp).semantics { selected = chosen }
+                        Modifier.size(slot, 48.dp).semantics { selected = chosen }
                             .pressable { if (!chosen && onChange(option)) current = option },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -340,7 +367,7 @@ private fun ProgressionSection(settings: ProgressionSettings, pounds: Boolean, o
             }
             SpeedSlider(current.speed, current.enabled) { update(current.copy(speed = it)) }
             Spacer(Modifier.height(10.dp))
-            Text(current.speed.description(), color = KColors.Soft, fontSize = 12.sp, lineHeight = 18.sp)
+            SettingsNote(current.speed.description(), color = KColors.Soft, fontSize = 12.sp, lineHeight = 18.sp)
             Spacer(Modifier.height(14.dp))
             ProgressionExample(current.speed, pounds)
         }
@@ -350,12 +377,15 @@ private fun ProgressionSection(settings: ProgressionSettings, pounds: Boolean, o
 /** The app's one switch: the settings rows and the result screen's "루틴 저장" both draw it. */
 @Composable
 internal fun SquareSwitch(on: Boolean, description: String, onChange: (Boolean) -> Unit) {
-    SquareSwitchVisual(
-        on = on,
-        modifier = Modifier
+    Box(
+        Modifier
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .tapToggleable(on, remember { MutableInteractionSource() }, indication = null, role = Role.Switch, onValueChange = onChange)
             .semantics { contentDescription = description },
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        SquareSwitchVisual(on = on)
+    }
 }
 
 @Composable
