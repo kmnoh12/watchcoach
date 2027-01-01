@@ -39,7 +39,7 @@ internal class SetAnalysisStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("wear-sync", Context.MODE_PRIVATE)
 
     private fun snapshotFor(sessionId: String): WorkoutSnapshot? {
-        return SessionStore(context).loadActive().getOrNull()?.takeIf { it.sessionId == sessionId }
+        return SessionStore(context).readActiveForAnalysis(sessionId)
             ?: runCatching { context.getSharedPreferences("finished-workouts", Context.MODE_PRIVATE).getString("session:$sessionId", null)
                 ?.let { WorkoutSnapshotCodec.decode(JSONObject(it).getString("snapshot")) } }.getOrNull()
     }

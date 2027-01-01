@@ -3,6 +3,7 @@ package dev.kyungmin.watchcoach.phone
 import android.content.Context
 import android.content.SharedPreferences
 import dev.kyungmin.watchcoach.core.*
+import dev.kyungmin.watchcoach.phone.ui.loadResultPresentation
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -11,6 +12,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.FutureTask
 import kotlin.concurrent.thread
 
 /** Finish-moment ANR/deadlock and watch-count race regression guards (F1 & F2). */
@@ -38,6 +40,35 @@ class FinishSyncRaceTest {
 
     private fun field(owner: Any, name: String) = owner.javaClass.getDeclaredField(name).apply { isAccessible = true }
     private fun method(owner: Any, name: String) = owner.javaClass.declaredMethods.first { it.name == name }.apply { isAccessible = true }
+
+    @Test
+    fun savedResultAnalysisLoadsWhileWatchHoldsWorkoutLock() {
+        val finished = FinishedWorkoutStore(app)
+        val cardio = CardioRecord(java.util.UUID.randomUUID().toString(), now - 1_606_000L, 1_606_000,
+            CardioSettings(CardioMachine.INCLINE), 183, 216, 125)
+        assertTrue(finished.importCardio(cardio, false))
+        val strength = snapshot("saved-strength")
+        finished.finish(strength, strength.routineName, 5)
+        val read = FutureTask {
+            SetAnalysisStore(app).loadForSession(cardio.id)
+            requireNotNull(WorkoutRecordCoordinator.loadFinishedWorkoutResult(app, strength.sessionId))
+        }
+        val reader = thread(start = false, isDaemon = true) { read.run() }
+        try {
+            // A watch completion already owns this lock when it enters the finished store.
+            synchronized(WorkoutRuntimeLock.monitor) {
+                reader.start()
+                reader.join(5_000)
+                assertFalse("Result analysis blocked in ${reader.stackTrace.joinToString("\n")}", reader.isAlive)
+            }
+        } finally {
+            reader.join(5_000)
+        }
+        val past = read.get()
+        assertEquals(1, past.completedSets)
+        assertEquals(cardio, loadResultPresentation(app, cardio.id).cardioOnly.single())
+        assertEquals(1, loadResultPresentation(app, past.sessionId).setCount)
+    }
 
     @Test
     fun finishingWorkoutWhileWearingLockIsContendedDoesNotDeadlock() {

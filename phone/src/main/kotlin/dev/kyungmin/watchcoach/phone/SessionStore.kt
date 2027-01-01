@@ -58,6 +58,10 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
 
     fun loadActive(): Result<WorkoutSnapshot?> = synchronized(lock) { runCatching { read() } }
 
+    /** Analysis matches set IDs in one saved snapshot, even while finishing holds the workout lock. */
+    internal fun readActiveForAnalysis(sessionId: String): WorkoutSnapshot? =
+        runCatching { readSavedActive()?.takeIf { it.sessionId == sessionId } }.getOrNull()
+
     /** Preview is a separate durable offer. It is never an active session or an elapsed-time origin. */
     fun prepareForWatch(snapshot: WorkoutSnapshot, nowMs: Long): Result<WatchWorkoutOffer> = synchronized(lock) {
         runCatching {
@@ -786,8 +790,11 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
     private fun read(): WorkoutSnapshot? {
         followClock()
         observedRevision = prefs.getLong(KEY_REVISION, 0)
-        return prefs.getString(KEY_ACTIVE_SNAPSHOT, null)?.let(WorkoutSnapshotCodec::decode)
+        return readSavedActive()
     }
+
+    private fun readSavedActive(): WorkoutSnapshot? =
+        prefs.getString(KEY_ACTIVE_SNAPSHOT, null)?.let(WorkoutSnapshotCodec::decode)
 
     /**
      * The running workout keeps times of day. When the phone's clock is set forward or back meanwhile, they move along,
