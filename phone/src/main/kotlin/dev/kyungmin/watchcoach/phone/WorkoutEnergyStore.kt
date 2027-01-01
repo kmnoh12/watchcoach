@@ -8,7 +8,7 @@ import java.time.temporal.ChronoUnit
 /** User-selected session-average basis; no HR regression, volume multiplier, or inferred body mass. */
 internal class WorkoutEnergyStore(context: Context) {
     private val prefs = context.getSharedPreferences("workout-energy", Context.MODE_PRIVATE)
-    fun estimate(evidence: FinishedWorkoutStore.Evidence, profile: WorkoutProfile?): JSONObject {
+    fun estimate(evidence: FinishedWorkoutStore.Evidence, profile: WorkoutProfile?, persist: Boolean = true): JSONObject {
         val date = evidence.displayStart().toLocalDate()
         val days = profile?.weightMeasuredOn?.takeIf { it.isNotBlank() }?.let { ChronoUnit.DAYS.between(LocalDate.parse(it), date) }
         val cardio = evidence.snapshot.plannedSets.mapNotNull { it.cardioRecord }
@@ -35,6 +35,7 @@ internal class WorkoutEnergyStore(context: Context) {
             if (evidence.snapshot.plannedSets.none { it.completed && it.cardioSettings == null })
                 row.put("active_kcal", cardio.sumOf { it.kcal })
         }
+        if (!persist) return row
         val previous = prefs.getString(evidence.snapshot.sessionId, null)?.let(::JSONObject)
         val comparable = JSONObject(row.toString()).toString()
         val before = previous?.let { JSONObject(it.toString()).apply { remove("revision"); remove("updated_reason") }.toString() }

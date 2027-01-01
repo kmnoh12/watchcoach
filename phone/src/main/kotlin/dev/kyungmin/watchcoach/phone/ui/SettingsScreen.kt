@@ -130,6 +130,7 @@ internal fun SettingsScreen(
             OneArmSection(oneArmOnly, onOneArmOnlyChange)
             Spacer(Modifier.height(16.dp))
             ManualAutoFinishSection(manualAutoFinish, onManualAutoFinishChange)
+            dev.kyungmin.watchcoach.phone.HealthSwitch()
             Spacer(Modifier.height(24.dp))
             OutlinedButton(onClick = tapAction(actions.profile), modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = KShape.Control) {
                 Text(stringResource(R.string.settings_profile_wearing), color = KColors.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)

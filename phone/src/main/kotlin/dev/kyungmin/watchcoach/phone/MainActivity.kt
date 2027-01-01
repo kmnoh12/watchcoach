@@ -504,6 +504,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        HealthExport.retry(this)
         registerReceiver(
             wearReceiver,
             wearEventHandler.buildIntentFilter(),

@@ -20,6 +20,13 @@ android {
     namespace = "dev.kyungmin.watchcoach.phone"
     compileSdk = 36
 
+    val channel = if (storeBuild) "store" else "self"
+    sourceSets.getByName("main") {
+        java.srcDir("src/$channel/kotlin")
+        if (!storeBuild) res.srcDir("src/self/res")
+    }
+    if (!storeBuild) sourceSets.getByName("test").java.srcDir("src/testSelf/kotlin")
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

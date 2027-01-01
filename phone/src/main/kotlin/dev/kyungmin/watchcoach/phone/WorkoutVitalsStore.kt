@@ -51,6 +51,7 @@ internal class WorkoutVitalsStore(private val context: Context) {
             output.write(encode(WorkoutHeartPoint(at, bpm, phase), sourceNs))
         }
         scheduleSync(file)
+        HealthExport.changed(context, session)
     }
 
     fun summary(sessionId: String, startAtMs: Long, endAtMs: Long): WorkoutHeartSummary = synchronized(lock) {

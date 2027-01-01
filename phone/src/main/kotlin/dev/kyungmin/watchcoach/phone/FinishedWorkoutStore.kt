@@ -81,6 +81,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
             .mapValues { (_, sets) -> sets.sumOf { it.performedReps ?: 0 } })
         record.put("snapshot", WorkoutSnapshotCodec.encode(totals)).put("projected", false)
         check(prefs.edit().putString(key, record.toString()).commit())
+        HealthExport.changed(context, sessionId)
         project(key, record)
         true
     }
@@ -109,6 +110,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
             if (stored != updated) {
                 record.put("snapshot", WorkoutSnapshotCodec.encode(updated))
                 if (!prefs.edit().putString(key, record.toString()).commit()) return@synchronized CardioReceiveOutcome.RETRY
+                HealthExport.changed(context, id)
             }
             return@synchronized CardioReceiveOutcome.SAVED
         }
@@ -145,6 +147,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
             .put("epochDay", existing?.let(::filedDay) ?: row.day.toEpochDay()).put("finishedAtMs", row.startedMs + row.elapsedMs)
             .put("weightsUnified", true).put("cardioProvisional", provisional)
         check(prefs.edit().putString(key, record.toString()).commit())
+        HealthExport.changed(context, row.id, (row.startedMs + row.elapsedMs).takeIf { existing == null && !provisional })
         project(key, record)
         true
     }
@@ -156,7 +159,8 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
             keepUnrecorded(snapshot, title, minutes, usePounds)
             return@synchronized
         }
-        val record = prefs.getString(key, null)?.let(::JSONObject) ?: JSONObject()
+        val existing = prefs.getString(key, null)
+        val record = existing?.let(::JSONObject) ?: JSONObject()
             .put("snapshot", WorkoutSnapshotCodec.encode(snapshot))
             .put("title", title).put("minutes", minutes).put("usePounds", usePounds)
             .put("epochDay", startDay(snapshot))
@@ -173,8 +177,9 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         record.put("snapshot", WorkoutSnapshotCodec.encode(corrected)).put("analysisRevision", read.revision)
         check(prefs.edit().putString(key, record.toString()).remove(deletedKey(snapshot.sessionId)).remove(deleteRawKey(snapshot.sessionId)).remove(PROJECTION_DELETED + snapshot.sessionId).commit()) { "Failed to save finished session" }
         val closedAt = record.optLong("finishedAtMs", snapshot.startedAtMs + minutes * 60_000L + snapshot.totalPausedMs)
-        WorkoutTimeStore(context).close(snapshot.sessionId,
-            minOf(closedAt, SessionStore(context).endOf(snapshot.sessionId)?.atMs ?: closedAt))
+        val endedAt = minOf(closedAt, SessionStore(context).endOf(snapshot.sessionId)?.atMs ?: closedAt)
+        HealthExport.changed(context, snapshot.sessionId, endedAt.takeIf { existing == null })
+        WorkoutTimeStore(context).close(snapshot.sessionId, endedAt)
         project(key, record)
     }
 
@@ -207,6 +212,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         val key = "session:$sessionId"
         val first = !prefs.contains(key)
         check(prefs.edit().putString(key, record.toString()).remove(UNRECORDED + sessionId).commit()) { message }
+        HealthExport.changed(context, sessionId, record.getLong("finishedAtMs").takeIf { first })
         if (first) WorkoutTimeStore(context).close(sessionId, record.getLong("finishedAtMs"))
     }
 
@@ -353,6 +359,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
             restore.commit()
             return@synchronized false
         }
+        sessions.keys.forEach { HealthExport.changed(context, it, deleted = true) }
         try {
             removeDeletedProjections(sessions.keys, sessions.keys)
             true
@@ -436,6 +443,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         // What is stored now already went through the 5 kg move; a weight typed here stays as typed.
         record.put("weightsUnified", true)
         if (!prefs.edit().putString(key, record.toString()).commit()) return@synchronized false
+        HealthExport.changed(context, sessionId)
         // The list row is replaced by the projection; removing it first would hide the workout if the app died in between.
         ExerciseHistoryStore(context).removeSession(sessionId)
         project(key, record)
@@ -459,6 +467,7 @@ internal class FinishedWorkoutStore(private val context: Context, private val no
         if (encoded != previous) record.put("snapshot", encoded).put("projected", false)
         record.put("analysisRevision", read.revision)
         check(prefs.edit().putString(key, record.toString()).commit()) { "Failed to save corrected session" }
+        if (encoded != previous) HealthExport.changed(context, sessionId)
         project(key, record)
     }
 
