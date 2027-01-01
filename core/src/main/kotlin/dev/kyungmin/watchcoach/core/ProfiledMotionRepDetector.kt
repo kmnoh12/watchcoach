@@ -63,7 +63,7 @@ enum class MotionFamily {
             ProfiledMotionRepDetector.DUMBBELL_EXTENSION_RETURN, ProfiledMotionRepDetector.EXTENSION_OPENING_REVERSAL, "cycle-axis-return-family-v39",
             ProfiledMotionRepDetector.STABLE_CABLE_RAISE, ProfiledMotionRepDetector.STABLE_DUMBBELL_RAISE,
             ProfiledMotionRepDetector.SPLIT_RAISE_RETURN,
-            ProfiledMotionRepDetector.RACK_PULL_HEIGHT_RETURN,
+            ProfiledMotionRepDetector.RACK_PULL_HEIGHT_RETURN, ProfiledMotionRepDetector.UNEVEN_ROW_TEMPO,
             "cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4",
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
             "cycle-axis-return-family-v8", "cycle-axis-return-family-v9", "cycle-axis-return-family-v10",
@@ -239,7 +239,7 @@ class ProfiledMotionRepDetector(
                 (exerciseId in COUNTED_START_POSES || exerciseId in ADDITIONAL_COUNTED_START_POSES) -> "flexion-extension-pose-v9"
             family == MotionFamily.FLEXION_EXTENSION && exerciseId in RECOVERABLE_POSES -> "flexion-extension-pose-v8"
             family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in GUARDED_CABLE_ROWS -> "cycle-axis-return-family-v21"
-            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in SETTLED_ROWS -> "cycle-axis-return-family-v27"
+            family == MotionFamily.CYCLE_AXIS_RETURN && exerciseId in SETTLED_ROWS -> UNEVEN_ROW_TEMPO
             family == MotionFamily.CYCLE_AXIS_RETURN &&
                 exerciseId == "dumbbell_lateral_raise" -> SPLIT_RAISE_RETURN
             family == MotionFamily.CYCLE_AXIS_RETURN &&
@@ -285,7 +285,9 @@ class ProfiledMotionRepDetector(
         private val LATE_PEAK_CYCLES = setOf("machine_lateral_raise", "one_arm_cable_lateral", "straight_arm_pulldown")
 
         /** Cycle axis v27 ([RowReturnStopDetector]): the rows with recorded sets of their own on that detector. */
-        private val SETTLED_ROWS = setOf("seated_row", "cable_seated_row", "machine_row_plate", "high_row_machine")
+        /** Row v27 that also counts a rep with one slow half ([RowReturnStopDetector]). */
+        internal const val UNEVEN_ROW_TEMPO = "cycle-axis-return-family-v45"
+        internal val SETTLED_ROWS = setOf("seated_row", "cable_seated_row", "machine_row_plate", "high_row_machine")
 
         /** Pull v7: a return that does not end in the set's own top-of-rep wrist pose waits for the next rep to count. */
         private val RETURN_POSE_PULLDOWNS = setOf("lat_pull_down", "one_arm_lat_pull_down")
@@ -563,8 +565,9 @@ class ProfiledMotionRepDetector(
         requireMeasuredStroke = cycleVersion >= 4 &&
             (profile.exerciseId == "seated_row" || profile.exerciseId == "cable_seated_row" ||
                 cycleVersion >= 21 && profile.exerciseId in GUARDED_CABLE_ROWS),
-        watchForMissedReturns = cycleVersion == 27,
-        holdTurnedReturn = cycleVersion == 27,
+        watchForMissedReturns = cycleVersion == 27 || algorithmId == UNEVEN_ROW_TEMPO,
+        holdTurnedReturn = cycleVersion == 27 || algorithmId == UNEVEN_ROW_TEMPO,
+        unevenTempo = algorithmId == UNEVEN_ROW_TEMPO,
     ) else null
     private val cycleCountOnReturn = profile.family == MotionFamily.CYCLE_AXIS_RETURN &&
         hingeCounter == null && rowReturnStopCounter == null && (

@@ -50,6 +50,12 @@ class RowReturnStopDetector(
     // A freely moving dumbbell can change the wrist's tilt throughout the set. Follow the resulting
     // slow velocity drift before it hides the reversal of the next stroke.
     private val recenterVelocity: Boolean = false,
+    /**
+     * v45: one stroke pulled or let back slowly among normal ones moves far below the set's usual speed and was thrown
+     * away with its rep (2027-01-01, machine row with a changing tempo). One clear half now carries the other: a full
+     * return after a slow pull, or a second full pull after a slow return, counts the rep.
+     */
+    private val unevenTempo: Boolean = false,
 ) {
     companion object {
         private const val MIN_DT_S = 0.008
@@ -107,6 +113,11 @@ class RowReturnStopDetector(
 
         /** Returns the cold counter must be ahead by, and how far apart the two may place the same return. */
         private const val COLD_LEAD_REPS = 2
+
+        /** v45: reps that must set the pace first, and the share of a rep period a slow pull takes at least. */
+        private const val UNEVEN_MIN_REPS = 2
+        private const val SLOW_PULL_PERIODS = 0.5
+        private const val SLOW_RETURN_PERIODS = 0.6
         private const val SAME_RETURN_NS = 900_000_000L
 
         // Synthetic non-inertial fallback guard (real IMU captures always have body dynamic accel
@@ -165,6 +176,18 @@ class RowReturnStopDetector(
     private val recentDisps = ArrayDeque<Double>()
     private val recentPeriods = ArrayDeque<Long>()
     private val recentTurns = ArrayDeque<Double>()
+    private var upStartNs = 0L
+    private var upPeak = 0.0
+    private var upDisp = 0.0
+    private var downStartNs = 0L
+    private var downPeak = 0.0
+    private var downDisp = 0.0
+    private var owedStartNs = 0L
+    private var owedTurnNs = 0L
+    private var owedPeak = 0.0
+    private var owedDisp = 0.0
+    /** The rep under way had one half too slow to measure; it must not lower the set's usual speed. */
+    private var weakHalf = false
     private var turnedRad = 0.0
     private var heldReturn: ProfiledMotionRepEvent? = null
     private val released = ArrayDeque<ProfiledMotionRepEvent>()
@@ -222,6 +245,14 @@ class RowReturnStopDetector(
         recentPeriods.clear()
         recentTurns.clear()
         turnedRad = 0.0
+        upStartNs = 0L
+        upPeak = 0.0
+        upDisp = 0.0
+        downStartNs = 0L
+        downPeak = 0.0
+        downDisp = 0.0
+        owedStartNs = 0L
+        weakHalf = false
         heldReturn = null
         released.clear()
     }
@@ -241,7 +272,7 @@ class RowReturnStopDetector(
         gravityMismatchS = 0.0
         useFallback = false
         clearMotionState()
-        if (watchForMissedReturns) coldCounter = RowReturnStopDetector(dynOnly, requireMeasuredStroke, holdTurnedReturn = holdTurnedReturn, cold = true)
+        if (watchForMissedReturns) coldCounter = RowReturnStopDetector(dynOnly, requireMeasuredStroke, holdTurnedReturn = holdTurnedReturn, cold = true, unevenTempo = unevenTempo)
     }
 
     fun add(sample: SensorSample): ProfiledMotionRepEvent? {
@@ -525,13 +556,25 @@ class RowReturnStopDetector(
 
         // Oriented velocity: vs < 0 = PULL toward chest, vs > 0 = RETURN toward full extension.
         val vs = -pullSign * vr
-        val effV = if (recentPeaks.size < 2) MIN_VEL else max(MIN_VEL, ADAPT_VEL_FRAC * medianOf(recentPeaks))
-        val effD = if (recentDisps.size < 2) MIN_DISP else max(MIN_DISP, ADAPT_DISP_FRAC * medianOf(recentDisps))
+        val effV = if (recentPeaks.size < 2) MIN_VEL else max(MIN_VEL, ADAPT_VEL_FRAC * usual(recentPeaks))
+        val effD = if (recentDisps.size < 2) MIN_DISP else max(MIN_DISP, ADAPT_DISP_FRAC * usual(recentDisps))
 
+        if (unevenTempo) followStroke(vs, step, t)
         when (state) {
             State.WAIT_PULL -> {
+                if (slowPullReturned(vs, effV, effD, t)) {
+                    state = State.IN_RETURN
+                    weakHalf = true
+                    pullStartNs = prevStopNs
+                    turnNs = upStartNs
+                    retPeak = upPeak
+                    retDisp = upDisp
+                    stopCandNs = -1L
+                    return null
+                }
                 if (vs < -0.5 * effV) {
                     state = State.IN_PULL
+                    weakHalf = false
                     pullStartNs = t
                     pullPeak = -vs
                     pullDisp = -vs * step
@@ -543,7 +586,9 @@ class RowReturnStopDetector(
                     pullDisp += -vs * step
                 } else {
                     if (pullPeak >= effV && pullDisp >= effD && (!requireMeasuredStroke || lastBodyMotionNs >= pullStartNs)) {
+                        val owed = if (owedStartNs != 0L) owedRep(t) else null
                         state = State.WAIT_RETURN
+                        weakHalf = false
                         turnNs = t
                         retPeak = vs
                         retDisp = vs * step
@@ -551,6 +596,13 @@ class RowReturnStopDetector(
                         if (retPeak >= 0.50 * effV && retDisp >= 0.30 * effD) {
                             state = State.IN_RETURN
                         }
+                        if (owed != null) return owed
+                    } else if (owedStartNs != 0L) {
+                        // Only a firmer squeeze at the chest: still the same rep.
+                        state = State.WAIT_RETURN
+                        pullStartNs = owedStartNs; turnNs = t
+                        pullPeak = max(owedPeak, pullPeak); pullDisp += owedDisp
+                        owedStartNs = 0L
                     } else {
                         state = State.WAIT_PULL
                     }
@@ -565,6 +617,11 @@ class RowReturnStopDetector(
                         state = State.IN_RETURN
                     }
                 } else if (vs < -effV) {
+                    if (unevenTempo && recentPeriods.isNotEmpty() && t - turnNs >= (medianLong(recentPeriods) * SLOW_RETURN_PERIODS).toLong()) {
+                        // Possibly the next pull already: keep the first one until this one proves to be a whole pull too.
+                        owedStartNs = pullStartNs; owedTurnNs = turnNs; owedPeak = pullPeak; owedDisp = pullDisp
+                        pullStartNs = downStartNs; pullPeak = downPeak; pullDisp = downDisp - -vs * step
+                    }
                     state = State.IN_PULL
                     if (-vs > pullPeak) pullPeak = -vs
                     pullDisp += -vs * step
@@ -631,10 +688,12 @@ class RowReturnStopDetector(
             }
         }
         prevStopNs = stopNs
-        if (recentPeaks.size >= RECENT_WINDOW) recentPeaks.removeFirst()
-        recentPeaks.addLast(min(pullPeak, retPeak))
-        if (recentDisps.size >= RECENT_WINDOW) recentDisps.removeFirst()
-        recentDisps.addLast(min(pullDisp, retDisp))
+        if (!weakHalf) {
+            if (recentPeaks.size >= RECENT_WINDOW) recentPeaks.removeFirst()
+            recentPeaks.addLast(min(pullPeak, retPeak))
+            if (recentDisps.size >= RECENT_WINDOW) recentDisps.removeFirst()
+            recentDisps.addLast(min(pullDisp, retDisp))
+        }
 
         return ProfiledMotionRepEvent(
             startTimestampNs = startNs,
@@ -710,6 +769,44 @@ class RowReturnStopDetector(
         }
         return doubleArrayOf(vx, vy, vz)
     }
+
+    /** v45: fast reps in between must not raise the bar for the normal ones, so the set's slower reps set it. */
+    private fun usual(values: Collection<Double>): Double =
+        if (unevenTempo) values.sorted()[(values.size - 1) / 4] else medianOf(values)
+
+    /** The first of two whole pulls in a row: the arm came back between them, too slowly to measure. */
+    private fun owedRep(t: Long): ProfiledMotionRepEvent? {
+        val start = pullStartNs; val peak = pullPeak; val disp = pullDisp
+        pullStartNs = owedStartNs; turnNs = owedTurnNs; pullPeak = owedPeak; pullDisp = owedDisp
+        retPeak = owedPeak; retDisp = owedDisp
+        owedStartNs = 0L
+        weakHalf = true
+        measuredReturnAtStop = true // Both pulls passed the same motion check.
+        val event = tryEmitRep(start, t)
+        pullStartNs = start; pullPeak = peak; pullDisp = disp
+        return event
+    }
+
+    /** The current stroke in either direction, followed in every state. */
+    private fun followStroke(vs: Double, step: Double, t: Long) {
+        if (vs <= 0.0) {
+            upStartNs = 0L; upPeak = 0.0; upDisp = 0.0
+            if (downStartNs == 0L) downStartNs = t
+            if (-vs > downPeak) downPeak = -vs
+            downDisp += -vs * step
+            return
+        }
+        downStartNs = 0L; downPeak = 0.0; downDisp = 0.0
+        if (upStartNs == 0L) upStartNs = t
+        if (vs > upPeak) upPeak = vs
+        upDisp += vs * step
+    }
+
+    /** A full return with no measured pull before it: the pull was there, only too slow to measure. */
+    private fun slowPullReturned(vs: Double, effV: Double, effD: Double, t: Long): Boolean =
+        unevenTempo && recentPeaks.size >= UNEVEN_MIN_REPS && recentPeriods.isNotEmpty() && prevStopNs != Long.MIN_VALUE && vs > 0.0 &&
+            upPeak >= effV && upDisp >= effD && upStartNs - prevStopNs >= (medianLong(recentPeriods) * SLOW_PULL_PERIODS).toLong() &&
+            t - prevStopNs <= MAX_CYCLE_NS
 
     private fun medianOf(values: Collection<Double>): Double {
         val s = values.sorted()

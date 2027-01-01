@@ -21,6 +21,13 @@ class RowMissedReturnTest {
             for (i in 0 until 60) add(3.2 * sin(2 * PI * i / 60), -turnRate * sin(PI * i / 60))
             repeat(10) { add(0.0) }
         }
+        /** The same stroke lengths at another speed: [pull] and [back] stretch the time of each half. */
+        fun paced(pull: Double, back: Double) {
+            val p = (50 * pull).toInt(); val b = (60 * back).toInt()
+            for (i in 0 until p) add(-3.2 / (pull * pull) * sin(2 * PI * i / p), 0.4 / pull * sin(PI * i / p))
+            for (i in 0 until b) add(3.2 / (back * back) * sin(2 * PI * i / b), -0.4 / back * sin(PI * i / b))
+            repeat(10) { add(0.0) }
+        }
         fun rest(steps: Int) = repeat(steps) { add(0.0) }
     }
 
@@ -42,7 +49,7 @@ class RowMissedReturnTest {
             row.rest(60)
             for (id in ids) {
                 if (offset >= 2.0) assertTrue(replay(id, row.samples, 60, 15).size <= 5, "$id $offset: the frozen counter loses reps")
-                assertEquals(8, replay(id, row.samples, 60, 27).size, "$id $offset")
+                for (version in listOf(27, 45)) assertEquals(8, replay(id, row.samples, 60, version).size, "$id $offset v$version")
             }
         }
     }
@@ -73,18 +80,39 @@ class RowMissedReturnTest {
         regripped.rest(60)
         for (id in ids) for (prime in listOf(0, 60)) {
             assertEquals(9, replay(id, finished.samples, prime, 15).size, id)
-            assertEquals(8, replay(id, finished.samples, prime, 27).size, id)
+            for (version in listOf(27, 45)) assertEquals(8, replay(id, finished.samples, prime, version).size, "$id v$version")
             assertEquals(replay(id, regripped.samples, prime, 15).map { it.first }, replay(id, regripped.samples, prime, 27).map { it.first }, id)
             assertEquals(10, replay(id, regripped.samples, prime, 27).size, id)
         }
     }
 
+    /** 2027-01-01: reps with a slow pull or a slow return among normal ones went uncounted. */
+    @Test fun aChangingTempoKeepsEveryRep() {
+        val tempos = listOf(2.0 to 1.0, 1.0 to 2.5, 2.0 to 2.0, 0.65 to 1.0, 1.0 to 0.65)
+        for ((pull, back) in tempos) {
+            val row = Row()
+            row.rest(60)
+            repeat(3) { row.rep() }
+            repeat(3) { row.paced(pull, back); row.rep() }
+            row.rest(60)
+            for (id in ids) for (prime in listOf(0, 60)) assertEquals(9, replay(id, row.samples, prime, 45).size, "$id pull x$pull return x$back prime $prime")
+        }
+        val slow = Row()
+        slow.rest(60)
+        repeat(3) { slow.rep() }
+        repeat(3) { slow.paced(2.0, 2.0); slow.rep() }
+        slow.rest(60)
+        for (id in ids) assertTrue(replay(id, slow.samples, 60, 27).size < 9, id)
+    }
+
     @Test fun anOlderPhoneStillGetsVersion15() {
         for (id in ids) {
             val profile = ExerciseTrackingProfiles.resolve(id)
-            assertEquals("cycle-axis-return-family-v27", profile.id)
+            assertEquals("cycle-axis-return-family-v45", profile.id)
+            assertEquals("cycle-axis-return-family-v27", DetectorCompatibility.forPhone(profile, setOf("row-missed-returns")).id)
             assertEquals("cycle-axis-return-family-v15", DetectorCompatibility.forPhone(profile, emptySet()).id)
-            assertEquals(profile, DetectorCompatibility.forPhone(profile, DetectorCompatibility.announced))
+            // The cable row also carries a rest marker.
+            assertEquals(profile.id, DetectorCompatibility.forPhone(profile, DetectorCompatibility.announced).id.substringBefore('+'))
         }
         assertTrue("row-missed-returns" in DetectorCompatibility.announced)
     }

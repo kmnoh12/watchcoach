@@ -280,7 +280,7 @@ class CycleAxisRepDetectorTest {
                 "dumbbell_lateral_raise" -> 43
                 "one_arm_cable_lateral" -> 40
                 "machine_lateral_raise" -> 33
-                "seated_row", "cable_seated_row" -> 27
+                "seated_row", "cable_seated_row" -> 45
                 "one_arm_dumbbell_row" -> 36
                 "dumbbell_triceps_extension" -> 42
                 else -> 15

@@ -101,6 +101,8 @@ object DetectorCompatibility {
         Change("bilateral-dumbbell-row-velocity", ProfiledMotionRepDetector.RECENTER_DUMBBELL_ROW, "cycle-axis-return-family-v15",
             setOf("bent_over_dumbbell_row")),
         Change("rack-pull-height", ProfiledMotionRepDetector.RACK_PULL_HEIGHT_RETURN, "cycle-axis-return-family-v15", setOf("rack_pull")),
+        Change("uneven-row-tempo", ProfiledMotionRepDetector.UNEVEN_ROW_TEMPO, "cycle-axis-return-family-v27",
+            ProfiledMotionRepDetector.SETTLED_ROWS),
         Change("row-missed-returns", "cycle-axis-return-family-v27", "cycle-axis-return-family-v15",
             setOf("seated_row", "cable_seated_row", "machine_row_plate", "high_row_machine")),
         Change("resumed-lateral-raise", "cycle-axis-return-family-v26", "cycle-axis-return-family-v19",
@@ -180,18 +182,18 @@ object DetectorCompatibility {
         "smith_flat_bench_press" to setOf("translation-press-return-family-v7", "translation-press-return-family-v11",
             ProfiledMotionRepDetector.SLOW_BENCH_RETURN),
         "incline_bench" to setOf(ProfiledMotionRepDetector.SLOW_BENCH_RETURN),
-        "cable_seated_row" to setOf("cycle-axis-return-family-v27"),
+        "cable_seated_row" to setOf("cycle-axis-return-family-v27", ProfiledMotionRepDetector.UNEVEN_ROW_TEMPO),
         "rack_pull" to setOf(ProfiledMotionRepDetector.RACK_PULL_HEIGHT_RETURN),
     )
 
     // The new clock helped these paths in replay. Other presses keep their existing compression:
     // admitting weak motion there lost reps after a genuine 3–5 s hold.
     private val MOTION_AWARE_REST_EXERCISES = mapOf(
-        "romanian_deadlift_dumbbell" to "cycle-axis-return-family-v15",
-        "stiff_leg_deadlift" to "cycle-axis-return-family-v15",
-        "trap_bar_deadlift" to "cycle-axis-return-family-v15",
-        "rack_pull" to ProfiledMotionRepDetector.RACK_PULL_HEIGHT_RETURN,
-        "cable_seated_row" to "cycle-axis-return-family-v27",
+        "romanian_deadlift_dumbbell" to setOf("cycle-axis-return-family-v15"),
+        "stiff_leg_deadlift" to setOf("cycle-axis-return-family-v15"),
+        "trap_bar_deadlift" to setOf("cycle-axis-return-family-v15"),
+        "rack_pull" to setOf(ProfiledMotionRepDetector.RACK_PULL_HEIGHT_RETURN),
+        "cable_seated_row" to setOf("cycle-axis-return-family-v27", ProfiledMotionRepDetector.UNEVEN_ROW_TEMPO),
     )
     private val LONG_PAUSE_EXERCISES = setOf(
         "flat_bench", "incline_bench", "smith_flat_bench_press", "smith_incline_bench_press",
@@ -229,7 +231,7 @@ object DetectorCompatibility {
         val checked = base in REST_ENGINES || base in REST_EXERCISES[profile.exerciseId].orEmpty()
         val motionAware = MOTION_AWARE_REST_CHANGE in phoneKnows
         if (REST_CHANGE in phoneKnows && checked && !restCompressed(profile)) {
-            val mark = if (motionAware && MOTION_AWARE_REST_EXERCISES[profile.exerciseId] == base)
+            val mark = if (motionAware && base in MOTION_AWARE_REST_EXERCISES[profile.exerciseId].orEmpty())
                 MOTION_AWARE_REST_MARK else REST_MARK
             id = base + "+" + mark + id.substring(base.length)
         }
