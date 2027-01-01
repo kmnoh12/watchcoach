@@ -150,7 +150,7 @@ internal fun StatsFatigue(ui: StatsUi) {
     Text(if (top.isEmpty()) stringResource(R.string.stats_all_recovered) else if (step > 0) stringResource(R.string.stats_recovering, top) else top,
         color = KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
-    Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Slider(value = step.toFloat(), onValueChange = { move(it.roundToInt().coerceIn(-32, 32)) },
                 valueRange = -32f..32f, steps = 63,
@@ -166,10 +166,15 @@ internal fun StatsFatigue(ui: StatsUi) {
                 FitText(stringResource(R.string.stats_future, stringResource(R.string.stats_days, 4)), KColors.Muted, 11.sp, Modifier.weight(1f), maxLines = 1, textAlign = TextAlign.End)
             }
         }
-        Text(stringResource(R.string.stats_now), color = KColors.Accent, fontSize = 13.sp, maxLines = 1, softWrap = false,
-            modifier = Modifier.kButton(KColors.Surface)
+        Box(
+            Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                 // move() already emits one detent haptic. Keep this button from adding a second tick.
-                .clickable(role = Role.Button) { move(0) }.padding(horizontal = 12.dp, vertical = 7.dp))
+                .clickable(role = Role.Button) { move(0) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(stringResource(R.string.stats_now), color = KColors.Accent, fontSize = 13.sp, maxLines = 1, softWrap = false,
+                modifier = Modifier.kButton(KColors.Surface).padding(horizontal = 12.dp, vertical = 7.dp))
+        }
     }
 }
 

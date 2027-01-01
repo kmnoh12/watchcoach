@@ -159,4 +159,32 @@ class LeftUiFixesTest {
         assertNoKoreanMidWordBreak(node, "set heading")
     }
 
+    /** Issue 4: Stats fatigue "지금" button has at least 48x48dp touch target without clipping tick labels at 280dp. */
+    @Test
+    @Config(qualifiers = "ko-rKR-w280dp-h653dp-xxhdpi")
+    fun statsFatigueNowButtonMeetsTouchTargetWithoutClippingTicks() {
+        val now = System.currentTimeMillis()
+        val ui = StatsUi(
+            monthLabel = "12월",
+            workouts = listOf(WorkoutLog(now - 3600_000L, "가슴·삼두", 60, 12, 8500.0)),
+            history = listOf(ExerciseLog("bench_press", LocalDate.of(2026, 12, 31).toEpochDay(), listOf(LoggedSet(80.0, 10)), startedAtMs = now - 3600_000L)),
+            bodies = mapOf("bench_press" to "가슴"),
+            weights = mapOf("bench_press" to mapOf("가슴" to 1.0)),
+            names = mapOf("bench_press" to "바벨 벤치프레스"),
+            nowMs = now,
+        )
+        compose.setContent {
+            Column(Modifier.fillMaxSize().background(KColors.Bg).padding(horizontal = 16.dp)) {
+                StatsFatigue(ui)
+            }
+        }
+        compose.waitForIdle()
+        val nowButton = compose.onNode(hasText("지금") and hasClickAction()).assertIsDisplayed()
+        val bounds = nowButton.getUnclippedBoundsInRoot()
+        assertTrue("now button width >= 48dp, was ${bounds.right - bounds.left}", (bounds.right - bounds.left) >= 47.5.dp)
+        assertTrue("now button height >= 48dp, was ${bounds.bottom - bounds.top}", (bounds.bottom - bounds.top) >= 47.5.dp)
+        assertNotClipped(compose.onNodeWithText("4일 전", useUnmergedTree = true), "tick -4d")
+        assertNotClipped(compose.onNodeWithText("4일 뒤", useUnmergedTree = true), "tick +4d")
+    }
+
 }
