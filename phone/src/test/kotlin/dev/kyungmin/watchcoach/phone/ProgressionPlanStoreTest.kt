@@ -110,6 +110,48 @@ class ProgressionPlanStoreTest {
         for (source in listOf(SetRepSource.WATCH, SetRepSource.MANUAL, SetRepSource.PHONE_ANALYSIS)) assertTrue(eligible(source))
         assertFalse(eligible(SetRepSource.ESTIMATED))
     }
+    @Test fun recoveryUpdatesAnOpenPreviewBeforeStartingTheWorkout() = recoverOpenPreview(false)
+
+    @Test fun recoveryWaitsForTheKeypadAndKeepsTheTypedTarget() = recoverOpenPreview(true)
+
+    private fun recoverOpenPreview(editing: Boolean) {
+        val planned = routine()
+        val snapshot = record(planned)
+        val finished = FinishedWorkoutStore(context)
+        finished.finish(snapshot, "루틴", 1)
+        val history = ExerciseHistoryStore(context)
+        val log = history.load().all.single()
+        history.add(log.copy(sets = log.sets.map { it.copy(progressionEligible = false) }))
+        val controller = org.robolectric.Robolectric.buildActivity(MainActivity::class.java).setup()
+        try {
+            val activity = controller.get()
+            fun field(name: String) = MainActivity::class.java.getDeclaredField(name).apply { isAccessible = true }.get(activity)
+            @Suppress("UNCHECKED_CAST")
+            (field("routines") as MutableList<WorkoutRoutine>).add(planned)
+            MainActivity::class.java.getDeclaredMethod("showExercisePreview", WorkoutRoutine::class.java, Int::class.javaPrimitiveType)
+                .apply { isAccessible = true }.invoke(activity, planned, 0)
+            val work = planned.exercises.single().sets.last()
+            assertEquals(8, work.targetReps)
+            val actions = field("workoutActions") as dev.kyungmin.watchcoach.phone.ui.WorkoutActions
+            if (editing) actions.onEditStarted()
+            assertTrue(finished.replay() > 0)
+            (field("wearEventHandler") as MainWearEventHandler).onReceive(
+                android.content.Intent(PhoneWorkoutService.ACTION_SESSION_CHANGED).putExtra("recordsRecovered", true))
+            if (editing) {
+                assertEquals(8, work.targetReps)
+                actions.onEditValue(0, 1, dev.kyungmin.watchcoach.phone.ui.SetField.REPS, "10")
+                assertTrue(actions.onEditFinished())
+                assertEquals(10, work.targetReps)
+            } else {
+                assertEquals(9, work.targetReps)
+            }
+            ProgressionPlanStore(context).prefill(planned).getOrThrow()
+            assertEquals(if (editing) 10 else 9, work.targetReps)
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
     @Test fun setsHeldByTheOldRuleAreJudgedAgainOnce() {
         val snapshot = record(routine())
         val finished = FinishedWorkoutStore(context)

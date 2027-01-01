@@ -232,6 +232,7 @@ fun ActiveWorkoutScreen(
         if (setRunning && pager.settledPage != model.exerciseIndex) {
             pager.animateScrollToPage(model.exerciseIndex, animationSpec = Motion.page())
         } else if (pager.settledPage != model.exerciseIndex) {
+            if (model.isPreview && editing?.field?.cardio == false) actions.onEditFinished()
             commitCardio()
             editing = null
             actions.onPageSettled(pager.settledPage)
@@ -247,6 +248,7 @@ fun ActiveWorkoutScreen(
     fun openEditor(target: EditTarget) {
         val exercise = model.exercises.getOrNull(target.exerciseIndex) ?: return
         val set = exercise.sets.getOrNull(target.setIndex) ?: return
+        if (model.isPreview && !target.field.cardio) actions.onEditStarted()
         editing = target
         lastEdit = target
         editValue = SetValueEdit.selectAll(

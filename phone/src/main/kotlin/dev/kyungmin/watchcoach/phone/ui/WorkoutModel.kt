@@ -110,6 +110,7 @@ interface WorkoutActions {
     fun onCardioChange(exerciseIndex: Int, settings: dev.kyungmin.watchcoach.core.CardioSettings) {}
     /** In-memory value currently visible on an open cardio keypad; never persisted until closed or watch-completed. */
     fun onCardioDraft(exerciseIndex: Int, settings: dev.kyungmin.watchcoach.core.CardioSettings?) {}
+    fun onEditStarted() {}
     fun onEditFinished(): Boolean
     fun onToggleSet(exerciseIndex: Int, setIndex: Int)
     fun onFinishWatchSideOnly(exerciseIndex: Int, setIndex: Int) {}

@@ -216,6 +216,7 @@ class MainActivity : ComponentActivity() {
             override fun onRecordsRecovered() {
                 historyCache = null
                 lastWorkoutResult?.let(::hydrateResultAnalyses)
+                refreshOpenRoutineTargets()
                 if (currentScreen == Screen.ROOT) when (currentTab) {
                     RootTab.HOME -> showHome()
                     RootTab.RECORDS -> if (this@MainActivity.visibleWorkoutResultSessionId == null) showRecords() else refreshVisibleWorkoutResult()
@@ -342,6 +343,8 @@ class MainActivity : ComponentActivity() {
     private var activeWorkout: ActiveWorkout? = null
     private var pendingCardioDraft: Triple<String, Int, dev.kyungmin.watchcoach.core.CardioSettings>? = null
     private var previewWorkout: ActiveWorkout? = null
+    private var previewEditorOpen = false
+    private var previewRefreshPending = false
     private var lastWorkoutResult: WorkoutResultUi? = null
     private var recordMonth: YearMonth = YearMonth.now()
     private var ticker: Runnable? = null
@@ -1491,7 +1494,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showActiveWorkout(preview: ActiveWorkout? = null, forceRebuild: Boolean = false) {
-        if (preview != null) previewWorkout = preview
+        if (preview != null) {
+            previewWorkout = preview
+            previewEditorOpen = false
+            previewRefreshPending = false
+        }
         val workout = activeWorkout ?: previewWorkout ?: return showHome()
         if (workout.exerciseIndex >= workout.routine.exercises.size) {
             // Its last rest ran out while another screen was up: opening it closes it.
@@ -1879,6 +1886,23 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+    private fun refreshOpenRoutineTargets() {
+        if (activeWorkout != null) return
+        val routine = when (currentScreen) {
+            Screen.ROUTINE -> selectedRoutine
+            Screen.ACTIVE -> previewWorkout?.routine
+            else -> null
+        } ?: return
+        if (routines.none { it === routine }) return
+        if (currentScreen == Screen.ACTIVE && (previewEditorOpen || pendingWorkoutRollback != null)) {
+            previewRefreshPending = true
+            return
+        }
+        previewRefreshPending = false
+        prefillProgression(routine)
+        if (currentScreen == Screen.ACTIVE) bumpWorkoutUi() else prepareRoutineForWatch(routine)
+    }
+
     private fun prefillProgression(routine: WorkoutRoutine) {
         carryChoiceSessionId = null   // targets are about to be built from history, so the carry choice is final
         val previewUnits = previewWorkout?.takeIf { it.routine === routine }?.poundExercises
@@ -2134,8 +2158,16 @@ class MainActivity : ComponentActivity() {
             bumpWorkoutUi()
         }
 
-        override fun onEditFinished(): Boolean =
-            workout()?.let(::savePendingWorkoutEdit) ?: true
+        override fun onEditStarted() {
+            if (activeWorkout == null) previewEditorOpen = true
+        }
+
+        override fun onEditFinished(): Boolean {
+            previewEditorOpen = false
+            val saved = workout()?.let(::savePendingWorkoutEdit) ?: true
+            if (saved && previewRefreshPending) refreshOpenRoutineTargets()
+            return saved
+        }
 
         override fun onFinishWatchSideOnly(exerciseIndex: Int, setIndex: Int) {
             val workout = workout()?.takeIf { activeWorkout === it } ?: return
