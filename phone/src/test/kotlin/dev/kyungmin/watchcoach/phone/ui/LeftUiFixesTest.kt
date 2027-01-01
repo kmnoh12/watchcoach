@@ -137,4 +137,26 @@ class LeftUiFixesTest {
         )
     }
 
+    /** Issue 3: Large text (2.0x) on 360dp must not split "3세트 진행 중" mid-word. */
+    @Test
+    @Config(qualifiers = "ko-rKR-w360dp-h780dp-xxhdpi")
+    fun workoutSetHeadingDoesNotSplitMidWordAtLargeFont() {
+        val now = System.currentTimeMillis()
+        val sets = (1..4).map {
+            SetUi(it, "$it", "60", 10, it <= 2, false, "", 90, false, null, "55×10")
+        }
+        val ex = ExerciseUi("lat_pull_down", "랫풀다운", "등", true, 90, 40, 20, 2, 4, 2, sets, 1200, 2400, null)
+        val model = WorkoutUiModel("등·이두", false, false, now - 60_000, 0, 0, 0, listOf(ex), 0, 0, 0, null)
+        compose.setContent {
+            val ctx = LocalContext.current
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2.0f)) {
+                ActiveWorkoutScreen(model, noWorkoutActions, LiveLine("Watch8 연결됨", "t"), LiveLine("", "t")) { View(ctx) }
+            }
+        }
+        compose.mainClock.advanceTimeBy(400)
+        compose.waitForIdle()
+        val node = compose.onNodeWithText("3세트 진행 중", useUnmergedTree = true).assertIsDisplayed()
+        assertNoKoreanMidWordBreak(node, "set heading")
+    }
+
 }

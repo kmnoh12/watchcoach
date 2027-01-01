@@ -68,6 +68,8 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
@@ -1084,15 +1086,17 @@ private fun ExercisePage(
                 }
             }
         }
-        if (headingKorean) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(heading, color = KColors.White, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, modifier = Modifier.weight(1f))
+        val headingText = if (headingKorean) wholeWords(heading) else heading
+        val headingSemantics = if (headingKorean) Modifier.semantics { this.text = AnnotatedString(heading) } else Modifier
+        if (headingKorean && !veryLargeText()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(headingText, color = KColors.White, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, modifier = Modifier.weight(1f).then(headingSemantics))
             finishAll()
         } else {
-            // Longer wording: the button drops to its own line instead of squeezing the heading.
+            // Longer wording or very large text: the button drops to its own line instead of squeezing the heading.
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(heading, color = KColors.White, fontWeight = FontWeight.SemiBold, fontSize = 18.sp,
-                    modifier = Modifier.align(Alignment.CenterVertically))
+                Text(headingText, color = KColors.White, fontWeight = FontWeight.SemiBold, fontSize = 18.sp,
+                    modifier = Modifier.align(Alignment.CenterVertically).then(headingSemantics))
                 finishAll()
             }
         }
