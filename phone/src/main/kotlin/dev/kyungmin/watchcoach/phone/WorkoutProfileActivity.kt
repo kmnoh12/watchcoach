@@ -44,10 +44,11 @@ class WorkoutProfileActivity : ComponentActivity() {
                     }
                 } else {
                     val profile = remember { loaded.getOrNull()?.profile ?: WorkoutProfile() }
-                    WorkoutProfileEditor(profile, wearing.getOrNull(), ::leave, firstRun = firstRun, save = { value ->
+                    var split = RoutineSplit.FULL
+                    WorkoutProfileEditor(profile, wearing.getOrNull(), ::leave, firstRun = firstRun, onSplit = { split = it }, save = { value ->
                         val saved = store.saveDeviceProfile(value)
                         WatchOverviewPublisher.publish(applicationContext)
-                        if (firstRun && !StarterRoutines.finishProfileStep(applicationContext, saved.profile)) {
+                        if (firstRun && !StarterRoutines.finishProfileStep(applicationContext, saved.profile, split)) {
                             android.widget.Toast.makeText(this@WorkoutProfileActivity, R.string.routine_save_failed,
                                 android.widget.Toast.LENGTH_SHORT).show()
                         }
@@ -67,9 +68,10 @@ internal fun WorkoutProfileTheme(content: @Composable () -> Unit) {
 
 @Composable
 internal fun WorkoutProfileEditor(profile: WorkoutProfile, previous: WorkoutWearingSelection?,
-    back: () -> Unit, save: (DeviceWorkoutProfile) -> Unit, firstRun: Boolean = false) {
+    back: () -> Unit, save: (DeviceWorkoutProfile) -> Unit, firstRun: Boolean = false,
+    onSplit: (RoutineSplit) -> Unit = {}) {
     if (firstRun) {
-        ProfileOnboarding(profile, previous?.side, onSkip = back) { draft, side ->
+        ProfileOnboarding(profile, previous?.side, onSkip = back, onSplit = onSplit) { draft, side ->
             save(DeviceWorkoutProfile(draft, if (side == previous?.side) previous else side?.let { WorkoutWearingSelection(it, "OUTSIDE") }))
         }
         return

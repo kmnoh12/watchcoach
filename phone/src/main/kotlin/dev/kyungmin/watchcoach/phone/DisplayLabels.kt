@@ -28,8 +28,27 @@ object DisplayLabels {
         "등·이두" -> context.getString(R.string.routine_default_back_biceps)
         "가슴·삼두" -> context.getString(R.string.routine_default_chest_triceps)
         "팔·하체" -> context.getString(R.string.routine_default_arms_legs)
+        "전신 A" -> context.getString(R.string.routine_day_full_a)
+        "전신 B" -> context.getString(R.string.routine_day_full_b)
+        "가슴·등" -> context.getString(R.string.routine_day_chest_back)
+        "어깨·하체" -> context.getString(R.string.routine_day_shoulders_legs)
+        "가슴" -> context.getString(R.string.routine_day_chest)
+        "등" -> context.getString(R.string.routine_day_back)
+        "어깨" -> context.getString(R.string.routine_day_shoulders)
+        "하체" -> context.getString(R.string.routine_day_legs)
+        "팔" -> context.getString(R.string.routine_day_arms)
         else -> stored
     }
+
+    fun splitTitle(context: Context, split: RoutineSplit): String =
+        if (split == RoutineSplit.FULL) context.getString(R.string.split_full)
+        else context.getString(R.string.split_days, split.days.size)
+
+    fun splitDays(context: Context, split: RoutineSplit): String =
+        StarterRoutines.dayNames(split).joinToString(" / ") { title(context, it) }
+
+    fun splitPerWeek(context: Context, split: RoutineSplit): String =
+        context.getString(R.string.split_per_week, split.perWeek.replace('~', if (isKorean(context)) '~' else '–'))
 
     fun bodyPart(context: Context, key: String): String {
         val resKey = BODY_KEYS[key] ?: return key

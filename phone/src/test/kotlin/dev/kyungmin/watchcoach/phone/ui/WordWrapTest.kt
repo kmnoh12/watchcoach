@@ -240,7 +240,9 @@ class WordWrapTest {
 
         screen = 1
         compose.waitForIdle()
-        // Advance to step 2 (composition note: "있으면 시작 무게가 더 정확해져요.")
+        // Advance to step 3 (composition note: "있으면 시작 무게가 더 정확해져요.")
+        compose.onNodeWithText("다음").performClick()
+        compose.waitForIdle()
         compose.onNodeWithText("다음").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("다음").performClick()

@@ -313,6 +313,7 @@ class MainActivity : ComponentActivity() {
             override fun showRecords() = this@MainActivity.showRecords()
             override fun renameRoutine(routine: WorkoutRoutine, typed: String, onDone: () -> Unit) = this@MainActivity.renameRoutine(routine, typed, onDone)
             override fun createNewRoutine(typed: String) = this@MainActivity.createNewRoutine(typed)
+            override fun addSplitRoutines(split: RoutineSplit) = this@MainActivity.addSplitRoutines(split)
             override fun createCustomExercise(kind: ExerciseKind, name: String, onSelect: (ExerciseDefinition) -> Boolean, onReturn: () -> Unit) =
                 this@MainActivity.createCustomExercise(kind, name, onSelect, onReturn)
         },
@@ -3057,6 +3058,17 @@ class MainActivity : ComponentActivity() {
         routines += routine
         selectedRoutine = routine
         showRoutine(routine)
+    }
+
+    /** Adds a split's days after the routines already there; those stay as they are. */
+    private fun addSplitRoutines(split: RoutineSplit) {
+        val profile = runCatching { UserProfileStore(applicationContext).deviceProfile()?.profile }.getOrNull()
+        val now = System.currentTimeMillis()
+        val added = StarterRoutines.routines(profile, split).mapIndexed { index, day -> day.copy(id = "custom_${now}_$index") }
+        if (!saveRoutineLibrary(routines + added)) return
+        routines += added
+        Toast.makeText(this, getString(R.string.record_routine_created), Toast.LENGTH_SHORT).show()
+        showHome()
     }
 
     private fun createCustomExercise(

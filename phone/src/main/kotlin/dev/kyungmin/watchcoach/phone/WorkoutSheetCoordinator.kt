@@ -30,6 +30,7 @@ import dev.kyungmin.watchcoach.phone.ui.SetSheet
 import dev.kyungmin.watchcoach.phone.ui.SheetAction
 import dev.kyungmin.watchcoach.phone.ui.SheetItem
 import dev.kyungmin.watchcoach.phone.ui.SheetOptions
+import dev.kyungmin.watchcoach.phone.ui.SplitSheet
 import dev.kyungmin.watchcoach.phone.ui.StopWorkoutDialog
 import dev.kyungmin.watchcoach.phone.ui.recordEdits
 
@@ -78,6 +79,7 @@ internal class WorkoutSheetCoordinator(
         fun showRecords()
         fun renameRoutine(routine: WorkoutRoutine, typed: String, onDone: () -> Unit)
         fun createNewRoutine(typed: String)
+        fun addSplitRoutines(split: RoutineSplit)
         fun createCustomExercise(kind: ExerciseKind, name: String, onSelect: (ExerciseDefinition) -> Boolean, onReturn: () -> Unit)
     }
 
@@ -547,10 +549,15 @@ internal class WorkoutSheetCoordinator(
                 context.getString(R.string.routine_new_title),
                 listOf(
                     SheetItem(KIcon.Plus, context.getString(R.string.routine_add_custom)) { dismiss(); showNewRoutineDialog() },
+                    SheetItem(KIcon.Plus, context.getString(R.string.routine_add_split)) { dismiss(); showSplitSheet() },
                     SheetItem(KIcon.Reload, context.getString(R.string.routine_load_record)) { dismiss(); host.showRecords() },
                 ),
             )
         }
+    }
+
+    private fun showSplitSheet() = showSheet { dismiss ->
+        SplitSheet { split -> dismiss(); host.addSplitRoutines(split) }
     }
 
     fun showRenameRoutineDialog(routine: WorkoutRoutine, onDone: () -> Unit) {

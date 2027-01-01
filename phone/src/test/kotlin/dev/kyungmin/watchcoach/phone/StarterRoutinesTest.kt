@@ -53,8 +53,7 @@ class StarterRoutinesTest {
         installed(first = 1_000, updated = 1_000)
         StarterRoutines.seedIfFreshInstall(app)
         val routines = library!!.routines
-        assertEquals(listOf("shoulders", "back_biceps", "chest_triceps", "arms_legs"), routines.map { it.id })
-        assertEquals(listOf(25, 22, 22, 22), routines.map { r -> r.exercises.sumOf { it.sets.size } })
+        assertEquals(listOf("full_a", "full_b"), routines.map { it.id })
         val ids = routines.flatMap { it.exercises }.map { it.exercise.id }.toSet()
         assertTrue(listOf("pull_up", "lying_tbar_row", "preacher_curl", "crossover_reverse_fly").none { it in ids })
         assertTrue(StarterRoutines.profileStepPending(app))
@@ -66,12 +65,12 @@ class StarterRoutinesTest {
         val man = WorkoutProfile(gender = "MALE", experience = "INTERMEDIATE", weightKg = 75.0, weightMeasuredOn = "2026-12-27")
         installed(first = 1_000, updated = 1_000)
         StarterRoutines.seedIfFreshInstall(app)
-        StarterRoutines.finishProfileStep(app, man)
-        assertEquals(weights(StarterRoutines.routines(man)), weights(library!!.routines))
+        StarterRoutines.finishProfileStep(app, man, RoutineSplit.FOUR)
+        assertEquals(weights(StarterRoutines.routines(man, RoutineSplit.FOUR)), weights(library!!.routines))
         assertFalse(StarterRoutines.profileStepPending(app))
         assertTrue(StarterRoutines.consumeReload(app))
         StarterRoutines.finishProfileStep(app, man.copy(experience = "ADVANCED"))
-        assertEquals(weights(StarterRoutines.routines(man)), weights(library!!.routines))
+        assertEquals(weights(StarterRoutines.routines(man, RoutineSplit.FOUR)), weights(library!!.routines))
 
         installed(first = 1_000, updated = 1_000)
         StarterRoutines.seedIfFreshInstall(app)
@@ -98,6 +97,27 @@ class StarterRoutinesTest {
         }
     }
 
+    @Test fun everySplitGoesFromLargeMusclesToSmallOnesAndIsLighterForSomeoneNew() {
+        assertEquals(listOf("등·이두", "가슴·삼두", "어깨·하체"), StarterRoutines.dayNames(RoutineSplit.THREE))
+        assertEquals(listOf("어깨", "등·이두", "가슴·삼두", "팔·하체"), StarterRoutines.dayNames(RoutineSplit.FOUR))
+        val size = mapOf("하체" to 0, "등" to 1, "가슴" to 1, "어깨" to 2, "삼두" to 3, "이두" to 3, "코어" to 4)
+        fun sets(day: WorkoutRoutine) = day.exercises.sumOf { it.sets.size }
+        for (split in RoutineSplit.entries) {
+            val newcomer = StarterRoutines.routines(WorkoutProfile(experience = "NEW"), split)
+            val regular = StarterRoutines.routines(WorkoutProfile(experience = "INTERMEDIATE"), split)
+            for (day in newcomer + regular) {
+                val order = day.exercises.map { size.getValue(it.exercise.bodyCategory) }
+                assertEquals("${day.id} $order", order.sorted(), order)
+                assertEquals(day.id, day.exercises.size, day.exercises.distinctBy { it.exercise.id }.size)
+                assertTrue("${day.id} ${sets(day)}", day.exercises.size in 3..7 && sets(day) in 10..26)
+            }
+            newcomer.zip(regular).forEach { (easy, full) -> assertTrue(easy.id, sets(easy) <= sets(full)) }
+            if (split in listOf(RoutineSplit.FULL, RoutineSplit.TWO)) {
+                assertTrue((newcomer + regular).flatMap { it.exercises }.none { it.exercise.bodyCategory in listOf("이두", "삼두") })
+            }
+        }
+    }
+
     @Test fun recommendedWeightsFollowTheProfileAndStayOnRealSteps() {
         fun kg(id: String, profile: WorkoutProfile?) =
             ExerciseDefaults.startingWeight(WorkoutData.catalog.first { it.id == id }, profile)!!
@@ -111,7 +131,8 @@ class StarterRoutinesTest {
             assertTrue(id, kg(id, null) <= kg(id, man))
         }
         for (profile in listOf(null, woman, man)) {
-            for (item in StarterRoutines.routines(profile).flatMap { it.exercises }) {
+            for (item in RoutineSplit.entries.flatMap { StarterRoutines.routines(profile, it) }.flatMap { it.exercises }) {
+                if (item.exercise.id == "crunch") { assertTrue(item.sets.all { it.weightKg == null }); continue }
                 val step = when (item.exercise.equipment) { "바벨" -> 5.0; "덤벨" -> 2.0; else -> 5.0 }
                 item.sets.forEach { assertEquals(item.exercise.id, 0.0, it.weightKg!! % step, 0.0) }
             }

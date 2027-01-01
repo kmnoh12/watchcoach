@@ -46,14 +46,15 @@ class WorkoutProfileUiTest {
         assertNotNull(saved); assertNull(saved!!.wearing)
     }
 
-    @Test fun firstRunAsksInThreeStepsStartingFromAnAverageBuild() = walkThroughFirstRun(KPalette.Dark, "dark")
+    @Test fun firstRunAsksInFourStepsStartingFromAnAverageBuild() = walkThroughFirstRun(KPalette.Dark, "dark", null, RoutineSplit.FOUR)
 
-    @Test fun firstRunReadsInTheLightThemeToo() = walkThroughFirstRun(KPalette.Light, "light")
+    @Test fun firstRunReadsInTheLightThemeToo() = walkThroughFirstRun(KPalette.Light, "light", "3분할", RoutineSplit.THREE)
 
-    private fun walkThroughFirstRun(palette: KPalette, name: String) {
+    private fun walkThroughFirstRun(palette: KPalette, name: String, pick: String?, expected: RoutineSplit) {
+        var split: RoutineSplit? = null
         var saved: DeviceWorkoutProfile? = null
         KTheme.palette = palette
-        compose.setContent { WorkoutProfileTheme { WorkoutProfileEditor(WorkoutProfile(), null, {}, { saved = it }, firstRun = true) } }
+        compose.setContent { WorkoutProfileTheme { WorkoutProfileEditor(WorkoutProfile(), null, {}, { saved = it }, firstRun = true, onSplit = { split = it }) } }
         fun shot(step: Int) = compose.onRoot().captureRoboImage("build/outputs/roborazzi/onboarding-$name-$step.png")
         compose.onNodeWithText("1~3년").performClick()
         shot(1)
@@ -62,9 +63,14 @@ class WorkoutProfileUiTest {
         compose.onNodeWithText("+").performClick()
         shot(2)
         compose.onNodeWithText("다음").performClick()
+        compose.onNodeWithText("주 2~3회").assertExists()
         shot(3)
+        if (pick != null) compose.onNodeWithText(pick).performClick()
+        compose.onNodeWithText("다음").performClick()
+        shot(4)
         compose.onNodeWithText("모르겠어요, 그냥 시작").performClick()
         KTheme.palette = KPalette.Dark
+        assertEquals(expected, split)
         assertEquals("INTERMEDIATE", saved!!.profile.experience)
         assertEquals("MALE", saved!!.profile.gender)
         assertEquals(72.0, saved!!.profile.weightKg!!, 0.0)
@@ -76,6 +82,7 @@ class WorkoutProfileUiTest {
         var saved: DeviceWorkoutProfile? = null
         val existing = WorkoutProfile(weightKg = 55.0, weightMeasuredOn = "2026-12-01")
         compose.setContent { WorkoutProfileTheme { WorkoutProfileEditor(existing, null, {}, { saved = it }, firstRun = true) } }
+        compose.onNodeWithText("다음").performClick()
         compose.onNodeWithText("다음").performClick()
         compose.onNodeWithText("다음").performClick()
         compose.onNodeWithText("루틴 만들기").performClick()
@@ -90,9 +97,27 @@ class WorkoutProfileUiTest {
         compose.onNodeWithText("오른손").performClick()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/onboarding-hand.png")
         compose.onNodeWithText("다음").performClick()
+        compose.onNodeWithText("다음").performClick()
         compose.onNodeWithText("루틴 만들기").performClick()
         assertEquals(WorkoutWearingSelection("RIGHT", "OUTSIDE"), saved!!.wearing)
         assertNull(saved!!.profile.bodyFatPercent); assertNull(saved!!.profile.skeletalMuscleKg)
         assertEquals(70.0, saved!!.profile.weightKg!!, 0.0); assertEquals("MALE", saved!!.profile.gender)
+    }
+
+    @Test fun theAddSheetNamesEveryDayOfASplit() {
+        var chosen: RoutineSplit? = null
+        compose.setContent { WorkoutProfileTheme { SplitSheet { chosen = it } } }
+        compose.onNodeWithText("등·이두 / 가슴·삼두 / 어깨·하체", substring = true, useUnmergedTree = true).assertExists()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/split-sheet.png")
+        compose.onNodeWithText("3분할").performClick()
+        assertEquals(RoutineSplit.THREE, chosen)
+    }
+
+    @Test @Config(qualifiers = "de-rDE-w360dp-h800dp-xxhdpi") fun theSplitQuestionFitsInGerman() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        compose.setContent { WorkoutProfileTheme { WorkoutProfileEditor(WorkoutProfile(), null, {}, {}, firstRun = true) } }
+        repeat(2) { compose.onNodeWithText(app.getString(dev.kyungmin.watchcoach.phone.R.string.onboarding_next)).performClick() }
+        compose.onNodeWithText("Ganzkörper").assertExists()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/onboarding-german-split.png")
     }
 }

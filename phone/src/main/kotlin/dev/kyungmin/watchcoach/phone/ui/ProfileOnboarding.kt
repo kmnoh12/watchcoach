@@ -38,16 +38,16 @@ import androidx.compose.ui.unit.sp
 import dev.kyungmin.watchcoach.phone.*
 import dev.kyungmin.watchcoach.phone.R
 
-private const val STEPS = 3
+private const val STEPS = 4
 
 /** Someone new starts from an average build, without body fat or muscle: few know theirs, and muscle sets the first weights. A profile that already holds a body fact is left alone. */
 private fun WorkoutProfile.hasNoBodyFacts() = gender.isEmpty() && ageYears == null &&
     listOf(heightCm, weightKg, bodyFatPercent, skeletalMuscleKg).all { it == null }
 
-/** First launch: three short questions instead of the settings form. Every answer stays optional. */
+/** First launch: four short questions instead of the settings form. Every answer stays optional. */
 @Composable
 internal fun ProfileOnboarding(profile: WorkoutProfile, watchSide: String?, onSkip: () -> Unit,
-    save: (WorkoutProfile, String?) -> Unit) {
+    onSplit: (RoutineSplit) -> Unit = {}, save: (WorkoutProfile, String?) -> Unit) {
     val context = LocalContext.current
     val locale = LocaleFormat.activeLocale(context)
     val measurements = rememberProfileMeasurements(locale, profile)
@@ -56,6 +56,8 @@ internal fun ProfileOnboarding(profile: WorkoutProfile, watchSide: String?, onSk
     val starting = profile.hasNoBodyFacts()
     var step by rememberSaveable { mutableStateOf(0) }
     var experience by rememberSaveable { mutableStateOf(profile.experience) }
+    // Follows the experience answer until someone picks one themselves.
+    var pickedSplit by rememberSaveable { mutableStateOf<RoutineSplit?>(null) }
     var gender by rememberSaveable { mutableStateOf(if (starting) "MALE" else profile.gender) }
     var side by rememberSaveable { mutableStateOf(watchSide.orEmpty()) }
     var weight by rememberSaveable(pounds) { mutableStateOf(
@@ -88,6 +90,7 @@ internal fun ProfileOnboarding(profile: WorkoutProfile, watchSide: String?, onSk
             val heightCm = measurements.heightCm(height, inches, profile.heightCm)
             val muscleKg = if (composition) measurements.muscleKg(muscle, profile.skeletalMuscleKg, weightKg)
                 else profile.skeletalMuscleKg
+            onSplit(pickedSplit ?: RoutineSplit.recommended(experience))
             save(measurements.updateProfile(profile, heightCm, weightKg, muscleKg).copy(
                 experience = experience, gender = gender,
                 ageYears = if (age.isBlank()) null else age.trim().toInt(),
@@ -113,6 +116,7 @@ internal fun ProfileOnboarding(profile: WorkoutProfile, watchSide: String?, onSk
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             WordText(stringResource(when (step) { 0 -> R.string.onboarding_experience_title; 1 -> R.string.onboarding_body_title
+                2 -> R.string.onboarding_split_title
                 else -> R.string.onboarding_composition_title }),
                 color = KColors.White, fontSize = 30.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold,
                 style = hyphenatedStyle(),
@@ -155,6 +159,13 @@ internal fun ProfileOnboarding(profile: WorkoutProfile, watchSide: String?, onSk
                         modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
                     ChoiceSegments(side, listOf("LEFT" to R.string.wearing_left, "RIGHT" to R.string.wearing_right)) { side = it }
                 }
+                2 -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val chosen = pickedSplit ?: RoutineSplit.recommended(experience)
+                    RoutineSplit.entries.forEach { split ->
+                        LevelCard(DisplayLabels.splitTitle(context, split), DisplayLabels.splitPerWeek(context, split),
+                            split == chosen) { pickedSplit = split }
+                    }
+                }
                 else -> {
                     WordText(stringResource(R.string.onboarding_composition_note), color = KColors.Muted, fontSize = 14.sp,
                         modifier = Modifier.padding(bottom = 16.dp))
@@ -178,6 +189,20 @@ internal fun ProfileOnboarding(profile: WorkoutProfile, watchSide: String?, onSk
                 .pressable(onClick = { finish(false) }).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
                 WordText(stringResource(R.string.onboarding_just_start), color = KColors.Muted, fontSize = 14.sp)
             }
+        }
+    }
+}
+
+/** The same cards as the first-launch question, naming each split's days: this adds them to routines already there. */
+@Composable
+internal fun SplitSheet(choose: (RoutineSplit) -> Unit) {
+    val context = LocalContext.current
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 22.dp, end = 22.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        WordText(stringResource(R.string.routine_add_split), color = KColors.White, fontSize = 22.sp, fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(bottom = 4.dp))
+        RoutineSplit.entries.forEach { split ->
+            LevelCard(DisplayLabels.splitTitle(context, split), DisplayLabels.splitDays(context, split), chosen = false) { choose(split) }
         }
     }
 }
