@@ -556,6 +556,53 @@ def level_on_mat(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def decline_on_mat(rig, c, acts, P, S, info):
+    """Rest decline push-up hands cleanly on top of the 12 mm rubber mat while keeping the toes flush on the bench."""
+    from app3d_body_v7 import rodrigues
+
+    Q = rig.pose(P, S, info)
+    hand_ids = np.isin(rig.VW.argmax(1), [*rig.hand, rig.ni["lowerarm_l"], rig.ni["lowerarm_r"]])
+    foot_ids = np.isin(rig.VW.argmax(1), [rig.ni["foot_l"], rig.ni["foot_r"], rig.ni["ball_l"], rig.ni["ball_r"]])
+    h_pts = Q[:, hand_ids]
+    f_pts = Q[:, foot_ids]
+    front = h_pts[np.arange(len(Q)), h_pts[:, :, 2].argmin(1)]
+    toes = f_pts[np.arange(len(Q)), f_pts[:, :, 2].argmin(1)]
+
+    # Exact top surfaces of the rubber mat (z=12 mm) and bench pad (z=450 mm).
+    mat_recs = c.pick("rubber_mat")
+    top_recs = c.pick("top")
+    def rec_top_z(recs, default):
+        if not recs:
+            return default
+        r = c.recs[recs[0]]
+        A, pos = c.rec_affine(r)
+        v, _ = c.cat[r["pid"]]
+        return float((v @ A[0] + pos[0])[:, 2].max())
+
+    mat_z = rec_top_z(mat_recs, .012)
+    bench_z = rec_top_z(top_recs, .450)
+    # Pivot gently around the bench toe contact to lift hands onto the mat surface without distorting the plank.
+    # Negative X-rotation raises -Y (hands) when pivoting around +Y (toes): dz_hand = +(y_hand - y_toe) * angle.
+    dy = toes[:, 1] - front[:, 1]  # positive (~1.39 m)
+    need_hand = np.maximum(0.0, (mat_z + .0008) - front[:, 2])
+    need_foot = np.maximum(0.0, (bench_z + .0008) - toes[:, 2])
+    angle = -np.arctan2(need_hand - need_foot, np.maximum(dy, .1))
+    R = rodrigues(np.outer(angle, [1., 0, 0]))
+    D = about(R, toes)
+    D[:, 2, 3] += need_foot
+    # Re-check after tiny pitch so no hand vertex dips into the mat.
+    h_rot = np.einsum("fij,fnj->fni", R, h_pts) + D[:, None, :3, 3]
+    extra = np.maximum(0.0, (mat_z + .0005) - h_rot[:, :, 2].min(1))
+    D[:, 2, 3] += extra
+
+    S[:] = D[:, None] @ S
+    for side in "lr":
+        arm = info[side]
+        arm["elbow"] = (R @ arm["elbow"][..., None])[..., 0] + D[:, :3, 3]
+        arm["axis"] = (R @ arm["axis"][..., None])[..., 0]
+    return P, S, info
+
+
 def hands_back(dy):
     """the hands on the floor under the chest (dy towards the feet), so the forearms stand up at the bottom"""
     def fix(rig, c, acts, P, S, info):
@@ -4113,7 +4160,7 @@ MOTIONS = {
     "plate_row~m=single": feet_on_plates,
     "push_up": both(hands_back(.12), toes_tucked, level_on_mat),
     "diamond_push_up": both(hands_back(.14), toes_tucked, level_on_mat),
-    "decline_push_up": hands_back(.12),
+    "decline_push_up": both(hands_back(.12), decline_on_mat),
     "incline_push_up": toes_tucked,
     "plank": both(toes_tucked, level_on_mat),
     "wrist_curl": forearms_stay,
