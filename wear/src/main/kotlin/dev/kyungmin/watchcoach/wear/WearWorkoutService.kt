@@ -2027,8 +2027,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
                 lastRestCueSecond = left
                 if (left == 0L) haptics.restEnd() else if (left <= 3L) {
                     haptics.restCountdown()
-                    // The next service instance must continue from the last cue, even without onDestroy.
-                    check(persistRuntime()) { "Rest countdown checkpoint failed" }
+                    // A restarted service continues from the last cue. A failed write only risks repeating one.
+                    persistRuntime()
                 }
             }
             if (left == 0L) {
