@@ -38,12 +38,12 @@ internal object StarterRoutines {
         )),
         "full_b" to Day("전신 B", "하체, 등, 가슴, 어깨", listOf(
             Plan("leg_press", 3, 10, 1), Plan("leg_extension", 3, 12),
-            Plan("seated_row", 3, 10, 1), Plan("incline_bench", 3, 10, 1, easy = "incline_machine_chest_press_pin"),
+            Plan("seated_row", 3, 10, 1), Plan("incline_bench", 3, 10, 1, easy = "incline_dumbbell_bench_press"),
             Plan("dumbbell_lateral_raise", 3, 15), Plan("crunch", 3, 15),
         )),
         "chest_back" to Day("가슴·등", "가슴, 등", listOf(
             Plan("flat_bench", 4, 10, 1, easy = "chest_press"), Plan("lat_pull_down", 4, 10, 1),
-            Plan("incline_bench", 3, 10, 1, easy = "incline_machine_chest_press_pin"),
+            Plan("incline_bench", 3, 10, 1, easy = "incline_dumbbell_bench_press"),
             Plan("barbell_row", 3, 10, 1, easy = null), Plan("seated_row", 3, 10), Plan("machine_fly", 3, 12),
         )),
         "shoulders_legs" to Day("어깨·하체", "하체, 어깨", listOf(
@@ -59,7 +59,7 @@ internal object StarterRoutines {
         )),
         "chest_triceps" to Day("가슴·삼두", "가슴, 삼두", listOf(
             Plan("flat_bench", 4, 10, 1, easy = "chest_press"),
-            Plan("incline_bench", 3, 10, 1, easy = "incline_machine_chest_press_pin"), Plan("machine_fly", 4, 12),
+            Plan("incline_bench", 3, 10, 1, easy = "incline_dumbbell_bench_press"), Plan("machine_fly", 4, 12),
             Plan("cable_pushdown", 3, 12), Plan("cable_overhead_extension", 3, 12, easy = null),
         )),
         "shoulders" to Day("어깨", "어깨", listOf(
@@ -74,7 +74,7 @@ internal object StarterRoutines {
         )),
         "chest" to Day("가슴", "가슴", listOf(
             Plan("flat_bench", 4, 10, 1, easy = "chest_press"),
-            Plan("incline_bench", 4, 10, 1, easy = "incline_machine_chest_press_pin"),
+            Plan("incline_bench", 4, 10, 1, easy = "incline_dumbbell_bench_press"),
             Plan("dumbbell_bench", 3, 10, easy = null), Plan("machine_fly", 4, 12),
         )),
         "back" to Day("등", "등", listOf(
