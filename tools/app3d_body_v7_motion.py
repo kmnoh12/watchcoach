@@ -1148,6 +1148,53 @@ def ankle_cuff(rig, c, acts, P, S, info):
     return P, S, info
 
 
+def standing_kickback_cuff(rig, c, acts, P, S, info):
+    """Keep the starting kicking foot above the floor and replace the penetrating bar grip with a fitted ankle cuff."""
+    from scipy.spatial.transform import Rotation
+
+    # Lift the kicking right ankle smoothly near t=0 so the toes never dip below the floor (-28.1 mm -> >0 mm).
+    t = np.asarray(acts, float)
+    u = np.clip(1.0 - t / 0.46, 0.0, 1.0)
+    lift = 0.065 * (u ** 1.35)
+    ankle0 = joint(rig, S, "foot_r").copy()
+    target = ankle0.copy()
+    target[:, 2] += lift
+    # Pull slightly backward (-Y) when lifting so the straight leg bends naturally forward at the knee.
+    target[:, 1] -= 0.018 * (u ** 1.35)
+    leg_to(rig, S, "r", target)
+
+    # Fit the oval ankle cuff cleanly around the slim lower ankle and aim links straight toward the low pulley.
+    ankle = joint(rig, S, "foot_r")
+    z = nrm(joint(rig, S, "calf_r") - ankle)
+    x_anat = nrm(np.cross(z, [1., 0, 0]))
+    y_anat = np.cross(z, x_anat)
+    centre = ankle + .082 * z + .004 * x_anat
+
+    cab_recs = c.pick("cable.004")
+    e0 = c.ends(cab_recs[0])
+    pulley = e0[0] if e0[0, 1] > e0[1, 1] else e0[1]
+    to_p = pulley - centre
+    pull_dir = nrm(to_p - (to_p * z).sum(1)[:, None] * z)
+    side_dir = nrm(np.cross(z, pull_dir))
+
+    band = next(i for i, (v, _) in enumerate(c.cat) if len(v) == 384 and
+                np.allclose(np.ptp(v, 0), [.36, .24, .12], atol=1e-4))
+    grip, cap = c.pick("grip")
+    c.hide([cap])
+    c.recs[grip].update(pid=band, pos=centre, q=Rotation.from_matrix(np.stack([x_anat, y_anat, z], -1)).as_quat(),
+                        s=np.tile([.058 / .18, .052 / .12, .045 / .12], (c.n, 1)), edited=True)
+    eye = centre + .110 * pull_dir
+    for name, sign in (("handle_link", 1), ("handle_link.001", -1)):
+        anchor = centre + .050 * pull_dir + sign * .022 * side_dir
+        for i in c.pick(name):
+            start = c.ends(i)[0]
+            c.aim(i, start + eye - anchor, near=start)
+            c.rigid([i], [], np.eye(3), anchor - start)
+    for i in cab_recs:
+        c.aim(i, eye)
+    return P, S, info
+
+
 def hands_clear_track(rig, c, acts, P, S, info):
     """nudge both bracing hands off the adjustment track and column flanks (slightly lower so wrists stay clear of the head)"""
     for s, dx in (("l", -.012), ("r", .012)):
@@ -4059,6 +4106,7 @@ MOTIONS = {
     "torso_rotation_machine": torso_rotation,
     "pulldown_machine~m=plate": front_pulldown_plate,
     "cable_donkey_kickback": both(ankle_cuff, hands_clear_track),
+    "cable_glute_kickback_standing": standing_kickback_cuff,
     "leg_press_45": press_up_plate,
     "single_leg_press": idle_foot_down,
     "plate_row": feet_on_plates,
