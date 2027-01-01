@@ -1335,6 +1335,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             activeSampleCalls = patterns.activeSampleCalls,
         ),
     ).apply {
+        put("lastRestCueSecond", lastRestCueSecond)
         cardioSettings?.let {
             put("cardioSettings", it.encode())
             if (it.treadmill && weightUnit == WeightUnit.LB) put("cardioMiles", true)
@@ -1378,6 +1379,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             unilateralProgress = decoded.unilateralProgress
             setClock.restore(decoded)
             val state = JSONObject(encoded)
+            lastRestCueSecond = state.optLong("lastRestCueSecond", -1L)
             cardioSettings = state.optString("cardioSettings").takeIf { it.isNotEmpty() }?.let(dev.kyungmin.watchcoach.core.CardioSettings::decode)
             if (cardioSettings?.treadmill == true && !state.optBoolean("cardioMiles")) weightUnit = WeightUnit.KG
             state.optString("cardioSamples").takeIf { it.isNotEmpty() }?.let { cardio.restore(it, decoded.runtimeElapsedMs) }
@@ -1928,7 +1930,8 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         trackingProfile.mode != TrackingMode.MANUAL_REQUIRED
 
     private fun startRest(intent: Intent, announce: Boolean = true) {
-        val wasResting = resting && intent.getStringExtra("session") == sessionId && sameSet(intent)
+        val sameRest = (resting || pausedRestRemainingMs > 0L) && intent.getStringExtra("session") == sessionId && sameSet(intent)
+        val wasResting = resting && sameRest
         unilateralProgress = null
         countingPaused = false
         if (captureSampleCount > 0 && (!sameSet(intent) || intent.getStringExtra("exerciseId").orEmpty().let { it.isNotBlank() && it != exerciseId })) {
@@ -1973,7 +1976,7 @@ class WearWorkoutService : Service(), SensorEventListener2 {
         else doneNext = "$setId|$attemptId"
         registerHeartSensor()
         stopRestTicker()
-        if (!wasResting) lastRestCueSecond = -1L
+        if (!sameRest) lastRestCueSecond = -1L
         if (announce) startRestClock()
     }
 
@@ -2022,7 +2025,11 @@ class WearWorkoutService : Service(), SensorEventListener2 {
             val secondChanged = left != lastRestCueSecond
             if (secondChanged) {
                 lastRestCueSecond = left
-                if (left == 0L) haptics.restEnd() else if (left <= 3L) haptics.restCountdown()
+                if (left == 0L) haptics.restEnd() else if (left <= 3L) {
+                    haptics.restCountdown()
+                    // The next service instance must continue from the last cue, even without onDestroy.
+                    check(persistRuntime()) { "Rest countdown checkpoint failed" }
+                }
             }
             if (left == 0L) {
                 resting = false

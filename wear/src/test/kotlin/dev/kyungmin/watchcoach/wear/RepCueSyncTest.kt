@@ -247,6 +247,47 @@ class RepCueSyncTest {
         assertEquals(1_005L, WearWorkoutService.restBoundaryDelayMs(3_000L))
     }
 
+    private fun checkNextRestCue(service: WearWorkoutService) {
+        // Robolectric advances handler uptime independently of the JVM wall clock used by the service.
+        field("restEndAtMs").setLong(service, System.currentTimeMillis() + 1_900L)
+        val tick = field("restTicker").get(service) as Runnable
+        (field("handler").get(service) as android.os.Handler).removeCallbacks(tick)
+        tick.run()
+        assertEquals(2L, field("lastRestCueSecond").getLong(service))
+        assertEquals(70L, vibrator.milliseconds)
+    }
+
+    @Test fun resumingInTheSameSecondDoesNotReplayTheRestCue() {
+        val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        val service = controller.get()
+        try {
+            service.onStartCommand(command("SYNC", 1).putExtra("syncPhase", "RESTING")
+                .putExtra("restEndAtMs", System.currentTimeMillis() + 2_500L), 0, 1)
+            assertEquals(70L, vibrator.milliseconds)
+            service.onStartCommand(command("REST_PAUSE", 0), 0, 2)
+            ShadowVibrator.reset()
+            service.onStartCommand(command("REST_RESUME", 0), 0, 3)
+            assertTrue(field("resting").getBoolean(service))
+            assertEquals(0L, vibrator.milliseconds)
+            checkNextRestCue(service)
+        } finally { controller.destroy() }
+    }
+
+    @Test fun serviceRestartDoesNotReplayTheRestCue() {
+        var controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        try {
+            controller.get().onStartCommand(command("SYNC", 1).putExtra("syncPhase", "RESTING")
+                .putExtra("restEndAtMs", System.currentTimeMillis() + 2_500L), 0, 1)
+            assertEquals(70L, vibrator.milliseconds)
+            controller.destroy()
+            ShadowVibrator.reset()
+            controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+            assertTrue(field("resting").getBoolean(controller.get()))
+            assertEquals(0L, vibrator.milliseconds)
+            checkNextRestCue(controller.get())
+        } finally { controller.destroy() }
+    }
+
     @Test fun restEndVibrationStillFiresWhenTheSleepingWatchMissedItsCountdown() {
         val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
         val service = controller.get()
@@ -272,6 +313,28 @@ class RepCueSyncTest {
         } finally {
             controller.destroy()
         }
+    }
+
+    @Test fun preparationAndLateHandoffUseTheSameCountdownWithoutASecondEndCue() {
+        val controller = Robolectric.buildService(WearWorkoutService::class.java).create()
+        val service = controller.get()
+        try {
+            val end = System.currentTimeMillis() + 2_500L
+            service.onStartCommand(command("SYNC", 1).putExtra("syncPhase", "RESTING")
+                .putExtra("restSeconds", 10).putExtra("restEndAtMs", end), 0, 1)
+            assertEquals(70L, vibrator.milliseconds)
+            ShadowVibrator.reset()
+            service.onStartCommand(command("SYNC", 2).putExtra("syncPhase", "RESTING")
+                .putExtra("restSeconds", 10).putExtra("restEndAtMs", end), 0, 2)
+            assertEquals(0L, vibrator.milliseconds)
+            // The delayed phone SET beats the watch's queued timer after sleep.
+            field("restEndAtMs").setLong(service, System.currentTimeMillis() - 4_000L)
+            service.onStartCommand(command("SET", 3), 0, 3)
+            assertArrayEquals(longArrayOf(0L, 100L, 70L, 100L, 70L, 200L), vibrator.pattern)
+            ShadowVibrator.reset()
+            idle(1_000L)
+            assertNull(vibrator.pattern)
+        } finally { controller.destroy() }
     }
 
     @Test fun explicitRestSkipWithinToleranceDoesNotPlayRestEndVibration() {
