@@ -55,6 +55,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Velocity
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -198,7 +201,17 @@ internal fun DesignedWorkoutResult(result: ResultUi, back: () -> Unit, done: () 
                 Column(Modifier.fillMaxWidth().background(KColors.Bg).padding(horizontal = 16.dp)) {
                     Spacer(Modifier.height(12.dp))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(wordText(stringResource(R.string.result_title_done, dev.kyungmin.watchcoach.phone.DisplayLabels.title(androidx.compose.ui.platform.LocalContext.current, result.title))), color = ResultBone, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, style = wordStyle(), modifier = Modifier.weight(1f))
+                        val titleContext = androidx.compose.ui.platform.LocalContext.current
+                        val titleRaw = stringResource(R.string.result_title_done, dev.kyungmin.watchcoach.phone.DisplayLabels.title(titleContext, result.title))
+                        val titleKorean = dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(titleContext)
+                        Text(
+                            if (titleKorean) wholeWords(titleRaw) else wordText(titleRaw),
+                            color = ResultBone,
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            style = wordStyle(),
+                            modifier = Modifier.weight(1f).then(if (titleKorean) Modifier.semantics { this.text = AnnotatedString(titleRaw) } else Modifier),
+                        )
                         if (result.carryOver != null) {
                             Column(Modifier.padding(start = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(stringResource(R.string.result_carry_routine), color = KColors.Soft, fontSize = 12.sp)
