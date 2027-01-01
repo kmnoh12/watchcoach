@@ -71,7 +71,7 @@ fun ExerciseInfoScreen(
             Box(Modifier.size(54.dp, 58.dp).pressable(back), contentAlignment = Alignment.Center) {
                 KIcon(KIcon.Back, KColors.White, size = 28.dp)
             }
-            Text(info.name, color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium, style = hyphenatedStyle(), modifier = Modifier.weight(1f))
+            WordText(info.name, color = KColors.White, fontSize = 18.sp, fontWeight = FontWeight.Medium, style = hyphenatedStyle(), modifier = Modifier.weight(1f))
             favorite?.let { (on, toggle) -> FavoriteHeart(on, toggle) }
         }
         if (variants.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
@@ -85,9 +85,9 @@ fun ExerciseInfoScreen(
         Spacer(Modifier.height(6.dp))
         AndroidView(factory = { animation(220) }, modifier = Modifier.fillMaxWidth().height(220.dp))
         Spacer(Modifier.height(6.dp))
-        Text(info.name, color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium, style = hyphenatedStyle())
+        WordText(info.name, color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium, style = hyphenatedStyle())
         Spacer(Modifier.height(2.dp))
-        Text(info.muscles, color = KColors.Muted, fontSize = 13.sp)
+        WordText(info.muscles, color = KColors.Muted, fontSize = 13.sp)
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth()) {
             listOf(R.string.ex_info_tab_desc, R.string.ex_info_tab_record, R.string.ex_info_tab_stats).forEachIndexed { index, titleRes ->
@@ -132,7 +132,7 @@ fun ExerciseInfoScreen(
 
 @Composable
 private fun InfoText(text: String) {
-    Text(text, color = KColors.Soft, fontSize = 14.sp, lineHeight = 21.sp)
+    WordText(text, color = KColors.Soft, fontSize = 14.sp, lineHeight = 21.sp)
 }
 
 class RecordSetUi(val index: Int, val reps: Int, val completed: Boolean)
@@ -170,13 +170,13 @@ fun ExerciseRecordScreen(record: ExerciseRecordUi, back: () -> Unit, openInfo: (
         AndroidView(factory = { animation(320) }, modifier = Modifier.fillMaxWidth().height(animationHeight))
         Spacer(Modifier.height(24.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(record.name, color = KColors.White, fontSize = 25.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            WordText(record.name, color = KColors.White, fontSize = 25.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             Box(Modifier.size(54.dp, 58.dp).pressable(openInfo), contentAlignment = Alignment.Center) {
                 KIcon(KIcon.Info, KColors.Muted, size = 24.dp)
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(record.muscles, color = KColors.Muted, fontSize = 14.sp)
+        WordText(record.muscles, color = KColors.Muted, fontSize = 14.sp)
         Spacer(Modifier.height(12.dp))
         Row {
             Text(

@@ -112,7 +112,7 @@ internal fun ProfileOnboarding(profile: WorkoutProfile, watchSide: String?, onSk
             }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Text(stringResource(when (step) { 0 -> R.string.onboarding_experience_title; 1 -> R.string.onboarding_body_title
+            WordText(stringResource(when (step) { 0 -> R.string.onboarding_experience_title; 1 -> R.string.onboarding_body_title
                 else -> R.string.onboarding_composition_title }),
                 color = KColors.White, fontSize = 30.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold,
                 style = hyphenatedStyle(),
@@ -151,12 +151,12 @@ internal fun ProfileOnboarding(profile: WorkoutProfile, watchSide: String?, onSk
                             NumberTile(stringResource(R.string.profile_age_short), age, Modifier.weight(1f)) { age = it }
                         }
                     }
-                    Text(stringResource(R.string.profile_watch_wearing), color = KColors.Muted, fontSize = 13.sp,
+                    WordText(stringResource(R.string.profile_watch_wearing), color = KColors.Muted, fontSize = 13.sp,
                         modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
                     ChoiceSegments(side, listOf("LEFT" to R.string.wearing_left, "RIGHT" to R.string.wearing_right)) { side = it }
                 }
                 else -> {
-                    Text(stringResource(R.string.onboarding_composition_note), color = KColors.Muted, fontSize = 14.sp,
+                    WordText(stringResource(R.string.onboarding_composition_note), color = KColors.Muted, fontSize = 14.sp,
                         modifier = Modifier.padding(bottom = 16.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         NumberTile(stringResource(R.string.profile_fat), fat, Modifier.fillMaxWidth(),
@@ -166,9 +166,9 @@ internal fun ProfileOnboarding(profile: WorkoutProfile, watchSide: String?, onSk
                     }
                 }
             }
-            if (!pounds && error.isNotBlank()) Text(error, color = KColors.Red, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
+            if (!pounds && error.isNotBlank()) WordText(error, color = KColors.Red, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
         }
-        if (pounds && error.isNotBlank()) Text(error, color = KColors.Red, fontSize = 13.sp,
+        if (pounds && error.isNotBlank()) WordText(error, color = KColors.Red, fontSize = 13.sp,
             modifier = Modifier.padding(bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
         WideButton(stringResource(if (step < STEPS - 1) R.string.onboarding_next else R.string.onboarding_make_routine),
             KColors.AccentFill, KColors.OnAccent, 54, onClick = { if (step < STEPS - 1) next() else finish(true) })
@@ -176,7 +176,7 @@ internal fun ProfileOnboarding(profile: WorkoutProfile, watchSide: String?, onSk
         Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
             if (step == STEPS - 1) Box(Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                 .pressable(onClick = { finish(false) }).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.onboarding_just_start), color = KColors.Muted, fontSize = 14.sp)
+                WordText(stringResource(R.string.onboarding_just_start), color = KColors.Muted, fontSize = 14.sp)
             }
         }
     }
@@ -187,8 +187,8 @@ private fun LevelCard(title: String, note: String, chosen: Boolean, choose: () -
     Column(Modifier.fillMaxWidth().clip(KShape.Panel).background(if (chosen) KColors.AccentWash else KColors.SurfaceRaised)
         .then(if (chosen) Modifier.border(BorderStroke(1.5.dp, KColors.Accent), KShape.Panel) else Modifier)
         .pressable(onClick = choose).padding(horizontal = 16.dp, vertical = 14.dp)) {
-        Text(title, color = if (chosen) KColors.Accent else KColors.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        Text(note, color = KColors.Muted, fontSize = 13.sp)
+        WordText(title, color = if (chosen) KColors.Accent else KColors.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        WordText(note, color = KColors.Muted, fontSize = 13.sp)
     }
 }
 

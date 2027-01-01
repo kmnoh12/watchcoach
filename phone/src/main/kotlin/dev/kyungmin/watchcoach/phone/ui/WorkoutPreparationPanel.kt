@@ -23,7 +23,7 @@ import dev.kyungmin.watchcoach.phone.WorkoutWearingSelection
 internal fun WorkoutPreparationPanel(wearing: WorkoutWearingSelection?,
     connection: String, wearingReadFailed: Boolean, openWatchStore: (() -> Unit)? = null, openProfile: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 16.dp)) {
-        Text(stringResource(R.string.prep_panel_title), color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+        WordText(stringResource(R.string.prep_panel_title), color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium)
         if (openWatchStore != null) {
             Spacer(Modifier.height(4.dp))
             val borderAlpha = if (KTheme.palette.isDark) 0.35f else 0.25f
@@ -44,7 +44,7 @@ internal fun WorkoutPreparationPanel(wearing: WorkoutWearingSelection?,
                 ) {
                     KIcon(KIcon.Watch, KColors.Accent, size = 16.dp)
                     Spacer(Modifier.width(6.dp))
-                    Text(connection, color = KColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    WordText(connection, color = KColors.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.width(4.dp))
                     KIcon(KIcon.Forward, KColors.Accent, size = 15.dp)
                 }
@@ -52,7 +52,7 @@ internal fun WorkoutPreparationPanel(wearing: WorkoutWearingSelection?,
             Spacer(Modifier.height(2.dp))
         } else {
             Spacer(Modifier.height(10.dp))
-            Text(connection, color = KColors.Soft, fontSize = 14.sp)
+            WordText(connection, color = KColors.Soft, fontSize = 14.sp)
             Spacer(Modifier.height(10.dp))
         }
         val summary = when {
@@ -61,7 +61,7 @@ internal fun WorkoutPreparationPanel(wearing: WorkoutWearingSelection?,
             else -> "${stringResource(if (wearing.side == "LEFT") R.string.wearing_left else R.string.wearing_right)} · ${stringResource(if (wearing.placement == "OUTSIDE") R.string.wearing_outside else R.string.wearing_inside)}"
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(summary, color = KColors.Muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            WordText(summary, color = KColors.Muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
             TextButton(onClick = tapAction(openProfile)) { Text(stringResource(R.string.prep_open_profile), color = KColors.Accent) }
         }
     }

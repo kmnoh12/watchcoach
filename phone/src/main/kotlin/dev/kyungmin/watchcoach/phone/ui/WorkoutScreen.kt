@@ -68,8 +68,6 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.text
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
@@ -885,8 +883,8 @@ internal fun WorkoutViewerOverlay(
                     if (showName) Row(verticalAlignment = Alignment.CenterVertically) {
                         if (cardioTitle) FitText(name, KColors.OnViewer, 17.sp, Modifier.weight(1f, fill = false),
                             fontWeight = FontWeight.Medium, maxLines = titleLines, lineHeight = 21.sp)
-                        else Text(name, color = KColors.OnViewer, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = titleLines,
-                            style = androidx.compose.ui.text.TextStyle(lineBreak = WholeWords, shadow = androidx.compose.ui.graphics.Shadow(
+                        else WordText(name, color = KColors.OnViewer, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = titleLines,
+                            style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(
                                 color = androidx.compose.ui.graphics.Color.Black, blurRadius = 6f,
                             )),
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -1086,17 +1084,15 @@ private fun ExercisePage(
                 }
             }
         }
-        val headingText = if (headingKorean) wholeWords(heading) else heading
-        val headingSemantics = if (headingKorean) Modifier.semantics { this.text = AnnotatedString(heading) } else Modifier
         if (headingKorean && !veryLargeText()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(headingText, color = KColors.White, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, modifier = Modifier.weight(1f).then(headingSemantics))
+            WordText(heading, color = KColors.White, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, modifier = Modifier.weight(1f))
             finishAll()
         } else {
             // Longer wording or very large text: the button drops to its own line instead of squeezing the heading.
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(headingText, color = KColors.White, fontWeight = FontWeight.SemiBold, fontSize = 18.sp,
-                    modifier = Modifier.align(Alignment.CenterVertically).then(headingSemantics))
+                WordText(heading, color = KColors.White, fontWeight = FontWeight.SemiBold, fontSize = 18.sp,
+                    modifier = Modifier.align(Alignment.CenterVertically))
                 finishAll()
             }
         }

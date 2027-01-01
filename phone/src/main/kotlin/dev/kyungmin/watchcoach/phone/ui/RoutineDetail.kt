@@ -374,8 +374,7 @@ private fun ExerciseRow(
         Column(Modifier.weight(1f)) {
             // Tighten a wrapped name to leave room for the sets line in the same row.
             var wrapped by remember(row.name) { mutableStateOf(false) }
-            Text(row.name, color = KColors.White, fontSize = 15.sp, lineHeight = if (wrapped || veryLarge) 18.sp else androidx.compose.ui.unit.TextUnit.Unspecified, fontWeight = FontWeight.Medium,
-                style = LocalTextStyle.current.copy(lineBreak = WholeWords),
+            WordText(row.name, color = KColors.White, fontSize = 15.sp, lineHeight = if (wrapped || veryLarge) 18.sp else androidx.compose.ui.unit.TextUnit.Unspecified, fontWeight = FontWeight.Medium,
                 maxLines = if (veryLarge && !korean) 3 else 2, overflow = TextOverflow.Ellipsis, onTextLayout = { wrapped = it.lineCount > 1 })
             if (!wrapped) Spacer(Modifier.height(2.dp))
             // At a large system font the taller row has room for two tight lines, so sets and reps are not lost.
