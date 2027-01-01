@@ -43,15 +43,17 @@ class SettingsProgressionTest {
         }
     }
 
-    @Test fun theSwitchSavesAndTheSliderStopsReactingWhileOff() {
+    @Test fun theSwitchSavesAndFoldsTheSpeedAwayWhileOff() {
         show()
         compose.onNodeWithContentDescription("점진적 과부하 사용").performClick()
         assertEquals(listOf(ProgressionSettings(enabled = false)), saved)
-        slider().performTouchInput { click(Offset(width - 4f, centerY)) }
-        assertEquals("a slider tap while off must not save", 1, saved.size)
+        slider().assertDoesNotExist()
+        compose.onNodeWithText("예시").assertDoesNotExist()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/settings-progression-off.png")
         compose.onNodeWithContentDescription("점진적 과부하 사용").performClick()
         assertEquals(ProgressionSettings(enabled = true), saved.last())
+        slider().assertExists()
+        compose.onNodeWithText("예시").assertExists()
     }
 
     @Test fun tappingEitherEndSnapsToSlowOrFastAndChangesTheExample() {

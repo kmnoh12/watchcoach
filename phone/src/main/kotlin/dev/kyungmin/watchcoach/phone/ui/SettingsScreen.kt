@@ -6,6 +6,7 @@ import androidx.compose.ui.res.stringResource
 import dev.kyungmin.watchcoach.phone.BuildConfig
 import dev.kyungmin.watchcoach.phone.R
 import dev.kyungmin.watchcoach.phone.ThemeChoice
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -44,7 +45,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -318,7 +318,7 @@ private fun ManualAutoFinishSection(enabled: Boolean, onChange: (Boolean) -> Boo
     }
 }
 
-/** One switch for the whole app; the speed controls underneath dim while it is off. */
+/** One switch for the whole app; the speed controls underneath fold away while it is off. */
 @Composable
 private fun ProgressionSection(settings: ProgressionSettings, pounds: Boolean, onChange: (ProgressionSettings) -> Boolean) {
     var current by remember { mutableStateOf(settings) }
@@ -339,20 +339,22 @@ private fun ProgressionSection(settings: ProgressionSettings, pounds: Boolean, o
             Spacer(Modifier.width(12.dp))
             SquareSwitch(current.enabled, stringResource(R.string.settings_progression)) { update(current.copy(enabled = it)) }
         }
-        Column(Modifier.alpha(if (current.enabled) 1f else .35f)) {
-            Spacer(Modifier.height(14.dp))
-            Box(Modifier.fillMaxWidth().height(0.5.dp).background(KColors.Hairline))
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom) {
-                Text(stringResource(R.string.settings_progression_speed), color = KColors.Soft, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                Text(current.speed.label(), color = KColors.Accent, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        AnimatedVisibility(current.enabled) {
+            Column {
+                Spacer(Modifier.height(14.dp))
+                Box(Modifier.fillMaxWidth().height(0.5.dp).background(KColors.Hairline))
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom) {
+                    Text(stringResource(R.string.settings_progression_speed), color = KColors.Soft, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    Text(current.speed.label(), color = KColors.Accent, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                }
+                SpeedSlider(current.speed, current.enabled) { update(current.copy(speed = it)) }
+                Spacer(Modifier.height(10.dp))
+                WordText(current.speed.description(), color = KColors.Soft, fontSize = 12.sp, lineHeight = 18.sp)
+                Spacer(Modifier.height(14.dp))
+                ProgressionExample(current.speed, pounds)
             }
-            SpeedSlider(current.speed, current.enabled) { update(current.copy(speed = it)) }
-            Spacer(Modifier.height(10.dp))
-            WordText(current.speed.description(), color = KColors.Soft, fontSize = 12.sp, lineHeight = 18.sp)
-            Spacer(Modifier.height(14.dp))
-            ProgressionExample(current.speed, pounds)
         }
     }
 }
