@@ -14,6 +14,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -137,13 +140,7 @@ internal fun SettingsScreen(
             }
             WordText(stringResource(R.string.settings_profile_hint), color = KColors.Muted, fontSize = 13.sp)
             Spacer(Modifier.height(24.dp))
-            OutlinedButton(onClick = tapAction(actions.backupExport), modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = KShape.Control) {
-                Text(stringResource(R.string.backup_export), color = KColors.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            }
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = tapAction(actions.backupImport), modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = KShape.Control) {
-                Text(stringResource(R.string.backup_import), color = KColors.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            }
+            BackupButtons(actions.backupExport, actions.backupImport)
             if (!BuildConfig.STORE_BUILD) {
                 Spacer(Modifier.height(24.dp))
                 OutlinedButton(onClick = tapAction(actions.diagnostics), modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = KShape.Control) {
@@ -172,6 +169,20 @@ internal fun SettingsScreen(
                 ) {
                     Text(stringResource(title), color = KColors.Muted, fontSize = 13.sp)
                 }
+            }
+        }
+    }
+}
+
+/** Saving the records and reading them back, side by side; a longer label or a large font makes both taller together. */
+@Composable
+internal fun BackupButtons(export: () -> Unit, import: () -> Unit) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((label, action) in listOf(R.string.backup_export to export, R.string.backup_import to import)) {
+            OutlinedButton(onClick = tapAction(action), modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 50.dp),
+                shape = KShape.Control, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
+                FitText(stringResource(label), KColors.White, 14.sp, maxLines = 2,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
     }
