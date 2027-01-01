@@ -112,6 +112,8 @@ internal fun SettingsScreen(
                 FitText(stringResource(R.string.cd_settings), KColors.White, 28.sp, Modifier.weight(1f), FontWeight.Medium)
             }
             Spacer(Modifier.height(28.dp))
+            NotificationSwitch()
+            Spacer(Modifier.height(16.dp))
             ThemeSection(theme, onThemeChange)
             Spacer(Modifier.height(16.dp))
             var poundUnit by rememberSaveable { mutableStateOf(pounds) }

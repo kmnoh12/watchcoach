@@ -796,6 +796,7 @@
     <string name="settings_sensor_export_note">スマホに貯まったセンサー原本を日付ごとにZIP保存します。チャットに添付してください。</string>
     <string name="settings_sensor_save_failed">センサー記録の保存に失敗。保存先を変えてください。</string>
     <string name="settings_sensor_saved">センサー記録%1$d件を保存。ZIPをチャットに添付してください。</string>
+    <string name="settings_notifications">通知</string>
     <string name="settings_theme">画面テーマ</string>
     <string name="settings_weight_unit">重量の単位</string>
     <string name="speed_example_keep">80kg 10回</string>

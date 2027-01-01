@@ -796,6 +796,7 @@
     <string name="settings_sensor_export_note">ZIP por fecha con los datos originales del reloj. Adjúntalo al chat.</string>
     <string name="settings_sensor_save_failed">No se guardaron los datos. Prueba otra carpeta.</string>
     <string name="settings_sensor_saved">%1$d registros guardados. Adjunta el ZIP al chat.</string>
+    <string name="settings_notifications">Notificaciones</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_weight_unit">Unidad de peso</string>
     <string name="speed_example_keep">80kg × 10</string>

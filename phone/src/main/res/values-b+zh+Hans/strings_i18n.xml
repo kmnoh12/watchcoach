@@ -796,6 +796,7 @@
     <string name="settings_sensor_export_note">将手机上积累的手表传感器原始数据按日期分文件夹打包为 ZIP 保存。请在聊天中附上该文件。</string>
     <string name="settings_sensor_save_failed">传感器记录保存失败，请换个保存位置重试。</string>
     <string name="settings_sensor_saved">已保存%1$d条传感器记录，请在聊天中附上 ZIP 文件。</string>
+    <string name="settings_notifications">通知</string>
     <string name="settings_theme">界面主题</string>
     <string name="settings_weight_unit">重量单位</string>
     <string name="speed_example_keep">80kg 10次</string>

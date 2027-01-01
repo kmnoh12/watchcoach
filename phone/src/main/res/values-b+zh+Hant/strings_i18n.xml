@@ -796,6 +796,7 @@
     <string name="settings_sensor_export_note">將手機上積累的手錶感測器原始資料按日期分檔案夾打包為 ZIP 儲存。請在聊天中附上該檔案。</string>
     <string name="settings_sensor_save_failed">感測器記錄儲存失敗，請換個儲存位置重試。</string>
     <string name="settings_sensor_saved">已儲存%1$d條感測器記錄，請在聊天中附上 ZIP 檔案。</string>
+    <string name="settings_notifications">通知</string>
     <string name="settings_theme">介面主題</string>
     <string name="settings_weight_unit">重量單位</string>
     <string name="speed_example_keep">80kg 10次</string>
