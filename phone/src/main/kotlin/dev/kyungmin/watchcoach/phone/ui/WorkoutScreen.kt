@@ -876,7 +876,6 @@ internal fun WorkoutViewerOverlay(
         }
         val infoSize = if (onInfo == null) 0.dp else minOf(48.dp, maxHeight).coerceAtLeast(24.dp)
         val inset = if (short) 4.dp else 12.dp
-        val panelScale = 1f - 0.3f * collapse()
         Layout(
             modifier = Modifier.fillMaxSize(),
             content = {
@@ -910,7 +909,8 @@ internal fun WorkoutViewerOverlay(
                 maxWidth = (width - bottom).coerceAtLeast(0),
                 maxHeight = androidx.compose.ui.unit.Constraints.Infinity,
             ))
-            var scale = panelScale
+            // The readings keep their size while the card shrinks; only a card too low or narrow for them scales them down.
+            var scale = 1f
             if (panel != null) {
                 scale = minOf(scale, (height - bottom).coerceAtLeast(0).toFloat() / panel.height.coerceAtLeast(1))
             }
