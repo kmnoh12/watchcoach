@@ -58,12 +58,11 @@ class ProfileMeasurementsTest {
         inches.performImeAction()
         onboardingInput(R.string.profile_age_short).assertIsFocused()
         button(R.string.onboarding_next).performClick()
-        onboardingInput(R.string.profile_muscle_lb).performTextReplacement("74")
         button(R.string.onboarding_make_routine).performClick()
         val stored = UserProfileStore(app).deviceProfile()!!.profile
         assertEquals(177.8, stored.heightCm!!, 1e-9)
         assertEquals(WeightUnit.LB.toKg(170.0), stored.weightKg!!, 0.0)
-        assertEquals(WeightUnit.LB.toKg(74.0), stored.skeletalMuscleKg!!, 0.0)
+        assertNull(stored.skeletalMuscleKg)
     }
 
     @Test @Config(qualifiers = "en-rGB-w360dp-h800dp-xhdpi")

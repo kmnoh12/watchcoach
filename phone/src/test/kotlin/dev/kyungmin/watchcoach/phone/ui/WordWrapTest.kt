@@ -240,15 +240,8 @@ class WordWrapTest {
 
         screen = 1
         compose.waitForIdle()
-        // Advance to step 3 (composition note: "있으면 시작 무게가 더 정확해져요.")
-        compose.onNodeWithText("다음").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("다음").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("다음").performClick()
-        compose.waitForIdle()
-        val note = "있으면 시작 무게가 더 정확해져요."
-        assertCleanKoreanWrapAndSemantics(compose.onNodeWithText(note, useUnmergedTree = true), note, "onboarding composition note")
+        val note = "헬스장이 아직 낯설어요"
+        assertCleanKoreanWrapAndSemantics(compose.onNodeWithText(note, useUnmergedTree = true), note, "onboarding level note")
     }
 
     /** Issue 3: Long unspaced word and long exercise name on narrow width never overflow off-screen; wholeWords preserves newlines and emoji. */

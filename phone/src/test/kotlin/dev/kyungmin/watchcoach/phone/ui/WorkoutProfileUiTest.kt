@@ -46,7 +46,7 @@ class WorkoutProfileUiTest {
         assertNotNull(saved); assertNull(saved!!.wearing)
     }
 
-    @Test fun firstRunAsksInFourStepsStartingFromAnAverageBuild() = walkThroughFirstRun(KPalette.Dark, "dark", null, RoutineSplit.FOUR)
+    @Test fun firstRunAsksInThreeStepsStartingFromAnAverageBuild() = walkThroughFirstRun(KPalette.Dark, "dark", null, RoutineSplit.FOUR)
 
     @Test fun firstRunReadsInTheLightThemeToo() = walkThroughFirstRun(KPalette.Light, "light", "3분할", RoutineSplit.THREE)
 
@@ -66,9 +66,7 @@ class WorkoutProfileUiTest {
         compose.onNodeWithText("주 2~3회").assertExists()
         shot(3)
         if (pick != null) compose.onNodeWithText(pick).performClick()
-        compose.onNodeWithText("다음").performClick()
-        shot(4)
-        compose.onNodeWithText("모르겠어요, 그냥 시작").performClick()
+        compose.onNodeWithText("루틴 만들기").performClick()
         KTheme.palette = KPalette.Dark
         assertEquals(expected, split)
         assertEquals("INTERMEDIATE", saved!!.profile.experience)
@@ -80,9 +78,8 @@ class WorkoutProfileUiTest {
 
     @Test fun firstRunKeepsAnExistingBodyProfileAsItWas() {
         var saved: DeviceWorkoutProfile? = null
-        val existing = WorkoutProfile(weightKg = 55.0, weightMeasuredOn = "2026-12-01")
+        val existing = WorkoutProfile(weightKg = 55.0, weightMeasuredOn = "2026-12-01", bodyFatPercent = 24.5, skeletalMuscleKg = 21.0)
         compose.setContent { WorkoutProfileTheme { WorkoutProfileEditor(existing, null, {}, { saved = it }, firstRun = true) } }
-        compose.onNodeWithText("다음").performClick()
         compose.onNodeWithText("다음").performClick()
         compose.onNodeWithText("다음").performClick()
         compose.onNodeWithText("루틴 만들기").performClick()
@@ -96,7 +93,6 @@ class WorkoutProfileUiTest {
         compose.onNodeWithText("왼손").performScrollTo().performClick()
         compose.onNodeWithText("오른손").performClick()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/onboarding-hand.png")
-        compose.onNodeWithText("다음").performClick()
         compose.onNodeWithText("다음").performClick()
         compose.onNodeWithText("루틴 만들기").performClick()
         assertEquals(WorkoutWearingSelection("RIGHT", "OUTSIDE"), saved!!.wearing)

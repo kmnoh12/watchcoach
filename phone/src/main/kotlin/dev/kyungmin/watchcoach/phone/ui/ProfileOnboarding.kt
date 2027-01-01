@@ -38,13 +38,13 @@ import androidx.compose.ui.unit.sp
 import dev.kyungmin.watchcoach.phone.*
 import dev.kyungmin.watchcoach.phone.R
 
-private const val STEPS = 4
+private const val STEPS = 3
 
 /** Someone new starts from an average build, without body fat or muscle: few know theirs, and muscle sets the first weights. A profile that already holds a body fact is left alone. */
 private fun WorkoutProfile.hasNoBodyFacts() = gender.isEmpty() && ageYears == null &&
     listOf(heightCm, weightKg, bodyFatPercent, skeletalMuscleKg).all { it == null }
 
-/** First launch: four short questions instead of the settings form. Every answer stays optional. */
+/** First launch: three short questions instead of the settings form. Every answer stays optional. */
 @Composable
 internal fun ProfileOnboarding(profile: WorkoutProfile, watchSide: String?, onSkip: () -> Unit,
     onSplit: (RoutineSplit) -> Unit = {}, save: (WorkoutProfile, String?) -> Unit) {
@@ -67,8 +67,6 @@ internal fun ProfileOnboarding(profile: WorkoutProfile, watchSide: String?, onSk
     var inches by rememberSaveable(pounds) { mutableStateOf(
         if (starting && pounds) "9" else measurements.inchText(profile.heightCm)) }
     var age by rememberSaveable { mutableStateOf(if (starting) "25" else profile.ageYears?.toString().orEmpty()) }
-    var fat by rememberSaveable { mutableStateOf(LocaleFormat.localizeDecimalString(profile.bodyFatPercent?.toString().orEmpty(), locale)) }
-    var muscle by rememberSaveable(pounds) { mutableStateOf(measurements.muscleText(profile.skeletalMuscleKg)) }
     var error by rememberSaveable { mutableStateOf("") }
 
     fun go(next: Int) { focus.clearFocus(); error = ""; step = next }
@@ -84,17 +82,14 @@ internal fun ProfileOnboarding(profile: WorkoutProfile, watchSide: String?, onSk
         }
         go(step + 1)
     }
-    fun finish(composition: Boolean) {
+    fun finish() {
         try {
             val weightKg = measurements.weightKg(weight, profile.weightKg)
             val heightCm = measurements.heightCm(height, inches, profile.heightCm)
-            val muscleKg = if (composition) measurements.muscleKg(muscle, profile.skeletalMuscleKg, weightKg)
-                else profile.skeletalMuscleKg
             onSplit(pickedSplit ?: RoutineSplit.recommended(experience))
-            save(measurements.updateProfile(profile, heightCm, weightKg, muscleKg).copy(
+            save(measurements.updateProfile(profile, heightCm, weightKg, profile.skeletalMuscleKg).copy(
                 experience = experience, gender = gender,
                 ageYears = if (age.isBlank()) null else age.trim().toInt(),
-                bodyFatPercent = if (composition) parseProfileDecimal(fat) else profile.bodyFatPercent,
             ), side.ifEmpty { null })
         } catch (invalid: ProfileMeasurementError) { error = context.getString(invalid.messageId)
         } catch (_: Exception) { error = context.getString(R.string.profile_invalid) }
@@ -116,8 +111,7 @@ internal fun ProfileOnboarding(profile: WorkoutProfile, watchSide: String?, onSk
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             WordText(stringResource(when (step) { 0 -> R.string.onboarding_experience_title; 1 -> R.string.onboarding_body_title
-                2 -> R.string.onboarding_split_title
-                else -> R.string.onboarding_composition_title }),
+                else -> R.string.onboarding_split_title }),
                 color = KColors.White, fontSize = 30.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold,
                 style = hyphenatedStyle(),
                 modifier = Modifier.padding(top = 24.dp, bottom = 24.dp))
@@ -159,21 +153,11 @@ internal fun ProfileOnboarding(profile: WorkoutProfile, watchSide: String?, onSk
                         modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
                     ChoiceSegments(side, listOf("LEFT" to R.string.wearing_left, "RIGHT" to R.string.wearing_right)) { side = it }
                 }
-                2 -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val chosen = pickedSplit ?: RoutineSplit.recommended(experience)
                     RoutineSplit.entries.forEach { split ->
                         LevelCard(DisplayLabels.splitTitle(context, split), DisplayLabels.splitPerWeek(context, split),
                             split == chosen) { pickedSplit = split }
-                    }
-                }
-                else -> {
-                    WordText(stringResource(R.string.onboarding_composition_note), color = KColors.Muted, fontSize = 14.sp,
-                        modifier = Modifier.padding(bottom = 16.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NumberTile(stringResource(R.string.profile_fat), fat, Modifier.fillMaxWidth(),
-                            imeAction = if (pounds) ImeAction.Next else ImeAction.Default) { fat = it }
-                        NumberTile(stringResource(measurements.muscleLabel), muscle, Modifier.fillMaxWidth(),
-                            imeAction = if (pounds) ImeAction.Done else ImeAction.Default) { muscle = it }
                     }
                 }
             }
@@ -182,14 +166,8 @@ internal fun ProfileOnboarding(profile: WorkoutProfile, watchSide: String?, onSk
         if (pounds && error.isNotBlank()) WordText(error, color = KColors.Red, fontSize = 13.sp,
             modifier = Modifier.padding(bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
         WideButton(stringResource(if (step < STEPS - 1) R.string.onboarding_next else R.string.onboarding_make_routine),
-            KColors.AccentFill, KColors.OnAccent, 54, onClick = { if (step < STEPS - 1) next() else finish(true) })
-        // The same height on every step, so the main button never moves under the thumb.
-        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
-            if (step == STEPS - 1) Box(Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                .pressable(onClick = { finish(false) }).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                WordText(stringResource(R.string.onboarding_just_start), color = KColors.Muted, fontSize = 14.sp)
-            }
-        }
+            KColors.AccentFill, KColors.OnAccent, 54, onClick = { if (step < STEPS - 1) next() else finish() })
+        Spacer(Modifier.height(12.dp))
     }
 }
 

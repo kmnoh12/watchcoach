@@ -468,10 +468,7 @@
     <string name="notif_workout_idle_title">Terminou o treino?</string>
     <string name="notif_workout_keeping_watch_connected">Mantendo o relógio conectado</string>
     <string name="onboarding_body_title">Conte sobre\nseu corpo</string>
-    <string name="onboarding_composition_note">Assim as cargas iniciais ficam mais precisas.</string>
-    <string name="onboarding_composition_title">Você sabe sua\ncomposição corporal?</string>
     <string name="onboarding_experience_title">Há quanto tempo\nvocê treina?</string>
-    <string name="onboarding_just_start">Não sei, começar</string>
     <string name="onboarding_level_advanced_note">Escolho minhas cargas</string>
     <string name="onboarding_level_intermediate_note">Sigo um treino</string>
     <string name="onboarding_level_new_note">A academia ainda é novidade</string>
