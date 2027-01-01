@@ -100,7 +100,7 @@ class StarterRoutinesTest {
     @Test fun everySplitGoesFromLargeMusclesToSmallOnesAndIsLighterForSomeoneNew() {
         assertEquals(listOf("등·이두", "가슴·삼두", "어깨·하체"), StarterRoutines.dayNames(RoutineSplit.THREE))
         assertEquals(listOf("어깨", "등·이두", "가슴·삼두", "팔·하체"), StarterRoutines.dayNames(RoutineSplit.FOUR))
-        val size = mapOf("하체" to 0, "등" to 1, "가슴" to 1, "어깨" to 2, "삼두" to 3, "이두" to 3, "코어" to 4)
+        val size = mapOf("하체" to 0, "등" to 1, "가슴" to 1, "어깨" to 2, "삼두" to 3, "이두" to 3)
         fun sets(day: WorkoutRoutine) = day.exercises.sumOf { it.sets.size }
         for (split in RoutineSplit.entries) {
             val newcomer = StarterRoutines.routines(WorkoutProfile(experience = "NEW"), split)
@@ -132,7 +132,6 @@ class StarterRoutinesTest {
         }
         for (profile in listOf(null, woman, man)) {
             for (item in RoutineSplit.entries.flatMap { StarterRoutines.routines(profile, it) }.flatMap { it.exercises }) {
-                if (item.exercise.id == "crunch") { assertTrue(item.sets.all { it.weightKg == null }); continue }
                 val step = when (item.exercise.equipment) { "바벨" -> 5.0; "덤벨" -> 2.0; else -> 5.0 }
                 item.sets.forEach { assertEquals(item.exercise.id, 0.0, it.weightKg!! % step, 0.0) }
             }

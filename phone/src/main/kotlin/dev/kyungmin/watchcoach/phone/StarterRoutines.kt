@@ -34,12 +34,12 @@ internal object StarterRoutines {
         "full_a" to Day("전신 A", "하체, 가슴, 등, 어깨", listOf(
             Plan("barbell_squat", 3, 10, 1, easy = "leg_press"), Plan("seated_leg_curl", 3, 12),
             Plan("flat_bench", 3, 10, 1, easy = "chest_press"), Plan("lat_pull_down", 3, 10, 1),
-            Plan("machine_shoulder_press", 3, 10), Plan("crunch", 3, 15),
+            Plan("machine_shoulder_press", 3, 10),
         )),
         "full_b" to Day("전신 B", "하체, 등, 가슴, 어깨", listOf(
             Plan("leg_press", 3, 10, 1), Plan("leg_extension", 3, 12),
             Plan("seated_row", 3, 10, 1), Plan("incline_bench", 3, 10, 1, easy = "incline_dumbbell_bench_press"),
-            Plan("dumbbell_lateral_raise", 3, 15), Plan("crunch", 3, 15),
+            Plan("dumbbell_lateral_raise", 3, 15),
         )),
         "chest_back" to Day("가슴·등", "가슴, 등", listOf(
             Plan("flat_bench", 4, 10, 1, easy = "chest_press"), Plan("lat_pull_down", 4, 10, 1),
