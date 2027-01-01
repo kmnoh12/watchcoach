@@ -91,6 +91,20 @@ class RestCueTimingTest {
         app.getSystemService(AudioManager::class.java).ringerMode = AudioManager.RINGER_MODE_VIBRATE
     }
 
+    @Test fun coldStartUsesTheCompletedSetsRestOverrideForTheRing() {
+        val store = SessionStore(app)
+        val end = System.currentTimeMillis() + 20_000L
+        val snapshot = restSnapshot("rest-cue-session", "s1", WorkoutPhase.RESTING, end)
+        val completed = snapshot.plannedSets.first().copy(restSeconds = 30, restOverrideSeconds = 30)
+        assertTrue(store.saveActive(snapshot.copy(
+            plannedSets = listOf(completed, snapshot.plannedSets.last()),
+            lastCompletedSetKey = dev.kyungmin.watchcoach.core.SetIdentity.completionKey(snapshot.sessionId, completed),
+        )))
+        val restored = requireNotNull(ActiveWorkoutSnapshotMapper.restore(app, SessionStore(app), emptyList(), PhoneRestCueTracker()))
+        assertEquals(end, restored.restEndAtMs)
+        assertEquals(end - 30_000L, restored.restStartAtMs)
+    }
+
     @Test fun extendingRestAfterThreeSecondCueFiresThreeAgainOnReturn() {
         val now = System.currentTimeMillis()
         val (controller, _) = setupActiveRestActivity(now + 10_000L)

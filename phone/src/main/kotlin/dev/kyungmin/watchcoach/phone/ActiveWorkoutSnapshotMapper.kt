@@ -154,7 +154,7 @@ internal object ActiveWorkoutSnapshotMapper {
         )
         val restStartAtMs = if (snapshot.phase == WorkoutPhase.RESTING && snapshot.restEndAtMs > 0L) {
             val restSeconds = if (StartCountdown.isRunning(snapshot)) StartCountdown.SECONDS
-            else Supersets.restingSet(snapshot)?.takeIf { it.superset != null }?.let { Supersets.restSeconds(snapshot, it) }
+            else Supersets.restingSet(snapshot)?.let { Supersets.restSeconds(snapshot, it) }
                 ?: routine.exercises.getOrNull(snapshot.exerciseIndex)?.restSeconds ?: 0
             snapshot.restEndAtMs - restSeconds * 1_000L
         } else null
