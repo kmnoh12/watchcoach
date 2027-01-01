@@ -68,8 +68,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.text
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -634,11 +632,9 @@ private fun RecordCard(record: WorkoutRecord, selecting: Boolean, checked: Boole
             }
             if (subtitle.isNotEmpty()) {
                 val mixed = !record.cardioOnly && record.cardio.isNotEmpty()
-                val korean = dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(context)
                 var size by remember(subtitle, stackVolume) { mutableStateOf(13f) }
-                Text(if (korean) wholeWords(subtitle) else subtitle, color = KColors.Soft, fontSize = size.sp,
+                WordText(subtitle, color = KColors.Soft, fontSize = size.sp,
                     maxLines = if (record.cardio.isNotEmpty()) Int.MAX_VALUE else if (veryLarge) 3 else 2, style = RecordNumerals,
-                    modifier = if (korean) Modifier.semantics { this.text = AnnotatedString(subtitle) } else Modifier,
                     onTextLayout = { layout ->
                         if (mixed && !stackVolume && layout.lineCount > 1 && size > 11f) size -= 0.5f
                     })
@@ -863,7 +859,7 @@ internal fun StoreDocument(title: Int, close: () -> Unit) {
     val body = stringResource(if (title == R.string.store_privacy) R.string.store_privacy_text else R.string.store_health_text)
     TabPage(stringResource(title), "", back = close) {
         Spacer(Modifier.height(20.dp))
-        Text(body, color = KColors.Soft, fontSize = 16.sp, lineHeight = 25.sp)
+        WordText(body, color = KColors.Soft, fontSize = 16.sp, lineHeight = 25.sp)
     }
 }
 

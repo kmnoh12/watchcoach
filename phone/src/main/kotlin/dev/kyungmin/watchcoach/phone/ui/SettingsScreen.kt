@@ -58,8 +58,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.text
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -135,7 +133,7 @@ internal fun SettingsScreen(
             OutlinedButton(onClick = tapAction(actions.profile), modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = KShape.Control) {
                 Text(stringResource(R.string.settings_profile_wearing), color = KColors.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
-            SettingsNote(stringResource(R.string.settings_profile_hint))
+            WordText(stringResource(R.string.settings_profile_hint), color = KColors.Muted, fontSize = 13.sp)
             Spacer(Modifier.height(24.dp))
             OutlinedButton(onClick = tapAction(actions.backupExport), modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = KShape.Control) {
                 Text(stringResource(R.string.backup_export), color = KColors.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -149,12 +147,12 @@ internal fun SettingsScreen(
                 OutlinedButton(onClick = tapAction(actions.diagnostics), modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = KShape.Control) {
                     Text(stringResource(R.string.settings_error_export), color = KColors.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
-                SettingsNote(stringResource(R.string.settings_error_export_note))
+                WordText(stringResource(R.string.settings_error_export_note), color = KColors.Muted, fontSize = 13.sp)
                 Spacer(Modifier.height(24.dp))
                 OutlinedButton(onClick = tapAction(actions.sensorLogs), modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = KShape.Control) {
                     Text(stringResource(R.string.settings_sensor_export), color = KColors.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
-                SettingsNote(stringResource(R.string.settings_sensor_export_note))
+                WordText(stringResource(R.string.settings_sensor_export_note), color = KColors.Muted, fontSize = 13.sp)
             }
             if (update != null) {
                 Spacer(Modifier.height(32.dp))
@@ -177,25 +175,6 @@ internal fun SettingsScreen(
     }
 }
 
-@Composable
-private fun SettingsNote(
-    text: String,
-    color: Color = KColors.Muted,
-    fontSize: TextUnit = 13.sp,
-    lineHeight: TextUnit = TextUnit.Unspecified,
-    modifier: Modifier = Modifier,
-) {
-    val korean = dev.kyungmin.watchcoach.phone.DisplayLabels.isKorean(LocalContext.current)
-    val display = remember(text, korean) { if (korean) wholeWords(text) else text }
-    Text(
-        display,
-        color = color,
-        fontSize = fontSize,
-        lineHeight = lineHeight,
-        modifier = if (korean) modifier.semantics { this.text = AnnotatedString(text) } else modifier,
-    )
-}
-
 /** The unit a workout starts in; each exercise can still be switched while training. */
 @Composable
 private fun WeightUnitSection(current: Boolean, onChange: (Boolean) -> Unit) {
@@ -216,7 +195,7 @@ private fun WeightUnitSection(current: Boolean, onChange: (Boolean) -> Unit) {
             Modifier.fillMaxWidth().kOutlinedCard(KShape.Panel, KColors.Outline).padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(stringResource(R.string.settings_weight_unit), color = KColors.White, fontSize = 16.sp, style = hyphenatedStyle())
+            WordText(stringResource(R.string.settings_weight_unit), color = KColors.White, fontSize = 16.sp, style = hyphenatedStyle())
             toggle()
         }
     } else {
@@ -224,7 +203,7 @@ private fun WeightUnitSection(current: Boolean, onChange: (Boolean) -> Unit) {
             Modifier.fillMaxWidth().kOutlinedCard(KShape.Panel, KColors.Outline).padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.settings_weight_unit), color = KColors.White, fontSize = 16.sp, style = hyphenatedStyle(), modifier = Modifier.weight(1f).padding(end = 8.dp))
+            WordText(stringResource(R.string.settings_weight_unit), color = KColors.White, fontSize = 16.sp, style = hyphenatedStyle(), modifier = Modifier.weight(1f).padding(end = 8.dp))
             toggle()
         }
     }
@@ -259,7 +238,7 @@ private fun ThemeSection(choice: ThemeChoice, onChange: (ThemeChoice) -> Boolean
         Modifier.fillMaxWidth().kOutlinedCard(KShape.Panel, KColors.Outline).padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SettingsNote(stringResource(R.string.settings_theme), color = KColors.White, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(end = 8.dp))
+        WordText(stringResource(R.string.settings_theme), color = KColors.White, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(end = 8.dp))
         Box(Modifier.clip(RoundedCornerShape(8.dp)).background(KColors.SurfaceRaised).padding(3.dp)) {
             Box(
                 Modifier.offset { IntOffset((slot.toPx() * thumb).roundToInt(), 0) }.size(slot, 48.dp)
@@ -289,7 +268,7 @@ private fun DefaultRestSection(seconds: Map<RestMuscleGroup, Int>, onClick: (Res
     val context = LocalContext.current
     Column(Modifier.fillMaxWidth().kOutlinedCard(KShape.Panel, KColors.Outline).padding(horizontal = 16.dp, vertical = 16.dp)) {
         Text(stringResource(R.string.settings_default_rest), color = KColors.White, fontSize = 16.sp)
-        SettingsNote(stringResource(R.string.settings_default_rest_note), color = KColors.Soft, fontSize = 12.sp)
+        WordText(stringResource(R.string.settings_default_rest_note), color = KColors.Soft, fontSize = 12.sp)
         Spacer(Modifier.height(8.dp))
         RestMuscleGroup.entries.forEach { group ->
             Row(
@@ -297,8 +276,8 @@ private fun DefaultRestSection(seconds: Map<RestMuscleGroup, Int>, onClick: (Res
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-                    Text(group.localizedLabel(context), color = KColors.White)
-                    Text(group.localizedHint(context), color = KColors.Soft, fontSize = 12.sp)
+                    WordText(group.localizedLabel(context), color = KColors.White)
+                    WordText(group.localizedHint(context), color = KColors.Soft, fontSize = 12.sp)
                 }
                 Spacer(Modifier.width(12.dp))
                 Text(stringResource(R.string.unit_sec_format, seconds[group] ?: group.defaultSeconds), color = KColors.Accent)
@@ -315,7 +294,7 @@ private fun OneArmSection(enabled: Boolean, onChange: (Boolean) -> Boolean) {
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.settings_one_arm), color = KColors.White, fontSize = 16.sp)
             Spacer(Modifier.height(3.dp))
-            SettingsNote(stringResource(R.string.settings_one_arm_hint), color = KColors.Soft, fontSize = 12.sp)
+            WordText(stringResource(R.string.settings_one_arm_hint), color = KColors.Soft, fontSize = 12.sp)
         }
         Spacer(Modifier.width(12.dp))
         SquareSwitch(on, stringResource(R.string.settings_one_arm)) { if (onChange(it)) on = it }
@@ -330,7 +309,7 @@ private fun ManualAutoFinishSection(enabled: Boolean, onChange: (Boolean) -> Boo
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.settings_auto_finish), color = KColors.White, fontSize = 16.sp)
             Spacer(Modifier.height(3.dp))
-            SettingsNote(stringResource(R.string.settings_auto_finish_hint), color = KColors.Soft, fontSize = 12.sp)
+            WordText(stringResource(R.string.settings_auto_finish_hint), color = KColors.Soft, fontSize = 12.sp)
         }
         Spacer(Modifier.width(12.dp))
         SquareSwitch(on, stringResource(R.string.settings_auto_finish)) { if (onChange(it)) on = it }
@@ -353,7 +332,7 @@ private fun ProgressionSection(settings: ProgressionSettings, pounds: Boolean, o
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.settings_progression), color = KColors.White, fontSize = 16.sp)
                 Spacer(Modifier.height(3.dp))
-                SettingsNote(stringResource(R.string.settings_progression_hint), color = KColors.Soft, fontSize = 12.sp)
+                WordText(stringResource(R.string.settings_progression_hint), color = KColors.Soft, fontSize = 12.sp)
             }
             Spacer(Modifier.width(12.dp))
             SquareSwitch(current.enabled, stringResource(R.string.settings_progression)) { update(current.copy(enabled = it)) }
@@ -369,7 +348,7 @@ private fun ProgressionSection(settings: ProgressionSettings, pounds: Boolean, o
             }
             SpeedSlider(current.speed, current.enabled) { update(current.copy(speed = it)) }
             Spacer(Modifier.height(10.dp))
-            SettingsNote(current.speed.description(), color = KColors.Soft, fontSize = 12.sp, lineHeight = 18.sp)
+            WordText(current.speed.description(), color = KColors.Soft, fontSize = 12.sp, lineHeight = 18.sp)
             Spacer(Modifier.height(14.dp))
             ProgressionExample(current.speed, pounds)
         }
@@ -476,7 +455,7 @@ private fun ProgressionExample(speed: ProgressionSpeed, pounds: Boolean) {
 private fun ExampleRow(situation: String, next: String) {
     Box(Modifier.fillMaxWidth().height(0.5.dp).background(KColors.Hairline))
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.Top) {
-        Text(situation, color = KColors.Soft, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.weight(1f).padding(end = 12.dp))
+        WordText(situation, color = KColors.Soft, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.weight(1f).padding(end = 12.dp))
         Text(next, color = KColors.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }

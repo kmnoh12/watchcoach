@@ -29,6 +29,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -139,6 +142,7 @@ fun LivePanel(
                 maxLines = if (!counting && veryLargeText()) 3 else 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = if (veryLargeText()) androidx.compose.ui.text.style.TextAlign.End else null,
+                modifier = if (veryLarge && !counting) Modifier.semantics { this.text = AnnotatedString(title.text) } else Modifier,
             )
             if (counting) {
                 Text(title.suffix, color = KColors.OnViewer, fontSize = 14.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium, maxLines = 1)

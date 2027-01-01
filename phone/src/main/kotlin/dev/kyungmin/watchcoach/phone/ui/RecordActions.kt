@@ -2,9 +2,7 @@ package dev.kyungmin.watchcoach.phone.ui
 
 import dev.kyungmin.watchcoach.core.WeightUnit
 import dev.kyungmin.watchcoach.phone.RecordSetEdit
-import dev.kyungmin.watchcoach.phone.DisplayLabels
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 
@@ -40,9 +38,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-@Composable
-private fun titleStyle() = if (DisplayLabels.isKorean(LocalContext.current)) wordStyle() else hyphenatedStyle()
-
 /** One tappable action of the record menu; [destructive] draws it in red. */
 class RecordMenuItem(val label: String, val destructive: Boolean = false)
 
@@ -50,8 +45,8 @@ class RecordMenuItem(val label: String, val destructive: Boolean = false)
 @Composable
 fun RecordMenuSheet(title: String, items: List<RecordMenuItem>, onSelect: (Int) -> Unit) {
     Column(Modifier.padding(bottom = 16.dp)) {
-        Text(wordText(title), color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 3,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = titleStyle(),
+        WordText(title, color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 3,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = hyphenatedStyle(), hyphenate = true,
             modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 12.dp))
         items.forEachIndexed { index, item ->
             Row(
@@ -59,7 +54,7 @@ fun RecordMenuSheet(title: String, items: List<RecordMenuItem>, onSelect: (Int) 
                     .background(KColors.SurfaceRaised).pressable { onSelect(index) }.padding(horizontal = 14.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(item.label, color = if (item.destructive) (if (KTheme.palette.isDark) KColors.DangerFill else KColors.Red) else KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Medium, style = wordStyle())
+                WordText(item.label, color = if (item.destructive) (if (KTheme.palette.isDark) KColors.DangerFill else KColors.Red) else KColors.White, fontSize = 16.sp, fontWeight = FontWeight.Medium, style = wordStyle())
             }
         }
     }
@@ -132,8 +127,8 @@ private fun mutableStateOfText(initial: String) = androidx.compose.runtime.mutab
 @Composable
 fun RecordEditSheet(title: String, rows: List<RecordEditRow>, note: String?, onSave: () -> Unit, onCancel: () -> Unit) {
     Column(Modifier.imePadding().heightIn(max = 560.dp)) {
-        Text(title, color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 2,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = titleStyle(),
+        WordText(title, color = KColors.White, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 2,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = hyphenatedStyle(),
             modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 8.dp))
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)) {
             // One column for the set names, a little wider for a long one ("Aufwärmen"); the number fields keep their room.
@@ -145,7 +140,7 @@ fun RecordEditSheet(title: String, rows: List<RecordEditRow>, note: String?, onS
             rows.forEach { row ->
                 if (row.exerciseIndex != last) {
                     last = row.exerciseIndex
-                    Text(wordText(row.exerciseName), color = KColors.Soft, fontSize = 14.sp, fontWeight = FontWeight.Medium, style = wordStyle(),
+                    WordText(row.exerciseName, color = KColors.Soft, fontSize = 14.sp, fontWeight = FontWeight.Medium, style = wordStyle(), hyphenate = true,
                         modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                 }
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -158,7 +153,7 @@ fun RecordEditSheet(title: String, rows: List<RecordEditRow>, note: String?, onS
                     Text(androidx.compose.ui.res.stringResource(dev.kyungmin.watchcoach.phone.R.string.cd_record_unit_reps), color = KColors.Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
                 }
             }
-            if (note != null) Text(note, color = KColors.Muted, fontSize = 12.sp, style = wordStyle(), modifier = Modifier.padding(top = 14.dp))
+            if (note != null) WordText(note, color = KColors.Muted, fontSize = 12.sp, style = wordStyle(), modifier = Modifier.padding(top = 14.dp))
         }
         Row(Modifier.fillMaxWidth().padding(22.dp, 14.dp, 22.dp, 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(KShape.Control).background(KColors.SurfaceRaised).pressable(onCancel).padding(horizontal = 8.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
