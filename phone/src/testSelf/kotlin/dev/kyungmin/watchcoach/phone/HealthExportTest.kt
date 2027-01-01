@@ -24,15 +24,16 @@ class HealthExportTest {
 
     @Test fun machineTypesUseSavedTimesAndCaloriesWithoutMakingSamplesFromAverages() {
         val types = mapOf(
-            CardioMachine.TREADMILL to EXERCISE_SESSION_TYPE_RUNNING_TREADMILL,
-            CardioMachine.INCLINE to EXERCISE_SESSION_TYPE_RUNNING_TREADMILL,
-            CardioMachine.STAIRS to EXERCISE_SESSION_TYPE_STAIR_CLIMBING_MACHINE,
-            CardioMachine.STAIRWELL to EXERCISE_SESSION_TYPE_STAIR_CLIMBING,
-            CardioMachine.BIKE to EXERCISE_SESSION_TYPE_BIKING_STATIONARY,
+            CardioSettings(CardioMachine.TREADMILL, speedTenths = 90) to EXERCISE_SESSION_TYPE_RUNNING_TREADMILL,
+            CardioSettings(CardioMachine.TREADMILL, speedTenths = 50) to EXERCISE_SESSION_TYPE_WALKING,
+            CardioSettings(CardioMachine.INCLINE) to EXERCISE_SESSION_TYPE_WALKING,
+            CardioSettings(CardioMachine.STAIRS) to EXERCISE_SESSION_TYPE_STAIR_CLIMBING_MACHINE,
+            CardioSettings(CardioMachine.STAIRWELL) to EXERCISE_SESSION_TYPE_STAIR_CLIMBING,
+            CardioSettings(CardioMachine.BIKE) to EXERCISE_SESSION_TYPE_BIKING_STATIONARY,
         )
-        for ((machine, type) in types) {
+        for ((settings, type) in types) {
             val row = CardioRecord("203530ce-79ce-4687-b3ff-8f2b29e9b381", start, 125_432,
-                CardioSettings(machine), null, 21, 130)
+                settings, null, 21, 130)
             val records = healthRecords(FinishedWorkoutStore.Evidence(row.asSnapshot(), "운동", 2, 0,
                 start + row.elapsedMs), emptyList(), 21, 1)
             val exercise = records.filterIsInstance<ExerciseSessionRecord>().single()

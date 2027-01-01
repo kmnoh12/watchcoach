@@ -41,7 +41,11 @@ internal fun healthRecords(
         if (from >= to) continue
         if (cursor < from) strengthUntil(from)
         val type = when (row.settings.machine) {
-            CardioMachine.TREADMILL, CardioMachine.INCLINE -> EXERCISE_SESSION_TYPE_RUNNING_TREADMILL
+            CardioMachine.TREADMILL, CardioMachine.INCLINE -> {
+                val tenths = row.pace?.average(row.elapsedMs, row.settings) ?: row.settings.speedTenths.toDouble()
+                // Halfway through the walk-to-run range the calorie estimate uses.
+                if (tenths < 72) EXERCISE_SESSION_TYPE_WALKING else EXERCISE_SESSION_TYPE_RUNNING_TREADMILL
+            }
             CardioMachine.STAIRS -> EXERCISE_SESSION_TYPE_STAIR_CLIMBING_MACHINE
             CardioMachine.STAIRWELL -> EXERCISE_SESSION_TYPE_STAIR_CLIMBING
             CardioMachine.BIKE -> EXERCISE_SESSION_TYPE_BIKING_STATIONARY
