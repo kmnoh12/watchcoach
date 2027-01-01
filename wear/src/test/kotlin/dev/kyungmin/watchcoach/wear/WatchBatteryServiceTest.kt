@@ -182,6 +182,7 @@ class WatchBatteryServiceTest {
             // deadline fixed while measuring unchanged readings, then drive the cue boundaries.
             repeat(300) {
                 org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(200))
+                setTime(service, "restOffset", System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime())
                 event.invoke(service, android.hardware.Sensor.TYPE_HEART_RATE,
                     android.os.SystemClock.elapsedRealtimeNanos(), 3, floatArrayOf(0f))
             }
