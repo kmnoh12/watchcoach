@@ -691,8 +691,8 @@ def one_arm_cable_lateral(rig, c, acts, P, S, info):
     Lu, Lf = np.linalg.norm(lower_r - upper_r), np.linalg.norm(hand_r - lower_r)
     reach = .972 * (Lu + Lf)  # natural ~15 deg soft elbow bend throughout the raise
 
-    ang = np.radians(12.0 - 104.0 * t)  # +12 deg (in front of body midline) -> -92 deg (hand at shoulder height)
-    wy = -.310 + .030 * t               # 10.2..7.2 cm in front of thighs (y_min=-0.208), slight scapular plane
+    ang = np.radians(10.0 - 102.0 * t)  # +10 deg (in front of body midline) -> -92 deg (hand at shoulder height)
+    wy = -.325 + .045 * t               # 11.7..7.2 cm in front of thighs (y_min=-0.208), slight scapular plane
     dy = wy - sh_r[:, 1]
     xz_reach = np.sqrt(np.maximum(1e-6, reach ** 2 - dy ** 2))
     wrist = sh_r + np.stack([xz_reach * np.sin(ang), dy, -xz_reach * np.cos(ang)], 1)
@@ -784,6 +784,16 @@ def one_arm_cable_lateral(rig, c, acts, P, S, info):
         c.objs[oi] = (obj, verts, np.asarray(obj["m"]).reshape(-1, 4, 4))
 
     stack_follows(c, np.linalg.norm(tip_final - pulley, axis=1))
+
+    # Rest the free left hand cleanly on the outside of the left hip instead of intersecting the waist (~61 mm).
+    M_sp = S[:, rig.ni["spine_01"]]
+    at_sp = lambda p: M_sp[:, :3, :3] @ np.asarray(p, float) + M_sp[:, :3, 3]
+    way_sp = lambda v: M_sp[:, :3, :3] @ np.asarray(v, float)
+    set_hand(rig, S, info, "l",
+             at_sp([.182, -.020, 1.015]),
+             at_sp([.350, .065, 1.125]),
+             way_sp([-.22, -.91, -.35]),
+             way_sp([-.93, .24, -.26]))
     return P, S, info
 
 
