@@ -12,6 +12,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -135,7 +138,17 @@ private fun CardioField(label: String, value: String, canRemove: Boolean, emphas
         Column(Modifier.weight(1f).padding(end = 8.dp, top = 8.dp, bottom = 8.dp)) {
             if (emphasis == null) FitText(label, KColors.White, 16.sp)
             else FitText(emphasis.first, KColors.White, 16.sp, maxLines = if (korean) 1 else 2)
-            emphasis?.let { FitText(it.second, KColors.Accent, 12.sp, maxLines = 2, lineHeight = 16.sp) }
+            emphasis?.let {
+                val hint = it.second
+                FitText(
+                    if (korean) wholeWords(hint) else hint,
+                    KColors.Accent,
+                    12.sp,
+                    modifier = if (korean) Modifier.semantics { this.text = AnnotatedString(hint) } else Modifier,
+                    maxLines = 2,
+                    lineHeight = 16.sp,
+                )
+            }
         }
         NumberStepper(value, "$label −", "$label +",
             Modifier.weight(1.4f), canRemove, { change(-1) }, { change(1) }, onType, editing, hold, save)

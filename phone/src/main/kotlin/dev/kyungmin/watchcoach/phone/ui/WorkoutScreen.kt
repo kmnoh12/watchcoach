@@ -1469,7 +1469,11 @@ internal fun NumberStepper(value: String, minus: String, plus: String, modifier:
                            onRemove: () -> Boolean, onAdd: () -> Boolean, onValue: (() -> Unit)? = null, editing: Boolean = false,
                            hold: StepHold? = null, onDone: () -> Unit = {}) {
     BoxWithConstraints(modifier.heightIn(min = 48.dp)) {
-        val side = if (maxWidth < 160.dp) 48.dp else 52.dp
+        val side = when {
+            maxWidth < 136.dp -> 36.dp
+            maxWidth < 160.dp -> 48.dp
+            else -> 52.dp
+        }
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(side).fillMaxHeight().stepperPress(canRemove, hold, onRemove, onDone), contentAlignment = Alignment.Center) {
                 KIcon(KIcon.Minus, if (canRemove) KColors.White else KColors.Faint, size = 20.dp,
@@ -1478,7 +1482,7 @@ internal fun NumberStepper(value: String, minus: String, plus: String, modifier:
             Box(Modifier.weight(1f).fillMaxHeight().then(if (onValue == null) Modifier else Modifier.tapClickable { onValue() }),
                 contentAlignment = Alignment.Center) {
                 FitText(value, if (editing) KColors.Accent else KColors.White, 15.sp, Modifier.fillMaxWidth(), FontWeight.Medium, maxLines = 1,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, minScale = 0.72f)
             }
             Box(Modifier.width(side).fillMaxHeight().stepperPress(true, hold, onAdd, onDone), contentAlignment = Alignment.Center) {
                 KIcon(KIcon.Plus, KColors.Accent, size = 20.dp, contentDescription = plus)

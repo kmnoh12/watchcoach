@@ -115,4 +115,26 @@ class LeftUiFixesTest {
         assertNoKoreanMidWordBreak(node, "result title")
     }
 
+    /** Issue 2: Narrow widths (280dp & 320dp) must not clip NumberStepper speed/set values or split start-speed hint. */
+    @Test
+    @Config(qualifiers = "ko-rKR-w280dp-h653dp-xxhdpi")
+    fun narrowCardioStepperValueAndStartHintStayIntactAt280dp() {
+        compose.setContent {
+            Column(Modifier.fillMaxSize().background(KColors.Bg).padding(horizontal = 16.dp)) {
+                CardioControls(
+                    saved = CardioSettings(CardioMachine.INCLINE, speedTenths = 125, gradeHalves = 30),
+                    set = SetUi(1, "1", "", null, false, false, "", 90, false),
+                    preview = true, paused = false, resting = false, current = true,
+                    onAdjust = {}, onPause = {}, onDone = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        assertNotClipped(compose.onNodeWithText("12.5 km/h", useUnmergedTree = true).assertIsDisplayed(), "speed value")
+        assertNoKoreanMidWordBreak(
+            compose.onNodeWithText("기구 속도와 똑같이", useUnmergedTree = true).assertIsDisplayed(),
+            "start speed hint",
+        )
+    }
+
 }
