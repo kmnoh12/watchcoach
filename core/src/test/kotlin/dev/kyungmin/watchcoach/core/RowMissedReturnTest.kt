@@ -105,6 +105,20 @@ class RowMissedReturnTest {
         for (id in ids) assertTrue(replay(id, slow.samples, 60, 27).size < 9, id)
     }
 
+    /** 2027-01-01: the watch delivered nothing for a moment in the tenth rep and two of twelve reps went uncounted. */
+    @Test fun aHoleInTheSensorStreamDuringThePullLosesNoRep() {
+        val row = Row()
+        row.rest(60)
+        repeat(10) { row.paced(0.8, 1.0) }
+        row.rest(60)
+        for (at in listOf(15, 20, 25, 30, 35)) {
+            val start = 60 + 6 * 110 + at
+            val samples = row.samples.filterIndexed { i, _ -> i !in start until start + 30 }
+            assertEquals(10, replay("seated_row", samples, 60, 45).size, "hole at $at")
+            assertTrue(replay("seated_row", samples, 60, 27).size < 10, "v27 hole at $at")
+        }
+    }
+
     @Test fun anOlderPhoneStillGetsVersion15() {
         for (id in ids) {
             val profile = ExerciseTrackingProfiles.resolve(id)

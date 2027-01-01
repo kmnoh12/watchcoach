@@ -120,6 +120,19 @@ class RowReturnStopDetector(
         private const val SLOW_RETURN_PERIODS = 0.6
         private const val SAME_RETURN_NS = 900_000_000L
 
+        /**
+         * v45: the watch sometimes delivers nothing for a few tenths of a second (2027-01-01, machine row). The stroke
+         * missing from the integrated velocity hid the next reps, so the velocity settles faster for a while and the
+         * wrist-turn counter fills in a return only where this one has none within [HOLE_RESCUE_PERIODS] on either side.
+         */
+        private const val HOLE_NS = 250_000_000L
+        private const val TAU_VBASE_HOLE_S = 2.0
+        private const val HOLE_SETTLE_NS = 6_000_000_000L
+        private const val HOLE_RESCUE_PERIODS = 0.75
+        private const val HOLE_REPEAT_PERIODS = 0.5
+        private const val HOLE_LONG_PERIODS = 1.5
+        private const val HOLE_DEFAULT_PERIOD_NS = 2_500_000_000L
+
         // Synthetic non-inertial fallback guard (real IMU captures always have body dynamic accel
         // and consistent gravity rotation; gyro-only or frozen-gravity unit tests do not).
         private const val BODY_DYN_ACTIVATE_FLOOR = 0.45
@@ -197,11 +210,24 @@ class RowReturnStopDetector(
     private var primedEndNs = Long.MIN_VALUE
     private var tookOver = false
 
+    private var holeNs = Long.MIN_VALUE
+    private var previousNs = Long.MIN_VALUE
+    private var lastCountedNs = Long.MIN_VALUE
+    private val countedPeriods = ArrayDeque<Long>()
+    private val turnReturns = ArrayDeque<ProfiledMotionRepEvent>()
+    private var turnReturn: ProfiledMotionRepEvent? = null
+
     fun beginCounting() {
         coldCounter = null
         coldAhead.clear()
         primedEndNs = Long.MIN_VALUE
         tookOver = false
+        holeNs = Long.MIN_VALUE
+        previousNs = Long.MIN_VALUE
+        lastCountedNs = Long.MIN_VALUE
+        countedPeriods.clear()
+        turnReturns.clear()
+        turnReturn = null
         fallback.beginCounting()
         rotReady = false
         rot.fill(0.0); rot[0] = 1.0; rot[4] = 1.0; rot[8] = 1.0
@@ -276,10 +302,52 @@ class RowReturnStopDetector(
     }
 
     fun add(sample: SensorSample): ProfiledMotionRepEvent? {
+        if (!unevenTempo) return addMeasured(sample)
+        val t = sample.timestampNs
+        if (previousNs != Long.MIN_VALUE && t - previousNs >= HOLE_NS) holeNs = t
+        previousNs = t
+        turnReturn = null
+        val own = addMeasured(sample)
+        if (cold) return own
+        if (holeNs == Long.MIN_VALUE) return own?.let(::counted)
+        turnReturn?.let(turnReturns::addLast)
+        if (own == null) return rescuedReturn(t)
+        // A filled-in return may already stand for this one.
+        val repeated = lastCountedNs != Long.MIN_VALUE && own.endTimestampNs - lastCountedNs < (countedPeriod() * HOLE_REPEAT_PERIODS).toLong()
+        return if (repeated) null else counted(own)
+    }
+
+    private fun countedPeriod(): Long = if (countedPeriods.isEmpty()) HOLE_DEFAULT_PERIOD_NS else medianLong(countedPeriods)
+
+    private fun counted(event: ProfiledMotionRepEvent): ProfiledMotionRepEvent {
+        val gap = event.endTimestampNs - lastCountedNs
+        val missedBetween = holeNs != Long.MIN_VALUE && gap > (countedPeriod() * HOLE_LONG_PERIODS).toLong()
+        if (lastCountedNs != Long.MIN_VALUE && !missedBetween) {
+            if (countedPeriods.size >= RECENT_WINDOW) countedPeriods.removeFirst()
+            countedPeriods.addLast(gap)
+        }
+        lastCountedNs = event.endTimestampNs
+        return event
+    }
+
+    private fun rescuedReturn(nowNs: Long): ProfiledMotionRepEvent? {
+        while (turnReturns.isNotEmpty()) {
+            val end = turnReturns.first().endTimestampNs
+            val near = (countedPeriod() * HOLE_RESCUE_PERIODS).toLong()
+            val known = lastCountedNs != Long.MIN_VALUE && end - lastCountedNs < near
+            if (!known && nowNs - end < near) return null
+            val event = turnReturns.removeFirst()
+            if (!known) return counted(event)
+        }
+        return null
+    }
+
+    private fun addMeasured(sample: SensorSample): ProfiledMotionRepEvent? {
         val cold = coldCounter ?: return addPrimed(sample)
         val coldEvent = cold.add(sample)
         if (tookOver) {
             coldEvent?.let(coldAhead::addLast)
+            if (unevenTempo) turnReturn = fallback.add(sample)
             return coldAhead.removeFirstOrNull()
         }
         val event = addPrimed(sample)
@@ -296,6 +364,7 @@ class RowReturnStopDetector(
 
     private fun addPrimed(sample: SensorSample): ProfiledMotionRepEvent? {
         val fbEvent = if (cold) null else fallback.add(sample)
+        turnReturn = fbEvent
         val t = sample.timestampNs
         if (sample.sensorAccuracy == 0 || t < 0L ||
             !sample.accelerationX.isFinite() || !sample.accelerationY.isFinite() || !sample.accelerationZ.isFinite() ||
@@ -321,6 +390,13 @@ class RowReturnStopDetector(
     }
 
     fun finishAll(): List<ProfiledMotionRepEvent> {
+        if (cold || holeNs == Long.MIN_VALUE) return finishMeasured()
+        val last = finishMeasured().map(::counted)
+        turnReturns.addAll(fallback.finishAll())
+        return last + generateSequence { rescuedReturn(Long.MAX_VALUE) }
+    }
+
+    private fun finishMeasured(): List<ProfiledMotionRepEvent> {
         if (tookOver) return coldAhead.toList() + coldCounter?.finishAll().orEmpty()
         val fbRest = if (cold) emptyList() else fallback.finishAll().map { it.copy(cueDelayMs = 0L) }
         if (useFallback || bodyDynPeak < BODY_DYN_ACTIVATE_FLOOR) return fbRest
@@ -505,6 +581,7 @@ class RowReturnStopDetector(
 
         val tvb = when {
             recenterVelocity -> TAU_VBASE_DUMBBELL_S
+            holeNs != Long.MIN_VALUE && t - holeNs < HOLE_SETTLE_NS -> TAU_VBASE_HOLE_S
             activeElapsedS < WARMUP_VB_S -> TAU_VBASE_WARMUP_S
             else -> TAU_VBASE_STEADY_S
         }
