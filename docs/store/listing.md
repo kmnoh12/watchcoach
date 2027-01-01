@@ -114,7 +114,7 @@ Keine Lust mehr, Wiederholungen im Kopf zu zählen und jeden Satz ins Handy zu t
 WatchCoach ist ein Trainingstagebuch, bei dem die Uhr am Handgelenk deine Wiederholungen zählt und direkt auf dem Handy speichert.
 
 ■ Deine Uhr zählt die Wiederholungen
-Trainiere mit einer Wear OS-Uhr und sie zählt deine Wiederholungen anhand deiner Handgelenkbewegung.
+Trainiere mit einer Wear-OS-Uhr und sie zählt deine Wiederholungen anhand deiner Handgelenkbewegung.
 Wiederholungen und Herzfrequenz siehst du auch mitten im Satz direkt am Handgelenk.
 Bei Übungen, die nicht automatisch gezählt werden, trägst du die Wiederholungen einfach selbst ein.
 
@@ -145,11 +145,11 @@ Die geschätzte Ermüdung je Muskel hilft dir bei der Entscheidung, was du heute
 ■ WatchCoach passt zu dir, wenn du
 • dich mitten im Satz oft verzählst
 • jedes Mal nachsehen musst, wie viel du zuletzt bewegt hast
-• deine Galaxy Watch oder eine andere Wear OS-Uhr im Studio richtig nutzen willst
+• deine Galaxy Watch oder eine andere Wear-OS-Uhr im Studio richtig nutzen willst
 
 ■ Bevor du loslegst
 Du kannst WatchCoach ohne Konto nutzen.
-Für die Uhrfunktionen brauchst du eine Wear OS-Uhr, die mit einem Android-Handy gekoppelt ist.
+Für die Uhrfunktionen brauchst du eine Wear-OS-Uhr, die mit einem Android-Handy gekoppelt ist.
 WatchCoach ist kein Medizinprodukt und nicht dazu bestimmt, Krankheiten zu diagnostizieren, zu behandeln, zu heilen oder zu verhindern.
 Wiederholungen, Herzfrequenz, Kalorien und Trainingsanalyse dienen nur zur Orientierung. Besprich medizinische Entscheidungen bitte mit medizinischem Fachpersonal.
 
@@ -171,7 +171,7 @@ Si un ejercicio no se puede contar automáticamente, solo tienes que anotar las 
 
 ■ Tus series, con lo que hiciste la última vez al lado
 En cada serie ves el peso y las repeticiones de la última vez, así te resulta más fácil decidir cuánto levantar hoy.
-Con la sobrecarga progresiva activada, tus próximos objetivos se rellenan solos según cómo te haya ido.
+Con la sobrecarga progresiva activada, tus próximas metas se rellenan solas según cómo te haya ido.
 
 ■ Rutinas a tu manera
 Elige los ejercicios que quieras, crea tu propia rutina y cambia el orden cuando te apetezca.
@@ -233,7 +233,7 @@ Wear OSウォッチを着けてトレーニングすると、手首の動きか�
 もう少し休みたいときは10秒ずつ延長、準備ができたらすぐにスキップできます。
 
 ■ 3Dで見るフォーム
-初めての種目でも、3Dの動きを見ながらまねできます。
+初めての種目でも、3Dの動きを見ながら取り組めます。
 どの筋肉を使うのかも一緒に確認できます。
 
 ■ 有酸素運動もこのアプリで
@@ -242,7 +242,7 @@ Wear OSウォッチを着けてトレーニングすると、手首の動きか�
 
 ■ ひと目でわかる統計
 今週どれだけトレーニングしたか、先週と比べてみましょう。
-筋肉ごとの疲労度の推定は、今日どの部位を鍛えるか決めるときの参考になります。
+筋肉ごとの推定疲労度が表示されるので、今日どの部位を鍛えるか決めるときの参考になります。
 
 ■ こんな方におすすめ
 • セットの途中で何回目かわからなくなる方
@@ -291,7 +291,7 @@ Você também vê quais músculos ele trabalha.
 Registre seus treinos na esteira, no simulador de escada, nas escadas ou na bike ergométrica.
 Tempo, velocidade, calorias e frequência cardíaca ficam salvos juntos.
 
-■ Seu treino num relance
+■ Resumo do seu treino
 Veja quanto você treinou nesta semana em comparação com a anterior.
 A fadiga estimada de cada músculo ajuda a decidir o que treinar hoje.
 
