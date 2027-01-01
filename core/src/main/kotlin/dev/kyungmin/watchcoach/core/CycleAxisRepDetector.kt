@@ -54,6 +54,11 @@ class CycleAxisRepDetector(
     /** Keep PCA eigenvector sign continuous across sliding windows so a near-orthogonal wrist axis cannot flip 180° mid-set. */
     private val stableAxisSign: Boolean = false,
     private val rejectSplitReturn: Boolean = false,
+    /**
+     * An arm let down slowly among normal reps peaks below [PEAK_FRACTION] of the set and its rep was skipped (2027-01-01).
+     * After a full lift such a weak return counts once it has travelled [SLOW_RETURN_TRAVEL] of the way back.
+     */
+    private val slowReturns: Boolean = false,
     private val handwardX: Int = ForearmAxis.DEFAULT_HANDWARD_X,
     private val displayUpY: Int = 1,
 ) {
@@ -76,6 +81,9 @@ class CycleAxisRepDetector(
         private const val PEAK_HALF_WINDOW = 8
         private const val PEAK_FRACTION = 0.40
         private const val REGULAR_PEAKS = 3
+        private const val SLOW_RETURN_TRAVEL = 0.5
+        /** A lift (rad) worth waiting for; recorded raises turn the wrist 1 rad or more, fidgeting with the handle 0.3. */
+        private const val SLOW_RETURN_MIN_LIFT = 0.5
         private const val MIN_MEDIAN_S = 1.0
         private const val MAX_MEDIAN_S = 7.0
         private const val GYRO_AMPLITUDE_FLOOR = 0.4 // rad/s
@@ -131,7 +139,7 @@ class CycleAxisRepDetector(
     private data class PhaseEvent(val event: ProfiledMotionRepEvent, val emittedNs: Long, val lock: KernelLock?)
     private val phases = if (phaseKernel) emptyList() else List(4) {
         CycleAxisRepDetector(countOnReturn, true, dynOnly, requireOpeningRotation, validateOpeningLift,
-            confirmOpeningReversal = confirmOpeningReversal, stableAxisSign = stableAxisSign,
+            confirmOpeningReversal = confirmOpeningReversal, stableAxisSign = stableAxisSign, slowReturns = slowReturns,
             handwardX = handwardX, displayUpY = displayUpY)
     }
     private val phaseEvents = Array(4) { ArrayDeque<PhaseEvent>() }
@@ -611,7 +619,9 @@ class CycleAxisRepDetector(
             val floor = if (gyroSource) GYRO_AMPLITUDE_FLOOR else DYN_AMPLITUDE_FLOOR
             if (p95 < floor) continue
             for (sign in intArrayOf(1, -1)) {
-                val peaks = findSourcePeaks(projected, from, sign, p95, gyroSource)
+                var peaks = findSourcePeaks(projected, from, sign, p95, gyroSource)
+                if (slowReturns && countOnReturn && locked && secondDelivered && gyroSource && lockedGyro && sign == lockedSign)
+                    peaks = withSlowReturns(peaks, findSourcePeaks(projected, from, -sign, p95, true), projected, from, sign)
                 if (peaks.isEmpty()) continue
                 val candidate = candidate(peaks, p95, floor, gyroSource, sign) ?: continue
                 if (countOnReturn) {
@@ -804,6 +814,29 @@ class CycleAxisRepDetector(
         // For dynOnly (acceleration-based rowing), skip the 200ms onset edge where window-mean subtraction creates a boundary bump.
         val minTimeNs = if (dynOnly) times[onset] + 200_000_000L else times[onset]
         return peaks.filter { it >= onset && times[it] >= minTimeNs }.toIntArray()
+    }
+
+    /** [peaks] plus one point for every lift in [lifts] that was let down without a peak of its own. */
+    private fun withSlowReturns(peaks: IntArray, lifts: IntArray, p: DoubleArray, base: Int, sign: Int): IntArray {
+        val found = ArrayList<Int>()
+        for ((n, lift) in lifts.withIndex()) {
+            val until = if (n + 1 < lifts.size) lifts[n + 1] else count
+            if (peaks.any { it in lift until until }) continue
+            fun step(i: Int) = sign * p[i - base] * (times[i] - times[i - 1]) / 1e9
+            var i = lift
+            var lifted = 0.0
+            while (i > base && sign * p[i - base] < 0) { lifted -= step(i); i-- }
+            i = lift + 1
+            while (i < until && sign * p[i - base] < 0) { lifted -= step(i); i++ }
+            if (lifted < SLOW_RETURN_MIN_LIFT) continue
+            var travel = 0.0
+            while (i < until) {
+                travel += step(i)
+                if (travel >= SLOW_RETURN_TRAVEL * lifted) { found += i; break }
+                i++
+            }
+        }
+        return if (found.isEmpty()) peaks else (peaks + found).sortedArray()
     }
 
     /** Returns indices into the full history; [base] is the history index of p[0]. */

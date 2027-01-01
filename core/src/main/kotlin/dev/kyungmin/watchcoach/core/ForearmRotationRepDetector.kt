@@ -44,6 +44,11 @@ class ForearmRotationRepDetector(
         private const val DEFAULT_MIN_LOBE_ANGLE = 0.22
         private const val DEFAULT_MIN_LOBE_MS = 100L
         private const val DEFAULT_MAX_LOBE_MS = 2_100L
+        internal const val SLOW_ROTATION = "forearm-rotation-family-v5"
+        internal const val SLOW_ARC = "arc-return-family-v3"
+        private const val SLOW_MAX_LOBE_MS = 5_000L
+        private const val SLOW_MAX_REP_MS = 8_000L
+        private val SLOW_STROKE_TRAVEL = 0.6..1.5
         private const val MAX_SAMPLE_GAP_MS = 450L
         private const val END_SETTLE_MS = 160L
         private const val AXIS_LEARNING_SAMPLES = 4
@@ -65,7 +70,7 @@ class ForearmRotationRepDetector(
         endTimestampNs = real(endTimestampNs),
     )
     private val legacyLobes = profile != null && algorithmId == MotionFamily.FOREARM_ROTATION.legacyAlgorithmId
-    private val arcV2 = profile?.family == MotionFamily.ARC_RETURN && algorithmId == "arc-return-family-v2"
+    private val arcV2 = profile?.family == MotionFamily.ARC_RETURN && algorithmId in setOf("arc-return-family-v2", SLOW_ARC)
     private val minimumProjectedRate = max(
         profile?.minimumFeatureRate ?: DEFAULT_MIN_PROJECTED_RATE,
         (profile?.gyroNoiseFloor ?: 0.0) * 2.2,
@@ -74,9 +79,11 @@ class ForearmRotationRepDetector(
     private val minimumLobeAngle = (profile?.minimumLobeDisplacement ?: DEFAULT_MIN_LOBE_ANGLE)
         .coerceIn(0.10, 3.5)
     private val minimumLobeMs = profile?.minimumLobeMs ?: DEFAULT_MIN_LOBE_MS
+    /** A stroke let back slowly is still one stroke (2027-01-01: every return over about 2 s dropped its rep). */
+    private val slowStrokes = algorithmId == SLOW_ROTATION || algorithmId == SLOW_ARC
     private val maximumLobeMs = profile?.maximumLobeMs ?: DEFAULT_MAX_LOBE_MS
     private val minimumRepMs = profile?.minimumRepMs ?: 350L
-    private val maximumRepMs = profile?.maximumRepMs ?: 4_500L
+    private val maximumRepMs = (profile?.maximumRepMs ?: 4_500L).let { if (slowStrokes) max(it, SLOW_MAX_REP_MS) else it }
 
     private val axis = DoubleArray(3)
     private var axisReady = false
@@ -283,7 +290,7 @@ class ForearmRotationRepDetector(
         if (lobeStartNs == 0L) return null
         val durationMs = ((endTimestampNs - lobeStartNs) / 1_000_000L).coerceAtLeast(0L)
         val angleValid = lobeAngle >= minimumLobeAngle
-        val durationValid = durationMs in minimumLobeMs..maximumLobeMs
+        val durationValid = durationMs in minimumLobeMs..maximumLobeMs || slowStrokeMatches(durationMs)
         if (!angleValid || !durationValid) {
             if (!angleValid) rejectedAngleLobes += 1
             if (!durationValid) rejectedDurationLobes += 1
@@ -314,7 +321,7 @@ class ForearmRotationRepDetector(
                 confidence = confidence(repDurationMs, totalDisplacement),
             ).also {
                 detectedReps += 1
-                if (arcV2) rememberArcV2Rep(peakRate, totalDisplacement)
+                if (arcV2 || slowStrokes) rememberArcV2Rep(peakRate, totalDisplacement)
             }
         } else {
             if (repDurationMs !in minimumRepMs..maximumRepMs) rejectedRepDurations += 1
@@ -323,6 +330,13 @@ class ForearmRotationRepDetector(
         clearFirstLobe()
         return event
     }
+
+    /**
+     * A stroke past the usual limit counts once the set has shown its reps and only when it travels as far as theirs: getting
+     * the arm into position is slow too, and taken for a stroke it shifted every following rep by half.
+     */
+    private fun slowStrokeMatches(durationMs: Long): Boolean = slowStrokes && durationMs in minimumLobeMs..SLOW_MAX_LOBE_MS &&
+        recentDisplacements.size >= ARC_V2_MIN_HISTORY && lobeAngle / (medianOf(recentDisplacements) / 2) in SLOW_STROKE_TRAVEL
 
     private fun isConsistentArcV2Rep(peakRate: Double, displacement: Double): Boolean {
         if (recentDisplacements.size < ARC_V2_MIN_HISTORY) return true

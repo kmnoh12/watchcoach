@@ -25,9 +25,15 @@ class PulldownReturnPoseTest {
         return samples.mapNotNull { detector.add(it) } + detector.finishAll()
     }
 
+    /** The same reps, each within two samples: v14 no longer waits out the period spacing before a separate full pull. */
+    private fun assertSameReps(expected: List<ProfiledMotionRepEvent>, actual: List<ProfiledMotionRepEvent>) {
+        assertEquals(expected.size, actual.size)
+        for ((a, b) in expected.zip(actual)) assertTrue(kotlin.math.abs(a.endTimestampNs - b.endTimestampNs) <= 40_000_000L)
+    }
+
     @Test fun latPulldownUsesTheReturnPoseVersion() {
-        assertEquals("pull-return-family-v12", ExerciseTrackingProfiles.resolve("lat_pull_down").id.substringBefore('+'))
-        assertEquals("pull-return-family-v11", ExerciseTrackingProfiles.resolve("one_arm_lat_pull_down").id.substringBefore('+'))
+        assertEquals("pull-return-family-v14", ExerciseTrackingProfiles.resolve("lat_pull_down").id.substringBefore('+'))
+        assertEquals("pull-return-family-v14", ExerciseTrackingProfiles.resolve("one_arm_lat_pull_down").id.substringBefore('+'))
     }
 
     @Test fun rackingAfterTheTargetDoesNotCountAndStillnessEndsTheSet() {
@@ -37,7 +43,7 @@ class PulldownReturnPoseTest {
         val tail = rackAndLowerArms(prefix)
         val samples = prefix + tail
         assertEquals(11, replay(samples, "lat_pull_down", "pull-return-family-v8").size)
-        assertEquals(previous, replay(samples, "lat_pull_down", null))
+        assertSameReps(previous, replay(samples, "lat_pull_down", null))
 
         val detector = ProfiledMotionRepDetector(ExerciseTrackingProfiles.resolve("lat_pull_down"))
         val gate = SetEndGate()
@@ -119,7 +125,7 @@ class PulldownReturnPoseTest {
         val current = replay(samples, "lat_pull_down", null)
         assertEquals(11, old.size)
         assertEquals(10, current.size)
-        assertEquals(old.take(10).map { it.endTimestampNs }, current.map { it.endTimestampNs })
+        assertSameReps(old.take(10), current)
     }
 
     /** 10 reps typed after the set; v6 counted a 4.4 s drift after rep 10 that ended with the wrist off the bar. */

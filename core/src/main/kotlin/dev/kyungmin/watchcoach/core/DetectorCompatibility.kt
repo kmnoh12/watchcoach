@@ -13,6 +13,8 @@ object DetectorCompatibility {
     /** [exercises] moved from version [replaces] to [id]. [name] goes on the wire: unique, without `,` or `|`. */
     internal class Change(val name: String, val id: String, val replaces: String, val exercises: Set<String>)
 
+    internal const val SLOW_RAISE_RETURN = "cycle-axis-return-family-v46"
+
     // Each opening guard keeps the underlying detector's return rules and the previous wire version.
     internal val gripGuards = listOf(
         Change("grip-reverse-fly", "multi-axis-return-family-v7", "multi-axis-return-family-v4",
@@ -29,7 +31,26 @@ object DetectorCompatibility {
 
     internal val latReturnTilt = Change("lat-return-tilt", "pull-return-family-v12", "pull-return-family-v11", setOf("lat_pull_down"))
 
-    internal val CHANGES = listOf(
+    /**
+     * 2027-01-01: reps pulled, raised or let back at another pace among normal ones went uncounted. Each keeps the rules of
+     * the version it replaces and only stops dropping such a rep.
+     */
+    internal val tempoChanges = listOf(
+        Change("uneven-lat-tempo", "pull-return-family-v14", "pull-return-family-v12", setOf("lat_pull_down")),
+        Change("uneven-pulldown-tempo", "pull-return-family-v14", "pull-return-family-v11",
+            setOf("machine_pulldown_plate", "one_arm_lat_pull_down")),
+        Change("uneven-dip-tempo", "press-return-family-v12", "press-return-family-v11", setOf("machine_dip")),
+        Change("slow-dumbbell-raise-return", SLOW_RAISE_RETURN, "cycle-axis-return-family-v43", setOf("dumbbell_lateral_raise")),
+        Change("slow-cable-raise-return", SLOW_RAISE_RETURN, "cycle-axis-return-family-v40", setOf("one_arm_cable_lateral")),
+        Change("slow-machine-raise-return", SLOW_RAISE_RETURN, "cycle-axis-return-family-v33", setOf("machine_lateral_raise")),
+        Change("slow-straight-arm-return", SLOW_RAISE_RETURN, "cycle-axis-return-family-v39", setOf("straight_arm_pulldown")),
+        Change("slow-external-rotation", ForearmRotationRepDetector.SLOW_ROTATION, "forearm-rotation-family-v4",
+            setOf("external_rotation", "single_arm_cable_external_rotation")),
+        Change("slow-pullover", ForearmRotationRepDetector.SLOW_ARC, "arc-return-family-v2",
+            setOf("dumbbell_pullover", "barbell_pullover", "cable_pullover", "machine_pullover")),
+    )
+
+    internal val CHANGES = tempoChanges + listOf(
         latReturnTilt,
         Change("pulldown-opening-vote", "pull-return-family-v13", "pull-return-family-v5",
             ProfiledMotionRepDetector.REVOTED_PULLDOWNS),
@@ -174,11 +195,15 @@ object DetectorCompatibility {
         "vertical-press-return-family-v2", "vertical-press-return-family-v4", "vertical-press-return-family-v5", LungeTravel.WALK_FILTER, LungeTravel.ID,
         "multi-axis-return-family-v4", "multi-axis-return-family-v6", "multi-axis-return-family-v7",
         "multi-axis-return-family-v8", "arc-return-family-v2", "forearm-rotation-family-v4", "pull-return-family-v11", "pull-return-family-v12",
+        "pull-return-family-v14", "press-return-family-v12", ForearmRotationRepDetector.SLOW_ROTATION, ForearmRotationRepDetector.SLOW_ARC,
     ) + listOf(15, 16, 33, 35, 37, 38, 39, 40).map { "cycle-axis-return-family-v$it" }
 
     // The same clock change added a rep on flat bench, lost reps on Smith incline
     // and introduced misses on seated row. Keep those paths on their original clock.
     private val REST_EXERCISES = mapOf(
+        "one_arm_cable_lateral" to setOf(SLOW_RAISE_RETURN),
+        "machine_lateral_raise" to setOf(SLOW_RAISE_RETURN),
+        "straight_arm_pulldown" to setOf(SLOW_RAISE_RETURN),
         "smith_flat_bench_press" to setOf("translation-press-return-family-v7", "translation-press-return-family-v11",
             ProfiledMotionRepDetector.SLOW_BENCH_RETURN),
         "incline_bench" to setOf(ProfiledMotionRepDetector.SLOW_BENCH_RETURN),

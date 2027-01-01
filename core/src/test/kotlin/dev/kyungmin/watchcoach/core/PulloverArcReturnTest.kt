@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Regression tests for dumbbell pullover (`ARC_RETURN`, `arc-return-family-v2`).
+ * Regression tests for dumbbell pullover (`ARC_RETURN`, `arc-return-family-v3`).
  *
  * Real Watch8 captures (2026-10-28, 2026-11-05) had 1.6-2.3 s pullover half-strokes
  * that `arc-return-family-v1` (`maximumLobeMs=2000`) dropped, while fast/short put-down
@@ -21,7 +21,7 @@ class PulloverArcReturnTest {
         )
         val firstNs = doc.records.first().sample.timestampNs
         val profile = ExerciseTrackingProfiles.resolve("dumbbell_pullover")
-        assertEquals("arc-return-family-v2", profile.id)
+        assertEquals("arc-return-family-v3", profile.id)
 
         val detector = ProfiledMotionRepDetector(profile)
         detector.beginCounting()

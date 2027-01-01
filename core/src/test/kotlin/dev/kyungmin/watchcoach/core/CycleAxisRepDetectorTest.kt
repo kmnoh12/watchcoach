@@ -277,9 +277,7 @@ class CycleAxisRepDetectorTest {
                 "goblet_squat" -> 16
                 "lying_tbar_row" -> 17
                 "incline_push_up" -> 24
-                "dumbbell_lateral_raise" -> 43
-                "one_arm_cable_lateral" -> 40
-                "machine_lateral_raise" -> 33
+                "dumbbell_lateral_raise", "one_arm_cable_lateral", "machine_lateral_raise" -> 46
                 "seated_row", "cable_seated_row" -> 45
                 "one_arm_dumbbell_row" -> 36
                 "dumbbell_triceps_extension" -> 42

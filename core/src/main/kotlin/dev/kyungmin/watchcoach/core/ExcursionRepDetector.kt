@@ -52,6 +52,11 @@ internal class ExcursionRepDetector(
      * then dropped a real rep. A separate full-size out-and-back needs only the fixed spacing floor.
      */
     private val countDistinctCycles: Boolean = false,
+    /**
+     * Slow reps between normal ones make the period estimate span two reps too, and its spacing dropped the normal ones
+     * (2027-01-01, pulldown and dip with a changing tempo). Counts separate full cycles by the fixed spacing floor.
+     */
+    private val unevenTempo: Boolean = false,
     private val openingMotion: OpeningMotion? = null,
 ) {
     /** [turned] is the wrist's total rotation (rad) since the detector started. */
@@ -528,7 +533,7 @@ internal class ExcursionRepDetector(
                 // Pauses and a change of pace can make the period estimate span two cable fly reps.
                 // Only bypass its adaptive spacing for a new, non-overlapping full-size excursion;
                 // the fixed spacing floor and the normal return and duration checks still apply.
-                val distinctCycle = (countDistinctCycles || profile.exerciseId == "crossover_reverse_fly") &&
+                val distinctCycle = (countDistinctCycles || unevenTempo || profile.exerciseId == "crossover_reverse_fly") &&
                     deliveredNs != Long.MIN_VALUE && start > deliveredNs && high - low >= (if (countDistinctCycles) DISTINCT_CYCLE_SPAN else retFrac) * span &&
                     end - deliveredNs >= (minSepS * 1e9).toLong()
                 if (openingPush && start < rawTurn && rawTurn < end &&

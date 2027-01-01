@@ -48,10 +48,11 @@ enum class MotionFamily {
         (this == FLEXION_EXTENSION && id in setOf("flexion-extension-pose-v4", "flexion-extension-pose-v6", "flexion-extension-pose-v7", "flexion-extension-pose-v8", "flexion-extension-pose-v9", "flexion-extension-pose-v10", "flexion-extension-pose-v11",
             ProfiledMotionRepDetector.TATE_PRESS_POSE)) ||
         (this == PRESS_RETURN && id in setOf("press-return-family-v4", "press-return-family-v5", "press-return-family-v6",
-            "press-return-family-v7", "press-return-family-v9", "press-return-family-v10", "press-return-family-v11")) ||
-        (this == PULL_RETURN && id in setOf("pull-return-family-v4", "pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v9", "pull-return-family-v10", "pull-return-family-v11", "pull-return-family-v12", "pull-return-family-v13")) ||
+            "press-return-family-v7", "press-return-family-v9", "press-return-family-v10", "press-return-family-v11", "press-return-family-v12")) ||
+        (this == PULL_RETURN && id in setOf("pull-return-family-v4", "pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v9", "pull-return-family-v10", "pull-return-family-v11", "pull-return-family-v12", "pull-return-family-v13", "pull-return-family-v14")) ||
         (this == MULTI_AXIS_RETURN && id in setOf("multi-axis-return-family-v5", "multi-axis-return-family-v6", "multi-axis-return-family-v7", "multi-axis-return-family-v8")) ||
-        (this == ARC_RETURN && id == "arc-return-family-v1") ||
+        (this == ARC_RETURN && id in setOf("arc-return-family-v1", ForearmRotationRepDetector.SLOW_ARC)) ||
+        (this == FOREARM_ROTATION && id == ForearmRotationRepDetector.SLOW_ROTATION) ||
         (this == TRANSLATION_PRESS_RETURN && id in setOf(MachineBenchPressPath.ID, MachineBenchPressPath.V4_ID, MachineBenchPressPath.V3_ID, MachineBenchPressPath.V2_ID, MachineBenchPressPath.LEGACY_ID, "translation-press-return-family-v1",
             "translation-press-return-family-v2", "translation-press-return-family-v3", "translation-press-return-family-v4",
             "translation-press-return-family-v5", "translation-press-return-family-v6", "translation-press-return-family-v8", "translation-press-return-family-v9", "translation-press-return-family-v10", "translation-press-return-family-v11", ProfiledMotionRepDetector.SLOW_BENCH_RETURN)) ||
@@ -62,7 +63,7 @@ enum class MotionFamily {
             ProfiledMotionRepDetector.REFRESH_PUSH_UP_REFERENCE,
             ProfiledMotionRepDetector.DUMBBELL_EXTENSION_RETURN, ProfiledMotionRepDetector.EXTENSION_OPENING_REVERSAL, "cycle-axis-return-family-v39",
             ProfiledMotionRepDetector.STABLE_CABLE_RAISE, ProfiledMotionRepDetector.STABLE_DUMBBELL_RAISE,
-            ProfiledMotionRepDetector.SPLIT_RAISE_RETURN,
+            ProfiledMotionRepDetector.SPLIT_RAISE_RETURN, DetectorCompatibility.SLOW_RAISE_RETURN,
             ProfiledMotionRepDetector.RACK_PULL_HEIGHT_RETURN, ProfiledMotionRepDetector.UNEVEN_ROW_TEMPO,
             "cycle-axis-return-family-v2", "cycle-axis-return-family-v3", "cycle-axis-return-family-v4",
             "cycle-axis-return-family-v5", "cycle-axis-return-family-v6", "cycle-axis-return-family-v7",
@@ -224,7 +225,8 @@ class ProfiledMotionRepDetector(
                 it.replaces == base && exerciseId in it.exercises
             }?.id ?: base
             val tilt = DetectorCompatibility.latReturnTilt
-            return if (guarded == tilt.replaces && exerciseId in tilt.exercises) tilt.id else guarded
+            val before = if (guarded == tilt.replaces && exerciseId in tilt.exercises) tilt.id else guarded
+            return DetectorCompatibility.tempoChanges.firstOrNull { it.replaces == before && exerciseId in it.exercises }?.id ?: before
         }
 
         private fun baseAlgorithmId(exerciseId: String, family: MotionFamily): String = when {
@@ -383,7 +385,10 @@ class ProfiledMotionRepDetector(
     }
 
     private val measurementRecipe = ExerciseMeasurementContracts.resolve(profile.exerciseId).recipe
-    private val wireId = profile.id.substringBefore('+')
+    private val tempoChange = DetectorCompatibility.tempoChanges.firstOrNull {
+        it.id == profile.id.substringBefore('+') && profile.exerciseId in it.exercises
+    }
+    private val wireId = tempoChange?.replaces ?: profile.id.substringBefore('+')
     // A rest in the middle of a set is left out of the clock the counters see; see [RestCompressor].
     private val rest = if (DetectorCompatibility.restCompressed(profile))
         RestCompressor(motionAware = DetectorCompatibility.motionAwareRest(profile)) else null
@@ -591,6 +596,7 @@ class ProfiledMotionRepDetector(
         confirmOpeningReversal = algorithmId == EXTENSION_OPENING_REVERSAL,
         stableAxisSign = algorithmId in setOf(STABLE_CABLE_RAISE, STABLE_DUMBBELL_RAISE),
         rejectSplitReturn = splitRaiseReturn,
+        slowReturns = tempoChange != null,
         handwardX = handwardX,
         displayUpY = displayUpY,
     ).also { if (gripGuard != null) it.guardOpening() } else null
@@ -607,6 +613,7 @@ class ProfiledMotionRepDetector(
         countSetEndReturn = algorithmId in setOf("pull-return-family-v5", "pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v9", "pull-return-family-v10", "pull-return-family-v13") && profile.family == MotionFamily.PULL_RETURN,
         stabilizeReverseFlyStart = algorithmId in setOf("multi-axis-return-family-v5", "multi-axis-return-family-v6") ||
             algorithmId == "multi-axis-return-family-v8" && profile.exerciseId in SETTLED_FLY_STARTS,
+        unevenTempo = tempoChange != null || algorithmId == "pull-return-family-v13",
         countDistinctCycles = algorithmId in setOf("multi-axis-return-family-v6", "multi-axis-return-family-v8"),
         requireActiveSetEndReturn = algorithmId in setOf("pull-return-family-v6", "pull-return-family-v7", "pull-return-family-v8", "pull-return-family-v10"),
         // v7: an end-of-set motion that does not finish back in the set's top-of-rep pose is not counted (2026-12-21).
