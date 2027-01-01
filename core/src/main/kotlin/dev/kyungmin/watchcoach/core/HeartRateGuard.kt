@@ -23,6 +23,11 @@ class HeartRateGuard {
         recent.clear(); suspectSinceNs = 0L; lastRestartNs = Long.MIN_VALUE; lastStable = 0; lastStableNs = Long.MIN_VALUE
     }
 
+    /** A confirmed loss of contact interrupts the run of suspect readings. */
+    fun interruptSuspectRun() {
+        suspectSinceNs = 0L
+    }
+
     fun offer(timestampNs: Long, bpm: Int): Result {
         if (bpm !in MIN_BPM..MAX_BPM) return Result(Verdict.SUSPECT, lastStable)
         while (recent.isNotEmpty() && timestampNs - recent.first().first > WINDOW_NS) recent.removeFirst()

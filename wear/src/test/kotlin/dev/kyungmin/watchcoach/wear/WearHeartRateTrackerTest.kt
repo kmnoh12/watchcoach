@@ -40,6 +40,18 @@ class WearHeartRateTrackerTest {
         assertEquals(118, sample(5, 118f).heartRate)
     }
 
+    @Test fun losingContactInterruptsTheSuspectRunBeforeRestartingTheSensor() {
+        sample(1, 120f)
+        sample(2, 60f)
+        sample(5, 0f, SensorManager.SENSOR_STATUS_NO_CONTACT)
+
+        val contactRestored = sample(10, 60f)
+        assertEquals(0, contactRestored.heartRate)
+        assertNull(contactRestored.restartRaw)
+        assertNull(sample(17, 60f).restartRaw)
+        assertEquals(60, sample(18, 60f).restartRaw)
+    }
+
     @Test fun anOldNoContactEventCannotClearARecentReading() {
         assertEquals(120, sample(20, 120f).heartRate)
         val delayed = sample(21, 0f, SensorManager.SENSOR_STATUS_NO_CONTACT, measuredAtSeconds = 5)

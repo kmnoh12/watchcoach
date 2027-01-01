@@ -150,6 +150,7 @@ internal class WearHeartRateTracker {
         val staleEvent = timestampNs > 0L && (ageMs > HEART_MAX_EVENT_AGE_MS || ageMs < -1_000L)
         val reliable = reading.trust == HeartTrust.OK
         val noContact = reading.trust == HeartTrust.NO_CONTACT
+        if (!staleEvent && noContact) heartGuard.interruptSuspectRun()
         val verdict: HeartRateLog.Verdict
         var restartRaw: Int? = null
         when {
