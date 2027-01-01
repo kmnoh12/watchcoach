@@ -63,7 +63,15 @@ class MainTabRestorationTest {
     }
 
     @Test fun anExtendedRestRingKeepsItsTotalWhenTheActivityIsRecreated() {
-        val controller = Robolectric.buildActivity(MainActivity::class.java).create().start().resume().visible()
+        checkExtendedRestRing(coldStart = false)
+    }
+
+    @Test fun anExtendedRestRingKeepsItsTotalOnColdStart() {
+        checkExtendedRestRing(coldStart = true)
+    }
+
+    private fun checkExtendedRestRing(coldStart: Boolean) {
+        var controller = Robolectric.buildActivity(MainActivity::class.java).create().start().resume().visible()
         fun restClock(): RestClock {
             val activity = controller.get()
             val model = call(activity, "buildWorkoutModel", field(activity, "activeWorkout")) as WorkoutUiModel
@@ -84,7 +92,10 @@ class MainTabRestorationTest {
             val deadline = SessionStore(activity).loadActive().getOrThrow()!!.restEndAtMs
 
             ShadowSystemClock.advanceBy(Duration.ofSeconds(10))
-            controller.recreate()
+            if (coldStart) {
+                controller.pause().stop().destroy()
+                controller = Robolectric.buildActivity(MainActivity::class.java).create().start().resume().visible()
+            } else controller.recreate()
 
             val restored = restClock()
             assertEquals(extended.totalMs, restored.totalMs)

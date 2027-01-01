@@ -3350,6 +3350,7 @@ class MainActivity : ComponentActivity() {
         restored.restStartAtMs?.let { activeRestStartAtMs = it }
         activeRestEndAtMs = restored.restEndAtMs
         pausedRestRemainingMs = restored.pausedRestRemainingMs
+        restRingBase.totalMs(restRingKey(restored.workout), 0L, sessionStore.restoredRestRingMs())
         return restored.workout
     }
 
@@ -3369,7 +3370,10 @@ class MainActivity : ComponentActivity() {
         activeRestStartAtMs = applied.restStartAtMs
         activeRestEndAtMs = applied.restEndAtMs
         pausedRestRemainingMs = applied.pausedRestRemainingMs
-        if (activeWorkout === workout) restRingTotalMs(workout)
+        if (activeWorkout === workout) {
+            restRingBase.totalMs(restRingKey(workout), 0L, sessionStore.restoredRestRingMs())
+            restRingTotalMs(workout)
+        }
         if (applied.restEndChanged && activeWorkout === workout && currentScreen == Screen.ACTIVE) {
             rescheduleTicker()
         }

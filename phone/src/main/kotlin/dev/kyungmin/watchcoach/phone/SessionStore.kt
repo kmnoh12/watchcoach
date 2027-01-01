@@ -62,6 +62,11 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
     internal fun readActiveForAnalysis(sessionId: String): WorkoutSnapshot? =
         runCatching { readSavedActive()?.takeIf { it.sessionId == sessionId } }.getOrNull()
 
+    /** The ring and deadline belong to the same committed revision, including after a cold start. */
+    internal fun restoredRestRingMs(): Long = synchronized(lock) {
+        if (observedRevision == prefs.getLong(KEY_REVISION, 0)) prefs.getLong(KEY_REST_RING_MS, 0) else 0L
+    }
+
     /** Preview is a separate durable offer. It is never an active session or an elapsed-time origin. */
     fun prepareForWatch(snapshot: WorkoutSnapshot, nowMs: Long): Result<WatchWorkoutOffer> = synchronized(lock) {
         runCatching {
@@ -754,7 +759,7 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
         val session = runCatching {
             prefs.getString(KEY_ACTIVE_SNAPSHOT, null)?.let(WorkoutSnapshotCodec::decode)?.sessionId
         }.getOrNull()
-        val edit = prefs.edit().remove(KEY_ACTIVE_SNAPSHOT).putLong(KEY_REVISION, revision)
+        val edit = prefs.edit().remove(KEY_ACTIVE_SNAPSHOT).remove(KEY_REST_RING_MS).putLong(KEY_REVISION, revision)
         if (session != null) edit.putString(KEY_CLOSED_SESSIONS, closedList(session))
         edit.remove(KEY_PREPARED).remove(KEY_MANUAL_REVISIONS).remove(KEY_END)
         return edit.commit().also {
@@ -863,6 +868,14 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
             watchRestSeq = maxOf(old?.watchRestSeq ?: 0, candidate.watchRestSeq))
         val revision = prefs.getLong(KEY_REVISION, 0) + 1
         val edit = prefs.edit().putString(KEY_ACTIVE_SNAPSHOT, WorkoutSnapshotCodec.encode(snapshot)).putLong(KEY_REVISION, revision)
+        if (snapshot.restEndAtMs > 0L || snapshot.pausedRestRemainingMs > 0L) {
+            val sameRest = old != null && old.lastCompletedSetKey == snapshot.lastCompletedSetKey &&
+                (old.restEndAtMs > 0L || old.pausedRestRemainingMs > 0L)
+            val longest = if (sameRest) prefs.getLong(KEY_REST_RING_MS, 0) else 0L
+            val left = if (snapshot.restEndAtMs > 0L) snapshot.restEndAtMs - System.currentTimeMillis()
+                else snapshot.pausedRestRemainingMs
+            edit.putLong(KEY_REST_RING_MS, maxOf(longest, left))
+        } else edit.remove(KEY_REST_RING_MS)
         // Small corrections stay measured against the first value, so many of them still add up to a jump.
         val (boot, offset) = clock()
         val clockBase = prefs.getString(KEY_CLOCK, null)?.split(',')?.mapNotNull(String::toLongOrNull)
@@ -974,6 +987,7 @@ class SessionStore(private val context: Context, private val uptimeMs: () -> Lon
         private val lock = WorkoutRuntimeLock.monitor
         private var clockMovedFor: String? = null
         private const val KEY_CLOCK = "clockBase"
+        private const val KEY_REST_RING_MS = "restRingMs"
         private const val KEY_WEIGHT_EDITS = "phoneWeightEdits"
         private const val CLOCK_JUMP_MS = 2_000L
         internal const val PREFS_NAME = "workout-session"
