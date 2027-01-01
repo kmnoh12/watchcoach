@@ -187,4 +187,40 @@ class LeftUiFixesTest {
         assertNotClipped(compose.onNodeWithText("4일 뒤", useUnmergedTree = true), "tick +4d")
     }
 
+    /** Issue 5: Settings notes & theme label (280/320dp) and record card subtitle (280dp) wrap between words. */
+    @Test
+    @Config(qualifiers = "ko-rKR-w360dp-h800dp-xxhdpi")
+    fun settingsAndRecordSubtitlesWrapBetweenWordsOnNarrowWidths() {
+        var mode by androidx.compose.runtime.mutableStateOf(0)
+        compose.setContent {
+            val size = when (mode) {
+                0 -> DpSize(280.dp, 653.dp)
+                1 -> DpSize(320.dp, 640.dp)
+                else -> DpSize(280.dp, 653.dp)
+            }
+            Box(Modifier.requiredSize(size).background(KColors.Bg)) {
+                when (mode) {
+                    0, 1 -> SettingsScreen(SettingsActions({}), version = "0.2.66")
+                    else -> RecordsScreen(
+                        listOf(WorkoutRecord("2026-12-05", "등·이두", 68, 22, 7840.0)),
+                        YearMonth.of(2026, 12), null, RecordsActions({}, {}, {}),
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        assertNoKoreanMidWordBreak(compose.onNodeWithText("화면 테마", useUnmergedTree = true), "theme label 280dp")
+        mode = 1
+        compose.waitForIdle()
+        assertNoKoreanMidWordBreak(
+            compose.onNodeWithText("운동 결과에 맞춰 다음 목표 자동 입력", useUnmergedTree = true),
+            "progression hint 320dp",
+        )
+        mode = 2
+        compose.waitForIdle()
+        assertNoKoreanMidWordBreak(
+            compose.onNodeWithText("68분 · 22세트", useUnmergedTree = true),
+            "record subtitle 280dp",
+        )
+    }
 }
