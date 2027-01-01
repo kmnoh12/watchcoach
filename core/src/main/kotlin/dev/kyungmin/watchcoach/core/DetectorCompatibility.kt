@@ -31,6 +31,8 @@ object DetectorCompatibility {
 
     internal val CHANGES = listOf(
         latReturnTilt,
+        Change("pulldown-opening-vote", "pull-return-family-v13", "pull-return-family-v5",
+            ProfiledMotionRepDetector.REVOTED_PULLDOWNS),
         Change("slow-lunge-return", LungeTravel.ID, LungeTravel.WALK_FILTER, LungeTravel.exercises),
         Change("lunge-walking-filter", LungeTravel.WALK_FILTER, "vertical-press-return-family-v2", LungeTravel.exercises),
         Change("thruster-squat-press-return", ThrusterReturnDetector.ID, "vertical-press-return-family-v2", setOf("thruster")),

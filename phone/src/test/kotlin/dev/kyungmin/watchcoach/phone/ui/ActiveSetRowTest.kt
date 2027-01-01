@@ -42,9 +42,11 @@ class ActiveSetRowTest {
             SetUi(3, "3", "55", 8, false, false, "", 60, false),
         ),
         fontScale: Float = 1f,
+        paused: Boolean = false,
+        reps: Int = 7,
     ) {
         val now = System.currentTimeMillis()
-        val model = WorkoutUiModel("등 루틴", preview, false, now, 0, 0, 0,
+        val model = WorkoutUiModel("등 루틴", preview, paused, now, 0, if (paused) now else 0, 0,
             listOf(ExerciseUi("lat_pulldown", "랫풀다운", "등", true, 60, 28, 10, 1, 3, 1, sets, 500, 1500, null)),
             if (resting) now else 0, if (resting) now + 60_000 else 0, 0, if (resting) "다음: 랫풀다운 2세트 · 55kg × 10회" else null,
             restingSet = if (resting) 0 to 0 else null)
@@ -59,7 +61,7 @@ class ActiveSetRowTest {
         } as WorkoutActions
         compose.setContent {
             val context = LocalContext.current
-            val live = LivePanelText.of(org.robolectric.RuntimeEnvironment.getApplication(), "WORKING_START_CONFIRMED", 7, 10, 112)
+            val live = LivePanelText.of(org.robolectric.RuntimeEnvironment.getApplication(), "WORKING_START_CONFIRMED", reps, 10, 112).copy(set = 0 to 1)
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                 ActiveWorkoutScreen(model, actions, LiveLine("", "t").also { it.show(live) }, LiveLine(live.detail, "t")) { View(context) }
             }
@@ -224,5 +226,23 @@ class ActiveSetRowTest {
         } finally {
             KTheme.palette = previous
         }
+    }
+
+    @Test
+    fun pausedBeforeTheFirstRepReadsReadyLikeTheWatch() {
+        show(resting = false, paused = true, reps = 0)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/paused_ready.png")
+        compose.onNodeWithText("준비").assertExists()
+        compose.onNodeWithText("2세트 준비", substring = true).assertExists()
+        compose.onNodeWithText("자동 측정", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("/ 10", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun pausedMidSetKeepsTheCount() {
+        show(resting = false, paused = true, reps = 7)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/paused_mid_set.png")
+        compose.onNodeWithText("일시정지").assertExists()
+        assertTrue(compose.onAllNodesWithText("7", substring = true).fetchSemanticsNodes().isNotEmpty())
     }
 }

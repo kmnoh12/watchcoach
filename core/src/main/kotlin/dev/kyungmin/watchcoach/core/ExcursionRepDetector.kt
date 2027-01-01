@@ -36,6 +36,13 @@ internal class ExcursionRepDetector(
      * return. An opening cycle in which the wrist barely turned waits, and counts only if the next one is as small.
      */
     private val rejectOpeningTwitch: Boolean = false,
+    /**
+     * Pull-return v13: the wrist can dip the wrong way just before the first pull. The opening
+     * vote on that dip stayed for the first reps, so rep 1 was missed and rep 2 counted at its bottom (2027-01-01: 12
+     * done, 11 counted; reproduced on 2026-12-25 set 2). Until the first rep counts, the set starts with the arms up:
+     * the pull is the way the wrist turns farthest from that pose ([pullTurn]), or the largest move when it hardly turns.
+     */
+    private val revoteOpening: Boolean = false,
     /** Lat pulldown v10: a hand dropping after the bar is racked can slow down enough to look like a return. */
     private val requireFullPull: Boolean = false,
     /** Follow wrist rotation during a fast release without changing the acceleration signal used to count. */
@@ -58,6 +65,8 @@ internal class ExcursionRepDetector(
     /** Pulldowns: the handle returns upward, so a rep ends when the hand is back up (not upright rows, which pull up). */
     private val isVerticalPull = isPull &&
         ExerciseMeasurementContracts.resolve(profile.exerciseId).recipe == MeasurementRecipe.VERTICAL_PULL
+    /** The wide machine's handles swing the wrist far on every rep; straight bars can turn it less than [OPENING_DIP_TURN]. */
+    private val openingTurn = if (revoteOpening && profile.exerciseId == "wide_pulldown_machine") OPENING_DIP_TURN else OPENING_TWITCH_TURN
     private val points = ArrayDeque<Point>()
     private val gBias = DoubleArray(3)
     private val gPos = DoubleArray(3)
@@ -334,7 +343,13 @@ internal class ExcursionRepDetector(
         // the beat of reps 2+ (2026-12-06 note: rep 1 "a little slow"). 1.75 s moves 5 of them onto the return with every
         // saved pull set's count unchanged; 1.25 s and below started changing counts.
         val motionStartNs = if (primeEndNs == Long.MIN_VALUE) history.first().t else max(primeEndNs, history.first().t)
-        val gravityOriented = useAccel && isVerticalPull && history.last().t - motionStartNs >= GRAVITY_ORIENT_AFTER_NS && run {
+        val primeAnchor = if (primeEndNs == Long.MIN_VALUE) 0 else {
+            val idx = history.indexOfLast { it.t <= primeEndNs }
+            if (idx < 0) 0 else idx
+        }
+        val pull = if (revoteOpening && useAccel && deliveredNs == Long.MIN_VALUE) pullTurn(history, primeAnchor) else null
+        if (pull != null && (0..2).sumOf { v[it] * pull[it] } < 0.0) for (c in 0..2) v[c] = -v[c]
+        val gravityOriented = pull == null && useAccel && isVerticalPull && history.last().t - motionStartNs >= GRAVITY_ORIENT_AFTER_NS && run {
             val gNorm = sqrt(grav.sumOf { it * it })
             gNorm > 1e-6 && abs((0..2).sumOf { v[it] * grav[it] }) / gNorm >= VERTICAL_AXIS_MIN_DOT
         }
@@ -345,12 +360,8 @@ internal class ExcursionRepDetector(
             // counted as an extra rep (plate-loaded pulldown 2026-11-25 set 1: 13 counted for 12).
             if (prevAxis != null && deliveredNs != Long.MIN_VALUE) flipGuardNs = deliveredNs + (FLIP_GUARD_PERIODS * max(period * 1e9, lastRepIntervalNs.toDouble())).toLong()
         }
-        val primeAnchor = if (primeEndNs == Long.MIN_VALUE) 0 else {
-            val idx = history.indexOfLast { it.t <= primeEndNs }
-            if (idx < 0) 0 else idx
-        }
         val raw = DoubleArray(n) { i -> (0..2).sumOf { c -> series[i][c] * v[c] } }
-        if (prevAxis == null && !forearmOriented && !gravityOriented) {
+        if ((prevAxis == null || revoteOpening && deliveredNs == Long.MIN_VALUE) && pull == null && !forearmOriented && !gravityOriented) {
             val base = raw[primeAnchor]
             var maxVal = base
             var minVal = base
@@ -437,7 +448,7 @@ internal class ExcursionRepDetector(
                 val turnedInRep = history[to].turned - history[from].turned
                 val first = twitch
                 val alike = first != null && turnedInRep <= OPENING_TWITCH_RATIO * twitchTurned
-                if (!alike && turnedInRep < OPENING_TWITCH_TURN) {
+                if (!alike && turnedInRep < openingTurn) {
                     twitch = event; twitchTurned = turnedInRep; twitchPose = history[to].pose
                     return
                 }
@@ -590,6 +601,14 @@ internal class ExcursionRepDetector(
         }
     }
 
+    /** Change of the measured gravity from the arms-up start to the farthest wrist pose since, once that is a clear turn. */
+    private fun pullTurn(history: List<Point>, start: Int): DoubleArray? {
+        val top = history[start].pose.up
+        fun turn(point: Point) = DoubleArray(3) { point.pose.up[it] - top[it] }
+        return (start until history.size).map { turn(history[it]) }.maxByOrNull { d -> d.sumOf { it * it } }
+            ?.takeIf { d -> sqrt(d.sumOf { it * it }) >= PULL_TURN_MIN }
+    }
+
     /** Walks back from the peak while the hand was still clearly moving out; a rest before that is not part of the stroke. */
     private fun departureIndex(raw: DoubleArray, history: List<Point>, low: Int, high: Int, minimumRise: Double): Int {
         var at = high
@@ -620,6 +639,12 @@ internal class ExcursionRepDetector(
          * openings that closed before the first return turned 0.14-0.50, first reps counted at their return 0.94 or more.
          */
         const val OPENING_TWITCH_TURN = 0.6
+
+        /** A dip and the start of the pull together turned up to 0.9 in simulation; real wide-machine first reps 1.8 or more. */
+        const val OPENING_DIP_TURN = 1.0
+
+        /** Filtered gravity has to move this far (about 14 deg) from the arms-up pose before it names the pull direction. */
+        const val PULL_TURN_MIN = 0.25
 
         /** The next cycle turns little more than the opening one (a wrist that hardly turns): both are reps. Twitches: 2.5-8. */
         const val OPENING_TWITCH_RATIO = 2.4

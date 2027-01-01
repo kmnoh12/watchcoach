@@ -71,6 +71,7 @@ class DetectorCompatibilityTest {
             "machine_lateral_raise", "one_arm_cable_lateral", "straight_arm_pulldown",
             "crossover_reverse_fly", "single_arm_cable_reverse_fly", "machine_reverse_fly", "machine_dip", "one_arm_lat_pull_down",
             "reverse_lunge", "lateral_lunge", "curtsy_lunge", "walking_lunge_dumbbell", "walking_lunge_barbell", "thruster") +
+            ProfiledMotionRepDetector.REVOTED_PULLDOWNS +
             profiles.filter { it.id in setOf("flexion-extension-pose-v8", "flexion-extension-pose-v9", "flexion-extension-pose-v10") }.map { it.exerciseId },
             profiles.filter { DetectorCompatibility.forPhone(it, setOf("something-newer")).id != it.id }.map { it.exerciseId }.toSet())
     }

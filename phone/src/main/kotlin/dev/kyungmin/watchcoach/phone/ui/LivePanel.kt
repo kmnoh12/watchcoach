@@ -109,6 +109,9 @@ data class LivePanelText(
 fun liveCountVisible(countSet: Pair<Int, Int>?, pageIndex: Int, resting: Boolean, setCompleted: Boolean?): Boolean =
     !resting && countSet?.first == pageIndex && setCompleted == false
 
+/** Paused before the first rep: the watch says "ready", so the phone must not show a running 0 either. */
+fun readyWhilePaused(live: LiveLine, paused: Boolean): Boolean = paused && live.suffix.isNotEmpty() && live.text == "0"
+
 /** Sits over the exercise viewer: readable from a distance while the phone lies beside you. */
 @Composable
 fun LivePanel(
@@ -118,8 +121,10 @@ fun LivePanel(
     showCount: Boolean = true,
     manualReps: Int? = null,
     otherSide: String? = null,
+    paused: Boolean = false,
 ) {
     Column(modifier, horizontalAlignment = Alignment.End) {
+        val ready = showCount && readyWhilePaused(title, paused)
         val counting = title.suffix.isNotEmpty()
         // Which way this set is recorded: counted by the watch, or by hand. At the largest fonts these lines would run
         // into the exercise name, and the set row already says it.
@@ -129,8 +134,9 @@ fun LivePanel(
         } else if (!roomForMode) Unit else if (manualReps != null && !(counting && showCount)) {
             Text(stringResource(R.string.workout_manual_log), color = KColors.OnViewerSoft, fontSize = 11.sp, lineHeight = 14.sp)
             Text(countLabel(R.plurals.count_reps, manualReps), color = KColors.OnViewer, fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold)
-        } else if (counting && showCount) Text("● " + stringResource(R.string.workout_auto_counting), color = KColors.OnViewerSoft, fontSize = 11.sp, lineHeight = 14.sp)
-        if (title.text.isNotEmpty() && (!counting || showCount)) Row(verticalAlignment = Alignment.Bottom) {
+        } else if (counting && showCount) Text(if (paused) stringResource(R.string.notif_state_paused) else "● " + stringResource(R.string.workout_auto_counting), color = KColors.OnViewerSoft, fontSize = 11.sp, lineHeight = 14.sp)
+        if (ready) Text(stringResource(R.string.camera_beta_ready), color = title.color, fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        else if (title.text.isNotEmpty() && (!counting || showCount)) Row(verticalAlignment = Alignment.Bottom) {
             val veryLarge = veryLargeText()
             Text(
                 // At the largest fonts the status wraps only after a "·", never inside "세트 3".

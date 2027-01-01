@@ -45,6 +45,7 @@ class ExerciseTrackingProfileTest {
         "multi-axis-return-family-v6" to setOf("machine_fly"),
         "press-return-family-v11" to setOf("machine_dip"),
         "press-return-family-v10" to setOf("chest_press", "machine_chest_press_plate"),
+        "pull-return-family-v13" to ProfiledMotionRepDetector.REVOTED_PULLDOWNS,
         "pull-return-family-v12" to setOf("lat_pull_down"),
         "pull-return-family-v11" to setOf("one_arm_lat_pull_down", "machine_pulldown_plate"),
         "translation-press-return-family-v12" to setOf("flat_bench", "smith_flat_bench_press",

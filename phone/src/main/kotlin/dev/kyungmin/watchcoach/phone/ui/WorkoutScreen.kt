@@ -362,6 +362,7 @@ fun ActiveWorkoutScreen(
                         ?.takeIf { it.otherSideWorking && !model.isPreview }
                         ?.let { CoreLocalizedLabels.otherSideName(LocalContext.current, exercise.id) },
                     modifier = Modifier.testTag("livePanel"),
+                    paused = model.paused,
                     manualReps = exercise.sets.getOrNull(exercise.currentSetIndex)
                         ?.takeIf { exercise.manual && !it.completed && model.restingSet == null && activeIndex == model.exerciseIndex }?.reps,
                     showCount = liveCountVisible(
@@ -1065,7 +1066,7 @@ private fun ExercisePage(
         restingSetIndex != null -> stringResource(R.string.workout_heading_rest_after_set, exercise.sets.getOrNull(restingSetIndex)?.label ?: "-")
         currentSet == null || currentSet.completed -> countLabel(R.plurals.workout_heading_completed_sets, exercise.workSetCount, exercise.completedWorkSets, exercise.workSetCount)
         // A rest that belongs to another exercise (the ten seconds to change machines) is not a set in progress here either.
-        model.preparing || resting -> if (currentSet.warmup) stringResource(R.string.workout_heading_prep_warmup) else stringResource(R.string.workout_heading_prep_set, currentSet.label)
+        model.preparing || resting || live.countSet == exerciseIndex to exercise.currentSetIndex && readyWhilePaused(live, model.paused) -> if (currentSet.warmup) stringResource(R.string.workout_heading_prep_warmup) else stringResource(R.string.workout_heading_prep_set, currentSet.label)
         currentSet.warmup -> stringResource(R.string.set_type_warmup)
         else -> stringResource(R.string.workout_heading_set_in_progress, currentSet.label)
     }
@@ -1144,7 +1145,7 @@ private fun ExercisePage(
                             set = set,
                             columns = columns,
                             manual = model.restingSet == null && (exercise.manual || !exercise.hold && liveCount == null),
-                            liveCount = liveCount,
+                            liveCount = liveCount.takeUnless { readyWhilePaused(live, model.paused) },
                             autoDone = held == set.uid,
                             weighted = exercise.weighted,
                             // A rest points ahead: the set after it is the one to look at (the finished one if none follows).
